@@ -40,6 +40,7 @@ private fun Hints() = AppTheme(darkTheme = isSystemInDarkTheme()) {
         Hint(HomeHintId.Switch, HomeView.Desk)
         Hint(HomeHintId.Add, HomeView.Desk)
         Hint(HomeHintId.Phone, HomeView.Desk)
+        Hint(HomeHintId.Cloud, HomeView.Inbox)
     }
 }
 

@@ -28,7 +28,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.displayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.matchingName
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.weekdayForNewTask
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
@@ -36,6 +38,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.Re
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ChecklistLimitGate
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.ReminderLimitGate
@@ -56,14 +59,16 @@ import kotlinx.datetime.TimeZone
  *      which row it means (a tapped which-list chip / the remembered default / the open list),
  *      so it wins outright and never degrades to (2). A gone id → [DispatchOutcome.NotFound],
  *      NOT a name retry: a same-named neighbour taking the write is the bug ids exist to prevent.
- *   2. id == null, hint != null → fuzzy name match (substring, case-insensitive). This is the
- *      server path: Layer 2/3 name lists, they cannot know local ids.
+ *   2. id == null, hint != null → name match ([matchingName]: the exact name first, otherwise a
+ *      substring, case-insensitive). This is the server path: Layer 2/3 name lists, they cannot
+ *      know local ids.
  *      - 0 matches → [DispatchOutcome.NotFound]
  *      - 1 match → proceed
  *      - >1 matches → [DispatchOutcome.AmbiguousMatch] with up to [MAX_AMBIGUOUS_CANDIDATES] names.
  *        The chat turns these into which-list chips, and each chip comes back carrying an id (1).
- *   3. id == null, hint == null → use first checklist in the list (most recently positioned).
- *      If no checklists exist → [DispatchOutcome.NotFound].
+ *   3. id == null, hint == null → a NEW item goes to the system Inbox, created on first use. A
+ *      call about an EXISTING item looks in the Inbox and then in the first list, so calls of one
+ *      turn that name no list keep working together ([resolveItemTarget]).
  *
  * Premium gate:
  *   [ToolCall.CreateChecklist] and [ToolCall.CreateChecklistFromAttachment] check
@@ -99,15 +104,22 @@ class ToolCallDispatcherImpl(
         ReminderLimitGate(remoteConfigProvider, checklistRepository),
     private val reminderCoordinator: ReminderCoordinator =
         ReminderCoordinator(checklistRepository, reminderScheduler),
+    /** Localized Inbox name; passed in for the same reason as [reminderInPastText]. */
+    private val inboxName: suspend () -> String = {
+        checklistRepository.observeInbox().first()?.name.orEmpty()
+    },
+    private val ensureInbox: EnsureInboxUseCase =
+        EnsureInboxUseCase(checklistRepository, analyticsTracker, logger),
 ) : ToolCallDispatcher {
 
-    // NOTE: an ID may reach the v2 system Inbox; a NAME may not. Every NAME lookup and every
-    // default ("no target given") resolution in this file enumerates `checklistRepository.projects`,
+    // NOTE: an ID may reach the system Inbox; a NAME may not. Every NAME lookup enumerates
+    // `checklistRepository.projects`,
     // which excludes the Inbox — the model must never be able to *name* its way into it, and the
     // free-tier count must keep counting the same population as GetUserLimitsUseCase (otherwise
     // the v2 arm hits the paywall one checklist early through the chat while the Home screen still
     // shows a free slot). An id can only come from the CLIENT — a which-list chip the user tapped,
-    // the remembered default, or the screen the dock is open over — so `resolutionPool(id)` widens
+    // the remembered default, the screen the dock is open over, or the Inbox this class picks for a
+    // call that names no list — so `resolutionPool(id)` widens
     // to `.checklists` exactly there. The one other reader is the move of a whole DAY of reminders,
     // which names no list and has to match what Today shows. Rename and the free-tier count stay on
     // `projects` unconditionally.
@@ -144,6 +156,20 @@ class ToolCallDispatcherImpl(
     }.getOrElse { e ->
         logger.error(TAG, "dispatch failed for ${toolCall::class.simpleName}", e)
         DispatchOutcome.NotFound("chat_dispatch_operation_failed", listOf(e.message ?: "unknown error"))
+    }
+
+    override suspend fun namesUnknownList(toolCall: ToolCall): Boolean {
+        val (id, hint) = when (toolCall) {
+            is ToolCall.AddItem -> toolCall.checklistId to toolCall.checklistHint
+            is ToolCall.AddItems -> toolCall.checklistId to toolCall.checklistHint
+            is ToolCall.CompleteItem -> toolCall.checklistId to toolCall.checklistHint
+            is ToolCall.DeleteItem -> toolCall.checklistId to toolCall.checklistHint
+            is ToolCall.SetItemReminder -> toolCall.checklistId to toolCall.checklistHint
+            // Files cannot travel to the agent, and the other calls carry no list from Layer 2.
+            else -> return false
+        }
+        if (id != null || hint == null) return false
+        return checklistRepository.projects.first().matchingName(hint).isEmpty()
     }
 
     // ─── Undo / Move (D1 reversible path) ─────────────────────────────────────
@@ -261,8 +287,9 @@ class ToolCallDispatcherImpl(
     // ─── AddItem ──────────────────────────────────────────────────────────────
 
     private suspend fun handleAddItem(toolCall: ToolCall.AddItem): DispatchOutcome {
-        val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
+        val (checklist, fill) = resolveNewItemTarget(toolCall.checklistId, toolCall.checklistHint)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
+        val listName = shownName(checklist)
 
         // Create the template item first so the fill row can carry the stable templateItemId link.
         // Every other add path links them; without the link the row renders as an UNLINKED legacy row
@@ -286,34 +313,26 @@ class ToolCallDispatcherImpl(
         // Reversible → hand back the ids so the chat can offer "Undo" instead of asking first.
         val undo = UndoHandle.AddedItem(
             checklistId = checklist.id,
-            checklistName = checklist.name,
+            checklistName = listName,
             fillId = fill.id,
             fillItemId = newFillItem.id,
             templateItemId = newTemplateItem.id,
             itemText = toolCall.itemText,
         )
 
-        return if (toolCall.checklistHint != null) {
-            DispatchOutcome.Success(
-                "chat_dispatch_added_to",
-                listOf(toolCall.itemText, checklist.name),
-                linkedChecklistId = checklist.id,
-                undo = undo,
-            )
-        } else {
-            DispatchOutcome.Success(
-                "chat_dispatch_added",
-                listOf(toolCall.itemText),
-                linkedChecklistId = checklist.id,
-                undo = undo,
-            )
-        }
+        // Always names the list: the user who named none has to see where the item went.
+        return DispatchOutcome.Success(
+            "chat_dispatch_added_to",
+            listOf(toolCall.itemText, listName),
+            linkedChecklistId = checklist.id,
+            undo = undo,
+        )
     }
 
     // ─── DeleteItem ───────────────────────────────────────────────────────────
 
     private suspend fun handleDeleteItem(toolCall: ToolCall.DeleteItem): DispatchOutcome {
-        val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
+        val (checklist, fill) = resolveItemTarget(toolCall.checklistId, toolCall.checklistHint, toolCall.itemText)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
 
         val matchingFillItem = fill.items.firstOrNull { it.text.contains(toolCall.itemText, ignoreCase = true) }
@@ -335,7 +354,7 @@ class ToolCallDispatcherImpl(
     // ─── CompleteItem ─────────────────────────────────────────────────────────
 
     private suspend fun handleCompleteItem(toolCall: ToolCall.CompleteItem): DispatchOutcome {
-        val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
+        val (checklist, fill) = resolveItemTarget(toolCall.checklistId, toolCall.checklistHint, toolCall.itemText)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
 
         val matchingItem = fill.items.firstOrNull { it.text.contains(toolCall.itemText, ignoreCase = true) }
@@ -431,7 +450,7 @@ class ToolCallDispatcherImpl(
         )
 
     private suspend fun handleSetItemReminder(toolCall: ToolCall.SetItemReminder): DispatchOutcome {
-        val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
+        val (checklist, fill) = resolveItemTarget(toolCall.checklistId, toolCall.checklistHint, toolCall.itemText)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
 
         // An open item first: a done one with the same name never rings.
@@ -670,7 +689,7 @@ class ToolCallDispatcherImpl(
             return DispatchOutcome.NotFound("chat_attach_no_files", emptyList())
         }
 
-        val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
+        val (checklist, fill) = resolveItemTarget(toolCall.checklistId, toolCall.checklistHint, toolCall.itemText)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
 
         // Item disambiguation — must produce exactly 1 match (AmbiguousMatch if >1)
@@ -768,7 +787,7 @@ class ToolCallDispatcherImpl(
             return DispatchOutcome.NotFound("chat_dispatch_add_empty", emptyList())
         }
 
-        val (checklist, fill) = resolveChecklistAndFill(toolCall.checklistId, toolCall.checklistHint)
+        val (checklist, fill) = resolveNewItemTarget(toolCall.checklistId, toolCall.checklistHint)
             ?: return resolveChecklistFailure(toolCall.checklistId, toolCall.checklistHint)
 
         // Pair each template item with its fill row via templateItemId (see handleAddItem note) so the
@@ -786,7 +805,7 @@ class ToolCallDispatcherImpl(
 
         return DispatchOutcome.Success(
             "chat_dispatch_added_many_to",
-            listOf(toolCall.itemTexts.size.toString(), checklist.name),
+            listOf(toolCall.itemTexts.size.toString(), shownName(checklist)),
             linkedChecklistId = checklist.id,
         )
     }
@@ -814,7 +833,7 @@ class ToolCallDispatcherImpl(
 
     private suspend fun handleRenameChecklist(toolCall: ToolCall.RenameChecklist): DispatchOutcome {
         val allChecklists = checklistRepository.projects.first()
-        val matches = allChecklists.filter { it.name.contains(toolCall.checklistHint, ignoreCase = true) }
+        val matches = allChecklists.matchingName(toolCall.checklistHint)
         val checklist = when {
             matches.isEmpty() -> return DispatchOutcome.NotFound(
                 "chat_dispatch_no_checklist_match",
@@ -868,7 +887,7 @@ class ToolCallDispatcherImpl(
 
             // Server-built call → fuzzy name match; 0 → not found, 1 → proceed, >1 → picker.
             hint != null -> {
-                val matches = allChecklists.filter { it.name.contains(hint, ignoreCase = true) }
+                val matches = allChecklists.matchingName(hint)
                 when {
                     matches.isEmpty() ->
                         return DispatchOutcome.NotFound("chat_dispatch_no_checklist_match", listOf(hint))
@@ -919,7 +938,8 @@ class ToolCallDispatcherImpl(
      * returned, including the "already in that list" one.
      */
     private suspend fun handleMoveItem(toolCall: ToolCall.MoveItem): DispatchOutcome {
-        val (source, sourceFill) = resolveChecklistAndFill(toolCall.fromChecklistId, toolCall.fromChecklistHint)
+        val (source, sourceFill) =
+            resolveItemTarget(toolCall.fromChecklistId, toolCall.fromChecklistHint, toolCall.itemText)
             ?: return resolveChecklistFailure(toolCall.fromChecklistId, toolCall.fromChecklistHint)
 
         val (target, targetFill) = resolveChecklistAndFill(id = null, hint = toolCall.toChecklistHint)
@@ -1099,12 +1119,9 @@ class ToolCallDispatcherImpl(
         val checklist = when {
             // Exact target — resolve by id or fail; NEVER degrade to the name path below.
             id != null -> allChecklists.firstOrNull { it.id == id }
-            // Server-built call (Layer 2/3 knows names, not row ids) → fuzzy name match.
-            hint != null -> {
-                val matches = allChecklists.filter { it.name.contains(hint, ignoreCase = true) }
-                // 0 → not found, >1 → ambiguous. resolveChecklistFailure tells them apart.
-                matches.singleOrNull()
-            }
+            // Server-built call (Layer 2/3 knows names, not row ids) → name match.
+            // 0 → not found, >1 → ambiguous. resolveChecklistFailure tells them apart.
+            hint != null -> allChecklists.matchingName(hint).singleOrNull()
             // No target at all → the active/default list.
             else -> allChecklists.firstOrNull()
         } ?: return null
@@ -1112,6 +1129,36 @@ class ToolCallDispatcherImpl(
         val fill = checklistRepository.getDefaultFillOneShot(checklist.id) ?: return null
         return checklist to fill
     }
+
+    /** Where new items go: the named list, or the system Inbox when the call names none. */
+    private suspend fun resolveNewItemTarget(id: Long?, hint: String?): Pair<Checklist, ChecklistFill>? {
+        if (id != null || hint != null) return resolveChecklistAndFill(id, hint)
+        // The use case has logged the cause; the dispatch turns this into a visible failure reply.
+        val inboxId = checklistRepository.observeInbox().first()?.id
+            ?: checkNotNull(ensureInbox(inboxName())) { "Inbox unavailable" }
+        return resolveChecklistAndFill(inboxId, null)
+    }
+
+    /**
+     * Where an existing item is looked for. With no list named: the Inbox (new items with no list
+     * land there), else the first list; the Inbox is not created for a lookup.
+     */
+    private suspend fun resolveItemTarget(
+        id: Long?,
+        hint: String?,
+        itemText: String,
+    ): Pair<Checklist, ChecklistFill>? {
+        if (id != null || hint != null) return resolveChecklistAndFill(id, hint)
+        val inbox = checklistRepository.observeInbox().first()?.let { resolveChecklistAndFill(it.id, null) }
+        val firstList = resolveChecklistAndFill(null, null)
+        return listOfNotNull(inbox, firstList)
+            .firstOrNull { (_, fill) -> fill.items.any { it.text.contains(itemText, ignoreCase = true) } }
+            ?: firstList
+            ?: inbox
+    }
+
+    private suspend fun shownName(checklist: Checklist): String =
+        if (checklist.isInbox) checklist.displayName(inboxName()) else checklist.name
 
     /**
      * Returns the appropriate [DispatchOutcome] when [resolveChecklistAndFill] returns null.
@@ -1140,7 +1187,7 @@ class ToolCallDispatcherImpl(
             return DispatchOutcome.NotFound("chat_dispatch_no_checklists", emptyList())
         }
 
-        val matches = allChecklists.filter { it.name.contains(hint, ignoreCase = true) }
+        val matches = allChecklists.matchingName(hint)
         return when {
             matches.isEmpty() -> DispatchOutcome.NotFound("chat_dispatch_no_checklist_match", listOf(hint))
             matches.size > 1 -> DispatchOutcome.AmbiguousMatch(matches.take(MAX_AMBIGUOUS_CANDIDATES).map { it.name })

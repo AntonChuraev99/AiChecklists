@@ -2,12 +2,18 @@ package com.antonchuraev.homesearchchecklist.desingsystem.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalContentColor
@@ -88,6 +94,42 @@ fun AppLargeHeader(
                 }
             }
         }
+    }
+}
+
+/**
+ * The header of a tab in one line: the [title], then its [actions] at the end. Where the two do not fit
+ * (a narrow window, large letters) the actions take a line of their own, at its end as well.
+ *
+ * @param navigationIcon the way back of a page that is not a tab, before the title.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AppTitleHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    navigationIcon: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    FlowRow(
+        modifier = modifier.fillMaxWidth().padding(top = AppDimens.SpacingSm, end = AppDimens.SpacingXs),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.heightIn(min = HeaderRowHeight).padding(start = if (navigationIcon == null) HeaderStartPadding else AppDimens.SpacingXs),
+        ) {
+            navigationIcon?.invoke()
+            LargeTitle(title, Modifier)
+        }
+        // The rest of the line, whichever line it is. The max intrinsic width makes FlowRow move the actions
+        // down whole: by default it would keep them beside the title and break a button's label into words.
+        Row(
+            modifier = Modifier.weight(1f).width(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
     }
 }
 

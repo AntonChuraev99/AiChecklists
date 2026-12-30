@@ -31,7 +31,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
@@ -118,23 +117,17 @@ class MainScreenViewModel(
     // COUNT-like reads deliberately stay on `projects`: the free-tier gate (GetUserLimitsUseCase),
     // the `checklist_count` user property (syncUserProperties) and the sync-banner threshold in
     // buildScreenState. The system row becomes visible without becoming billable or measurable.
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private val checklistsWithProgress = repository.checklists.flatMapLatest { checklists ->
-        if (checklists.isEmpty()) {
-            flowOf(emptyList())
-        } else {
-            val fillFlows = checklists.map { checklist ->
-                repository.getDefaultFillByChecklistId(checklist.id).map { fill ->
-                    ChecklistWithProgress(
-                        checklist = checklist,
-                        totalItems = fill?.items?.size ?: checklist.items.size,
-                        checkedItems = fill?.items?.count { it.checked } ?: 0
-                    )
-                }
+    private val checklistsWithProgress = repository.checklists.withDefaultFills(repository)
+        .map { (checklists, fills) ->
+            checklists.map { checklist ->
+                val fill = fills[checklist.id]
+                ChecklistWithProgress(
+                    checklist = checklist,
+                    totalItems = fill?.items?.size ?: checklist.items.size,
+                    checkedItems = fill?.items?.count { it.checked } ?: 0,
+                )
             }
-            combine(fillFlows) { it.toList() }
         }
-    }
         // An EMPTY Inbox is dropped again: it strands nothing, and letting it through would silently
         // kill the v1 empty state. Every v2 user gets an Inbox row the first time the Inbox tab
         // composes (InboxViewModel.init → ensureInbox), and v1 is reachable only from Settings — i.e.

@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_no_completed_items
 import aichecklists.core.designsystem.generated.resources.error_save_failed
 import aichecklists.core.designsystem.generated.resources.folder_default_name
@@ -32,7 +31,7 @@ data class ProjectMenuSettings(
     val foldersEnabled: Boolean = false,
     val weekly: Boolean = false,
     /** Counted before "hide completed" is applied to the page. */
-    val hasCompleted: Boolean = false,
+    val completedCount: Int = 0,
 )
 
 /** What is open over a project page. Each step carries the project ⋮ was tapped on, wherever the pager is now. */
@@ -56,6 +55,7 @@ sealed interface ProjectMenuAction {
     data object Dismiss : ProjectMenuAction
     data object Edit : ProjectMenuAction
     data object Share : ProjectMenuAction
+    data object Remind : ProjectMenuAction
 
     data object Fill : ProjectMenuAction
     data object FillManually : ProjectMenuAction
@@ -88,6 +88,7 @@ internal class ProjectMenuController(
     private val limits: () -> UserLimits?,
     private val fillLimitPaywallSource: String,
     private val onMessage: (StringResource, List<Any>) -> Unit,
+    private val onCompletedDeleted: (RemovedTasks, projectName: String) -> Unit,
 ) {
     private val _step = MutableStateFlow<ProjectMenuStep?>(null)
     val step: StateFlow<ProjectMenuStep?> = _step.asStateFlow()
@@ -118,6 +119,8 @@ internal class ProjectMenuController(
             ProjectMenuAction.Dismiss -> close()
             ProjectMenuAction.Edit -> closeThen { navigator.navigateToEditChecklist(id) }
             ProjectMenuAction.Share -> closeThen { navigator.navigateToShareChecklist(id) }
+            // The reminder of a whole project, its limits and permissions live on the project's screen.
+            ProjectMenuAction.Remind -> closeThen { navigator.navigateToChecklistReminder(id) }
 
             ProjectMenuAction.Fill -> _step.value = ProjectMenuStep.FillOptions(id)
             ProjectMenuAction.FillManually -> withinFillLimit(id) { _step.value = ProjectMenuStep.NewFill(id) }
@@ -165,12 +168,14 @@ internal class ProjectMenuController(
 
     private fun deleteCompleted(id: Long) = change(id) { project ->
         val removed = writer.deleteCompleted(id)
-        if (removed > 0) {
-            onMessage(Res.string.chat_dispatch_completed_items_removed, listOf(removed.toString(), project.name))
+        if (removed != null) {
+            onCompletedDeleted(removed, project.name)
         } else {
             onMessage(Res.string.chat_dispatch_no_completed_items, listOf(project.name))
         }
     }
+
+    fun undoDeleteCompleted(removed: RemovedTasks) = change(removed.checklistId) { writer.restoreCompleted(removed) }
 
     private fun createFill() {
         val draft = _step.value as? ProjectMenuStep.NewFill ?: return logger.warning(TAG, "new fill: the dialog is closed")

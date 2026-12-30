@@ -20,6 +20,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Not
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxItemSheetSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.surface
 import org.koin.compose.koinInject
@@ -41,7 +42,7 @@ import org.koin.compose.koinInject
  * registered when the picker Activity returns.
  *
  * @param telegramSurface the reminder sheet's Telegram-delivery analytics surface.
- * @param hostActions host-only rows above the delete row (Inbox: Move / Open project; desk: Open list).
+ * @param onOpenProject "Open project" in the project chip, beside [onProjectClick].
  * @param onCheckedChange the host's own tick (with its undo and message); null hides the check.
  * @param onAlarmChange the "Remind me" switch → [ItemSheetController.setAlarmEnabled]; null hides it.
  * @param project the list the task lives in; [onProjectClick] opens the host's move picker or the list.
@@ -52,7 +53,7 @@ internal fun ItemSheetHost(
     ui: ItemSheetUi,
     onAction: (ItemSheetAction) -> Unit,
     telegramSurface: String,
-    hostActions: (@Composable () -> Unit)? = null,
+    onOpenProject: (() -> Unit)? = null,
     onCheckedChange: ((Boolean) -> Unit)? = null,
     onAlarmChange: ((Boolean) -> Unit)? = null,
     project: ItemSheetProject? = null,
@@ -101,7 +102,7 @@ internal fun ItemSheetHost(
     val item = ui.item ?: return
     val surface = ui.surface()
 
-    if (surface == InboxItemSheetSurface.ITEM_SHEET) {
+    if (surface == InboxItemSheetSurface.ITEM_SHEET && !LocalReminderAskShown.current) {
         ItemDetailsSheet(
             item = item,
             isEditingText = ui.textEditing,
@@ -118,7 +119,7 @@ internal fun ItemSheetHost(
             onAddImageClick = { onAction(ItemSheetAction.AddImageAttachment) },
             onAddFileClick = { onAction(ItemSheetAction.AddFileAttachment) },
             canAddAttachment = ui.canAddAttachment,
-            hostActions = hostActions,
+            onOpenProject = onOpenProject,
             onCheckedChange = onCheckedChange,
             dueActions = ItemSheetDueActions(
                 onSetDate = { onAction(ItemSheetAction.ReminderPresetSelected(it)) },
@@ -129,6 +130,7 @@ internal fun ItemSheetHost(
             ),
             project = project,
             onProjectClick = onProjectClick,
+            pausedSeries = ui.pausedSeries,
         )
     }
 
@@ -175,7 +177,6 @@ internal fun ItemSheetHost(
                 activeTab = reminder.tab,
                 currentReminder = item.reminderAt,
                 currentRepeatRule = item.repeatRule,
-                repeatRuleSummary = reminder.repeatRuleSummary,
                 pendingRepeatConfig = reminder.pendingRepeatConfig,
                 showEndConditionPicker = reminder.showEndConditionPicker,
                 lockedAtLimit = reminder.lockedAtLimit,
@@ -187,7 +188,6 @@ internal fun ItemSheetHost(
                 onPresetSelected = { onAction(ItemSheetAction.ReminderPresetSelected(it)) },
                 onCustomDateRequested = { onAction(ItemSheetAction.CustomDateRequested) },
                 onRemoveReminder = { onAction(ItemSheetAction.ReminderRemove) },
-                onRepeatTypeSelected = { onAction(ItemSheetAction.RepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onAction(ItemSheetAction.SmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onAction(ItemSheetAction.RepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onAction(ItemSheetAction.WeekDayToggled(it)) },
@@ -203,6 +203,7 @@ internal fun ItemSheetHost(
                 onDismiss = { onAction(ItemSheetAction.ReminderSheetDismiss) },
                 onUpgradeClick = { onAction(ItemSheetAction.ReminderUpgradeClick) },
             ).withDelivery(delivery),
+            covered = LocalReminderAskShown.current,
         )
     }
 

@@ -118,9 +118,9 @@ class DeskDerivationTest {
         }
     }
 
-    /** Ticking the day down one by one: the reminder tile never leaves, only Today's own size may move the desk. */
+    /** Ticking the day down one by one: nothing on the desk moves, the tile redraws inside its own cells. */
     @Test
-    fun tickingTheDayDown_theReminderTileStays_andTheDeskMovesOnlyWithTodaysSize() {
+    fun tickingTheDayDown_theReminderTileStays_andTheDeskDoesNotMove() {
         val placements = listOf(
             tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
             tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1),
@@ -132,11 +132,7 @@ class DeskDerivationTest {
         val desks = (0..4).map { build(items = items.drop(it), placements = placements, now = at(10, 0)).pack.tiles.map { t -> t.placement.id to t.cells } }
 
         desks.forEach { desk -> assertEquals(listOf(1L, 2L, 3L, 10L), desk.map { it.first }.sorted()) }
-        assertEquals(desks[0], desks[1], "4 left → 3")
-        assertEquals(desks[0], desks[2], "3 left → 2")
-        val oneLeft = desks[0].map { (id, cells) -> id to if (id == 1L) cells.copy(rows = 1) else cells.copy(row = cells.row - 1) }
-        assertEquals(oneLeft, desks[3], "the one row left is drawn Wide")
-        assertEquals(desks[0], desks[4], "the empty body fills Large")
+        desks.forEachIndexed { done, desk -> assertEquals(desks[0], desk, "$done ticked") }
     }
 
     @Test
@@ -146,7 +142,7 @@ class DeskDerivationTest {
         assertEquals(false, view.today().showFirstRunHint, "no circle to tick → no hint")
     }
 
-    // ── The brief's Today is sized by its content (owner's device, 375dp × 1.3) ──
+    // ── The brief's Today keeps its stored size (it draws itself stacked) ───
 
     private val briefDesk = listOf(
         tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0),
@@ -155,51 +151,34 @@ class DeskDerivationTest {
         tile(11, DeskTileKind.Projects, DeskTileSize.Small, order = 4),
     )
 
-    /** One row and nothing recently done: Large left an ~83dp empty band → the brief renders it Wide. */
+    /** 0 to 4 rows, with and without the first-run hint: one size, so one layout of everything else. */
     @Test
-    fun briefToday_oneRowNothingRecentlyDone_rendersWide_storedSizeKept() {
-        val view = build(items = listOf(item("collect", at(15, 0))), placements = briefDesk, now = at(10, 0))
+    fun briefToday_keepsItsStoredSize_whateverItHolds() {
+        for (count in 0..4) for (ticked in listOf(true, false)) {
+            val items = (0 until count).map { item("t$it", at(12 + it, 0)) }
 
-        val today = view.pack.tiles.first { it.placement.id == 1L }
-        assertEquals(DeskTileSize.Wide, today.renderSize)
-        assertEquals(DeskCellRect(0, 0, 4, 1), today.cells)
-        assertEquals(DeskTileSize.Large, today.placement.size, "the stored size the menu and resize guard read")
-        assertEquals(listOf("collect"), view.today().rows.map { it.task.item.text })
-        assertEquals(DeskCellRect(0, 1, 2, 1), view.pack.cellsOf(3), "the brief's Small moves up under Today")
-        assertEquals(DeskCellRect(0, 2, 4, 1), view.pack.cellsOf(10))
-        assertEquals(DeskCellRect(2, 1, 2, 1), view.pack.cellsOf(11), "first-fit closes the hole beside the Small")
-        assertEquals(emptyList(), view.pack.holes)
+            val view = build(items = items, placements = briefDesk, now = at(10, 0), firstTickDone = ticked)
+
+            val today = view.pack.tiles.first { it.placement.id == 1L }
+            assertEquals(DeskTileSize.Large, today.renderSize, "$count rows, ticked=$ticked")
+            assertEquals(DeskCellRect(0, 0, 4, 2), today.cells, "$count rows, ticked=$ticked")
+            assertEquals(emptyList(), view.pack.holes, "$count rows, ticked=$ticked")
+        }
     }
 
     @Test
-    fun briefToday_threeRows_staysLarge() {
-        val items = listOf(item("a", at(12, 0)), item("b", at(13, 0)), item("c", at(14, 0)))
-
-        val view = build(items = items, placements = briefDesk, now = at(10, 0))
-
-        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
-    }
-
-    /**
-     * Was `briefToday_oneRowPlusRecentlyDone_staysLarge` (2026-12-10): the recently-done row is
-     * optional in both renders, so it no longer sizes the tile — it reflowed the desk on every tick.
-     * Wide has no free row for it, so the struck row is simply not drawn there.
-     */
-    @Test
-    fun briefToday_oneRowPlusRecentlyDone_staysWide_withoutTheDoneRow() {
+    fun briefToday_oneRowPlusRecentlyDone_keepsTheStruckRow() {
         val done = DeskTask(item("done", null).withChecked(true, at(9, 50)), checklistId = 1, listTitle = INBOX, fillId = INBOX_FILL_ID)
 
         val view = build(items = listOf(item("a", at(12, 0))), placements = briefDesk, now = at(10, 0), completed = listOf(done))
 
-        assertEquals(DeskTileSize.Wide, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
         assertEquals(listOf("a"), view.today().rows.map { it.task.item.text })
-        assertNull(view.today().recentlyDone, "Wide's only row is the task")
+        assertEquals("done", view.today().recentlyDone?.item?.text)
     }
 
     /**
-     * Emulator QA 2026-12-10 (frames desk-qa2 a1/a2): Today had one task; ticking a row on a Checklist
-     * tile further down made that item "recently done", Today flipped Wide → Large and every tile under
-     * it moved down one grid row. A tick elsewhere must not reflow the desk.
+     * Emulator QA 2026-12-10 (frames desk-qa2 a1/a2): a tick on a Checklist tile further down made that
+     * item "recently done" and moved every tile under Today. A tick elsewhere must not reflow the desk.
      */
     @Test
     fun briefToday_oneRow_tickInAnotherList_keepsTheDeskLayout() {
@@ -209,36 +188,7 @@ class DeskDerivationTest {
         val before = build(items = items, placements = briefDesk, now = at(10, 0))
         val after = build(items = items, placements = briefDesk, now = at(10, 0), completed = listOf(ticked))
 
-        assertEquals(DeskTileSize.Wide, after.pack.tiles.first { it.placement.id == 1L }.renderSize, "Today render size after the tick")
         assertEquals(before.pack.tiles.map { it.placement.id to it.cells }, after.pack.tiles.map { it.placement.id to it.cells })
-    }
-
-    @Test
-    fun briefToday_noRows_staysLarge_itsEmptyBodyFillsTheTile() {
-        val view = build(placements = briefDesk, now = at(10, 0))
-
-        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
-    }
-
-    @Test
-    fun briefToday_oneRow_firstRunHint_staysLarge() {
-        val view = build(items = listOf(item("a", at(12, 0))), placements = briefDesk, now = at(10, 0), firstTickDone = false)
-
-        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
-    }
-
-    @Test
-    fun userPlacedToday_oneRow_isNotResized() {
-        val view = build(items = listOf(item("a", at(12, 0))), placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, order = 0)), now = at(10, 0))
-
-        assertEquals(DeskTileSize.Large, view.pack.tiles.single().renderSize)
-    }
-
-    @Test
-    fun editMode_briefTodayKeepsItsStoredSize() {
-        val view = build(items = listOf(item("a", at(12, 0))), placements = briefDesk, now = at(10, 0), editing = true)
-
-        assertEquals(DeskTileSize.Large, view.pack.tiles.first { it.placement.id == 1L }.renderSize)
     }
 
     // ── Edit mode packs the user's tiles on their own (emulator frame 04a) ───
@@ -470,18 +420,93 @@ class DeskDerivationTest {
         assertEquals(DeskTileSize.Small, next[1].size)
     }
 
-    // ── Seed (§9) ────────────────────────────────────────────────────────────
+    // ── A task without a date (SPEC first-minutes §9, the second day) ────────
+
+    /** The newcomer's case: one task, no date; the next day the desk must still hold it. */
+    @Test
+    fun undatedTask_standsOnToday() {
+        val view = build(
+            items = listOf(item("see a doctor", null)),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0)),
+            now = at(10, 0),
+        )
+
+        assertEquals(listOf("see a doctor"), view.today().candidateRows.map { it.task.item.text })
+        assertEquals(1, view.today().leftCount)
+    }
+
+    /** Overdue, today's and undated in that order, three rows; an undated task never counts as done-of-total. */
+    @Test
+    fun todayHolds_overdueThenTodayThenUndated() {
+        val view = build(
+            items = listOf(item("no date 1", null), item("today", at(12, 0)), item("late", at(9, 0) - DAY), item("no date 2", null)),
+            placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0)),
+            now = at(10, 0),
+        )
+
+        val today = view.today()
+        assertEquals(listOf("late", "today", "no date 1", "no date 2"), today.candidateRows.map { it.task.item.text })
+        assertEquals(listOf("late", "today"), today.rows.map { it.task.item.text })
+        assertEquals(4, today.leftCount)
+        assertEquals(2, today.undatedCount)
+        assertEquals(0 to 1, today.done to today.total, "the day's progress stays about dated tasks")
+    }
 
     @Test
-    fun seed_noPicks_isBriefPlusQuickCaptureProjectsWeekAhead() {
-        val seed = seedLayout(listOf(DeskBriefPick(DeskTileKind.Today), DeskBriefPick(DeskTileKind.NextReminder)))
+    fun tomorrowsTaskShows_onlyWhenThereIsNothingElse() {
+        val placements = listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0))
+        val only = build(items = listOf(item("t", tomorrowAt(9, 0))), placements = placements, now = at(10, 0))
+        val withUndated = build(items = listOf(item("t", tomorrowAt(9, 0)), item("u", null)), placements = placements, now = at(21, 0))
+
+        assertEquals("t", only.today().tomorrowNext?.item?.text)
+        assertEquals(listOf("u"), withUndated.today().candidateRows.map { it.task.item.text }, "an undated task keeps the day open")
+        assertEquals(DeskHeroDay.Today, withUndated.today().heroDay)
+    }
+
+    // ── A new desk says nothing twice (SPEC §9) ──────────────────────────────
+
+    private fun ready(items: List<ChecklistFillItem>, projects: List<DeskListData> = emptyList()): List<DeskTileKind> {
+        val lists = listOf(inbox(items)) + projects
+        return readyWaitingTiles(lists, pendingTasks(lists, INBOX), at(10, 0), ZONE).map { it.first }
+    }
+
+    @Test
+    fun waitingTiles_needSomethingOfTheirOwn() {
+        assertEquals(emptyList(), ready(listOf(item("a", null))), "one task without a date")
+        assertEquals(emptyList(), ready(listOf(item("a", at(12, 0)), item("b", at(18, 0)))), "one day only")
+        assertEquals(
+            listOf(DeskTileKind.NextReminder, DeskTileKind.WeekAhead),
+            ready(listOf(item("a", at(12, 0)), item("b", tomorrowAt(9, 0)))),
+        )
+    }
+
+    @Test
+    fun seed_newDesk_isTodayAndQuickCapture() {
+        val seed = seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)))
+
+        assertEquals(listOf(DeskTileKind.Today, DeskTileKind.QuickCapture), seed.map { it.kind })
+        assertEquals(listOf(DeskTileSize.Large, DeskTileSize.Wide), seed.map { it.size })
+        assertEquals(listOf(0, null), seed.map { it.briefSlot })
+        assertTrue(isNewDesk(seed))
+    }
+
+    @Test
+    fun seed_readyTiles_takeTheirPlacesAroundQuickCapture() {
+        val kinds = listOf(DeskTileKind.NextReminder, DeskTileKind.Projects, DeskTileKind.WeekAhead)
+
+        val seed = seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)), ready = kinds.map { it to DeskTileBinding.None })
 
         assertEquals(
             listOf(DeskTileKind.Today, DeskTileKind.NextReminder, DeskTileKind.QuickCapture, DeskTileKind.Projects, DeskTileKind.WeekAhead),
             seed.map { it.kind },
         )
         assertEquals(listOf(DeskTileSize.Large, DeskTileSize.Square, DeskTileSize.Wide, DeskTileSize.Small, DeskTileSize.Wide), seed.map { it.size })
-        assertEquals(listOf(0, 1, null, null, null), seed.map { it.briefSlot })
+        assertEquals(listOf(0, null, null, null, null), seed.map { it.briefSlot })
+    }
+
+    @Test
+    fun aDeskWithTheOldBrief_isNotANewDesk() {
+        assertEquals(false, isNewDesk(listOf(tile(1, DeskTileKind.Today, DeskTileSize.Large, brief = 0), tile(2, DeskTileKind.NextReminder, DeskTileSize.Square, brief = 1))))
     }
 
     // ── Edit ops (§7) ────────────────────────────────────────────────────────

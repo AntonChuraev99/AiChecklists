@@ -60,6 +60,8 @@ kotlin {
             implementation(libs.koin.compose.viewmodel)
             implementation(libs.kotlinx.coroutines.core)
             implementation(libs.kotlinx.serialization.json)
+            // Dates named by the items of an AI list (domain/dates).
+            implementation(libs.kotlinx.datetime)
             // The Ktor client and its engines live in :feature:analyze:data.
         }
         commonTest.dependencies {

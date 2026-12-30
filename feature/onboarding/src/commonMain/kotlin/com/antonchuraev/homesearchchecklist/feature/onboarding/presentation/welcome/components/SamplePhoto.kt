@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.MaterialTheme
@@ -36,10 +37,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -80,11 +78,14 @@ internal enum class SampleCrop(val left: Float, val top: Float, val right: Float
     /** Photo card media above fontScale 1.3 — keeps the CTA on the first screen (aspect 1024 : 700). */
     BandTight(0f, 0.124f, 1f, 0.580f),
 
-    /** The handwriting only: ResultCard thumbnail, Showcase Attach stage. */
-    Text(0.078f, 0.117f, 0.703f, 0.612f),
+    /** A few handwritten lines on the photo tile. */
+    Tile(0.13f, 0.245f, 0.70f, 0.476f),
 
-    /** The whole print: the overlay's "Reading" frame. */
-    Full(0f, 0f, 1f, 1f),
+    /** The example being read: every line of the note. */
+    Note(0.07f, 0.150f, 0.89f, 0.596f),
+
+    /** The same note beside its result. */
+    Thumb(0.06f, 0.150f, 0.80f, 0.746f),
     ;
 
     /** Width / height of the crop on the 2:3 source. */
@@ -123,6 +124,14 @@ internal fun SamplePhoto(crop: SampleCrop, modifier: Modifier = Modifier) {
     )
 }
 
+/** The photo as a small print with its white edge. Decorative: the control around it carries the label. */
+@Composable
+internal fun SamplePrint(crop: SampleCrop, modifier: Modifier = Modifier) {
+    Box(modifier.background(Color.White, PrintShape).padding(2.dp)) {
+        SamplePhoto(crop, Modifier.fillMaxSize().clip(PrintInner))
+    }
+}
+
 /** TalkBack text of the photo: the badge's "sample note" line plus what is written on it (Q5). */
 @Composable
 internal fun sampleNoteDescription(): String {
@@ -138,31 +147,6 @@ internal fun sampleNoteDescription(): String {
     )
     return stringResource(Res.string.onboarding_sample_image_a11y) + ": " + lines.joinToString(", ")
 }
-
-/**
- * A primary band (vertical gradient 0 → [BAND_ALPHA] → 0, [BAND_HEIGHT] of the node's height) centred
- * at [position] (`0..1` of the node height, read in the draw phase only). Outside `0..1` nothing is
- * drawn.
- */
-internal fun Modifier.scanBand(color: androidx.compose.ui.graphics.Color, position: () -> Float): Modifier =
-    drawWithContent {
-        drawContent()
-        val p = position()
-        if (p < 0f || p > 1f) return@drawWithContent
-        val band = size.height * BAND_HEIGHT
-        val top = size.height * p - band / 2
-        drawRect(
-            brush = Brush.verticalGradient(
-                0f to color.copy(alpha = 0f),
-                0.5f to color.copy(alpha = BAND_ALPHA),
-                1f to color.copy(alpha = 0f),
-                startY = top,
-                endY = top + band,
-            ),
-            topLeft = Offset(0f, top),
-            size = Size(size.width, band),
-        )
-    }
 
 /**
  * The Attach screen's photo card (DESIGN_SPEC §3.3): the real photo of a handwritten note, its title,
@@ -254,14 +238,10 @@ internal fun FontScaleLocked(content: @Composable () -> Unit) {
     CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale = 1f), content = content)
 }
 
-/** The photo's text block, as fractions of the FULL photo height: where the overlay band sweeps. */
-internal const val TEXT_BLOCK_TOP = 0.12f
-internal const val TEXT_BLOCK_BOTTOM = 0.62f
-
 /** Dark theme: brightness 0.9 so the oak does not glare against the dark page (SamplePhotoDarkDim). */
 private val DarkDim = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(0.9f, 0.9f, 0.9f, 1f) })
 
 private const val SOURCE_W = 2f
 private const val SOURCE_H = 3f
-private const val BAND_HEIGHT = 0.16f
-private const val BAND_ALPHA = 0.38f
+private val PrintShape = RoundedCornerShape(5.dp)
+private val PrintInner = RoundedCornerShape(3.dp)

@@ -13,8 +13,10 @@ import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.SilentAppLogger
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDates
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobScheduler
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeResultHolder
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSource
@@ -49,6 +51,8 @@ class AnalyzeResultPreviewViewModel(
     /** Owner of the reviewed list until it is saved or dropped; null = nothing to acknowledge (tests). */
     private val jobScheduler: AnalysisJobScheduler? = null,
     private val remoteConfigProvider: RemoteConfigProvider? = null,
+    /** Dates named by the items of a reviewed list; null = they stay in the text. */
+    private val itemDates: ItemDates? = null,
     private val logger: AppLogger = SilentAppLogger,
     private val loadPhoto: suspend (jobId: String) -> ImageBitmap? = { null },
     /** Compose Resources lookup; injectable because resources do not load on a plain JVM host. */
@@ -84,6 +88,8 @@ class AnalyzeResultPreviewViewModel(
             is AnalyzeResultPreviewScreenIntent.OnAddOverflowItem -> addOverflowItem(intent.index)
             AnalyzeResultPreviewScreenIntent.OnAddAllOverflowItems -> addAllOverflowItems()
             is AnalyzeResultPreviewScreenIntent.OnToggleItem -> toggleItem(intent.index)
+            is AnalyzeResultPreviewScreenIntent.OnTakeDateOff ->
+                _screenState.update { it.copy(datesTakenOff = it.datesTakenOff + intent.text) }
             AnalyzeResultPreviewScreenIntent.OnOpenProjectPicker -> _screenState.update { it.copy(isProjectPickerOpen = true) }
             AnalyzeResultPreviewScreenIntent.OnDismissProjectPicker -> _screenState.update { it.copy(isProjectPickerOpen = false) }
             is AnalyzeResultPreviewScreenIntent.OnProjectSelected -> selectProject(intent.checklistId)
@@ -233,12 +239,31 @@ class AnalyzeResultPreviewViewModel(
         }
         if (source != null) {
             observeProjects(source, data.suggestedName)
+            findDates(data.items.map { it.text } + flatTexts)
             if (source.kind == ReviewSourceKind.Photo) {
                 viewModelScope.launch {
                     val photo = loadPhoto(source.jobId)
                     _screenState.update { it.copy(photo = photo) }
                 }
             }
+        }
+    }
+
+    private fun findDates(texts: List<String>) {
+        val itemDates = itemDates ?: return
+        viewModelScope.launch {
+            val found = texts.distinct().mapNotNull { text -> itemDates.read(text)?.let { text to it } }.toMap()
+            if (found.isEmpty()) return@launch
+            val room = try {
+                itemDates.room()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logger.error(TAG, "how many reminders fit is unknown, dates stay in the text: ${e.message}", e)
+                return@launch
+            }
+            // Both at once: a date over the limit must not show for a frame.
+            _screenState.update { it.copy(foundDates = it.foundDates + found, reminderRoom = room) }
         }
     }
 
@@ -325,6 +350,7 @@ class AnalyzeResultPreviewViewModel(
                     newItemText = ""
                 )
             }
+            if (_screenState.value.isReview) findDates(listOf(text))
         }
     }
 
@@ -408,6 +434,7 @@ class AnalyzeResultPreviewViewModel(
                     }
 
                     val checklistId = checklistRepository.addChecklist(checklist)
+                    setShownDates(state, checklistId)
                     analyticsTracker.event(AnalyticsEvents.Checklist.CREATED, mapOf(
                         AnalyticsParams.SOURCE to ChecklistSource.AI.wire,
                         AnalyticsParams.ITEM_COUNT to checklist.items.size,
@@ -473,6 +500,7 @@ class AnalyzeResultPreviewViewModel(
                     checklistRepository.updateFill(fill.copy(items = fill.items + fillItems))
                 }
                 checklistRepository.updateChecklistTemplate(project.copy(items = project.items + templateItems))
+                setShownDates(state, projectId, onlyItems = templateItems.mapTo(mutableSetOf()) { it.id })
 
                 analyticsTracker.event(
                     AnalyzeEventParams.EVENT_ADDED_TO_PROJECT,
@@ -500,6 +528,12 @@ class AnalyzeResultPreviewViewModel(
         }
     }
 
+    /** The dates the review showed, on the list just written. It has already said which ones do not fit. */
+    private suspend fun setShownDates(state: AnalyzeResultPreviewScreenState, checklistId: Long, onlyItems: Set<String>? = null) {
+        if (state.foundDates.isEmpty()) return
+        itemDates?.apply(checklistId, onlyItems, keepAsText = state.datesTakenOff, announce = false)
+    }
+
     private fun applyToDefaultFill() {
         viewModelScope.launch {
             _screenState.update { it.copy(isCreating = true) }
@@ -524,8 +558,9 @@ class AnalyzeResultPreviewViewModel(
                     if (aiResult != null) {
                         existingItem
                             // AI pre-check, not a tick the user made now: no completion time, so it
-                            // never reads as "done today" on the Home desk (FEATURE_SPEC §11.1).
-                            .withChecked(aiResult.checked, atMillis = null)
+                            // never reads as "done today" on the Home desk (FEATURE_SPEC §11.1). A repeating
+                            // task has one: without it the task would never come back.
+                            .withChecked(aiResult.checked, atMillis = currentTimeMillis().takeIf { existingItem.repeatRule != null })
                             .let { item ->
                                 aiResult.note?.let { note -> item.withNote(note) } ?: item
                             }

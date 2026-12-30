@@ -129,7 +129,7 @@ class DeskWidgetLiveTest {
     fun tomorrowsThingsAreSpokenWhileTodayIsOpen() = runBlocking {
         val open = listOf(task("Water the plants", at(23)), task("Gym", at(24 + 9)), task("Call Ann", at(24 + 12)))
         suspend fun spoken(tasks: List<DeskTask>) = show(DeskTileKind.Today, tasks, at(22, 5), 341, 180).all().filterIsInstance<ImageView>().mapNotNull { it.contentDescription?.toString() }.filter { "tomorrow" in it }
-        assertEquals(listOf("2 things tomorrow"), spoken(open))
+        assertEquals(listOf("2 tasks tomorrow"), spoken(open))
         assertEquals(emptyList(), spoken(open.drop(1)))
     }
 

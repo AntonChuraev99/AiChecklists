@@ -22,6 +22,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.Re
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.OptimisticTicks
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.tickKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -42,10 +44,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -74,6 +78,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.withDefaultFills
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
@@ -84,6 +90,9 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLim
  * Navigation stays out of here: every "open" is a [DeskSideEffect] the Route maps to the navigator or
  * to the shell.
  */
+/** A new desk keeps the two places for an own widget back until its fourth task (or first edit). */
+internal const val NEW_DESK_AI_ENTRY_TASKS = 4
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DeskViewModel(
     private val deskRepository: DeskRepository,
@@ -105,6 +114,8 @@ class DeskViewModel(
     private val checkWriter = ItemCheckWriter(checklistRepository, reminderScheduler, analytics, logger, clock)
     private val reminderCoordinator = ReminderCoordinator(checklistRepository, reminderScheduler)
 
+    val captureQuestion: CaptureQuestionHolder? get() = deps.captureQuestion
+
     /** Desk-local UI the ViewModel owns (edit mode, snackbar, ghost, list picker). */
     private data class Ui(
         val editMode: DeskEditMode? = null,
@@ -119,6 +130,8 @@ class DeskViewModel(
         val revealTileId: Long? = null,
         val highlightItemId: String? = null,
         val pinOffer: Boolean = false,
+        /** This device's desk was seeded as a new desk; null until read. */
+        val newDesk: Boolean? = null,
     )
 
     /** What an op's Undo puts back: a desk op's raw rows, or the layout an account restore replaced. */
@@ -131,11 +144,14 @@ class DeskViewModel(
     private data class Data(
         val layout: DeskLayout,
         val lists: List<DeskListData>,
-        val completed: List<DeskTask>,
+        /** The stream of done items since [doneSince]. */
+        val done: List<CompletedFillItem>,
+        val doneSince: Long,
         val boundFills: Map<Long, ChecklistFill>,
         val firstTickDone: Boolean,
-        /** Ticks as far back as the AI widgets on the desk and in the making count them. */
-        val aiCompleted: List<DeskTask> = emptyList(),
+        /** Ticks as far back as the AI widgets on the desk and in the making count them; null = none counts any. */
+        val aiDone: List<CompletedFillItem> = emptyList(),
+        val aiDoneSince: Long? = null,
     )
 
     private val _ui = MutableStateFlow(Ui())
@@ -167,7 +183,11 @@ class DeskViewModel(
     private val takesNews: Flow<Boolean> = if (deps.waitsForVisit) onScreen else flowOf(true)
 
     private var visitsInThisViewModel = 0
-    private val ticksInFlight = HashSet<String>()
+
+    private val tickChanges = MutableStateFlow(0)
+
+    /** Ticks on the tiles and in the sheet that the database has not shown yet, keyed by [tickKey]. */
+    private val ticks = OptimisticTicks(isStored = ::isTickStored, redraw = { tickChanges.value++ })
 
     // ─── Item sheet (FEATURE_SPEC §8 state S) ───────────────────────────────
 
@@ -207,14 +227,21 @@ class DeskViewModel(
             if (target != null && item != null && item.id == itemId) ItemSheetRow(target.checklistId, target.fillId, item) else null
         },
         onMessage = { emit(DeskSideEffect.ShowSheetMessage(it)) },
+        onAttachmentLimit = { emit(DeskSideEffect.ShowAttachmentLimit(it)) },
         reminderCoordinator = reminderCoordinator,
         onOpenAttachment = { path, mimeType -> emit(DeskSideEffect.OpenAttachmentExternally(path, mimeType)) },
         onUpgradeClick = { emit(DeskSideEffect.OpenPaywall(PAYWALL_SOURCE_ITEM_REMINDER)) },
+        exactAlarm = deps.itemSheet.exactAlarm,
+        fullScreenAsk = deps.itemSheet.fullScreenAsk,
     )
 
     private val itemSheetUiFlow: Flow<Pair<DeskItemSheetTarget?, ItemSheetUi?>> =
-        combine(_sheetTarget, _sheetItem, sheet.state, _userLimits) { target, item, state, limits ->
-            val ui = if (target != null && item != null && state.taskId == target.fillItemId) state.toUi(item, limits) else null
+        combine(_sheetTarget, _sheetItem, sheet.state, _userLimits, tickChanges) { target, item, state, limits, _ ->
+            val ui = if (target != null && item != null && state.taskId == target.fillItemId) {
+                state.toUi(ticks.over(tickKey(target.fillId, item.id), item), limits)
+            } else {
+                null
+            }
             target to ui
         }
 
@@ -250,17 +277,8 @@ class DeskViewModel(
         }
     }
 
-    private val listsFlow: Flow<List<DeskListData>> =checklistRepository.checklists.flatMapLatest { lists ->
-        if (lists.isEmpty()) {
-            flowOf(emptyList())
-        } else {
-            combine(
-                lists.map { checklist ->
-                    checklistRepository.getDefaultFillByChecklistId(checklist.id).map { DeskListData(checklist, it) }
-                },
-            ) { it.toList() }
-        }
-    }
+    private val listsFlow: Flow<List<DeskListData>> = checklistRepository.checklists.withDefaultFills(checklistRepository)
+        .map { (lists, fills) -> lists.map { DeskListData(it, fills[it.id]) } }
 
     /** `null` = the read failed (logged) → Error + Retry; a retry re-subscribes everything. */
     private val dataFlow: Flow<Data?> = _retry.flatMapLatest {
@@ -284,12 +302,13 @@ class DeskViewModel(
             Data(
                 layout = layout,
                 lists = lists,
-                completed = completedTasks(lists, completed, since, inboxTitle),
+                done = completed,
+                doneSince = since,
                 boundFills = bound,
                 firstTickDone = firstTick,
             )
         }.combine(aiCompletions(layoutFlow)) { data, (since, stream) ->
-            if (since == null) data else data.copy(aiCompleted = completedTasks(data.lists, stream, since, inboxTitle))
+            if (since == null) data else data.copy(aiDone = stream, aiDoneSince = since)
         }.map<Data, Data?> { it }
             .catch { e ->
                 logger.error(TAG, "desk data stream failed: ${e.message}", e)
@@ -304,8 +323,89 @@ class DeskViewModel(
      */
     private var lastData: Data? = null
 
+    /**
+     * The Home tab keeps the desk built beside the list, so it hears of every write there. While nobody sees it, the
+     * new data waits: a tick writes twice, and neither must cost a frame of the list's own answer to the tap. Opening
+     * the desk ends the wait. The first data is never held.
+     */
+    private fun Flow<Data?>.heldWhileHidden(): Flow<Data?> = if (!deps.waitsForVisit) this else transformLatest { data ->
+        if (lastData != null && !onScreen.value) withTimeoutOrNull(HIDDEN_DATA_DELAY_MILLIS) { onScreen.first { it } }
+        emit(data)
+    }
+
+    /** A tick is stored once every place the desk reads it from says so. */
+    private fun isTickStored(key: String, checked: Boolean): Boolean {
+        val data = lastData ?: return false
+        val inSheet = _sheetItem.value?.takeIf { tickKey(_sheetTarget.value?.fillId, it.id) == key }
+        if (inSheet != null && inSheet.checked != checked) return false
+        val fill = (data.lists.mapNotNull { it.defaultFill } + data.boundFills.values).firstOrNull { fill -> fill.items.any { tickKey(fill.id, it.id) == key } }
+        if (fill != null && fill.items.first { tickKey(fill.id, it.id) == key }.checked != checked) return false
+        // Gone (deleted by its list) or in its default fill: no other source answers for it.
+        if (fill?.isDefault == true || data.lists.any { key.startsWith(tickKey(it.defaultFill?.id, "")) }) return true
+        return data.done.any { tickKey(it.fillId, it.item.id) == key } == checked
+    }
+
+    /** What the tiles are built from: the stored data with the [ticks] over it. */
+    private class Drawn(
+        val lists: List<DeskListData>,
+        val boundFills: Map<Long, ChecklistFill>,
+        val completed: List<DeskTask>,
+        val aiCompleted: List<DeskTask>,
+    )
+
+    private var drawnFrom: Triple<Data, Int, String>? = null
+    private var lastDrawn: Drawn? = null
+
+    private fun drawn(data: Data): Drawn {
+        val version = tickChanges.value
+        lastDrawn?.takeIf { drawnFrom?.let { (from, at, title) -> from === data && at == version && title == inboxTitle } == true }?.let { return it }
+        val lists = if (ticks.keys.isEmpty()) data.lists else data.lists.map { it.copy(defaultFill = it.defaultFill?.ticked()) }
+        val bound = if (ticks.keys.isEmpty()) data.boundFills else data.boundFills.mapValues { it.value.ticked() }
+        return Drawn(
+            lists = lists,
+            boundFills = bound,
+            completed = completedTasks(lists, data.done.ticked(bound), data.doneSince, inboxTitle),
+            aiCompleted = data.aiDoneSince?.let { completedTasks(lists, data.aiDone.ticked(bound), it, inboxTitle) }.orEmpty(),
+        ).also {
+            lastDrawn = it
+            drawnFrom = Triple(data, version, inboxTitle)
+        }
+    }
+
+    private fun ChecklistFill.ticked(): ChecklistFill = copy(items = items.map { ticks.over(tickKey(id, it.id), it) })
+
+    /** [bound] are ticked already: a row done there joins the stream before the stream knows. */
+    private fun List<CompletedFillItem>.ticked(bound: Map<Long, ChecklistFill>): List<CompletedFillItem> {
+        if (ticks.keys.isEmpty()) return this
+        val known = mapTo(HashSet()) { tickKey(it.fillId, it.item.id) }
+        val joined = bound.values.flatMap { fill ->
+            fill.items.filter { tickKey(fill.id, it.id).let { key -> ticks.shownAs(key) == true && key !in known } }
+                .mapNotNull { item -> item.completedAt?.let { CompletedFillItem(fill.checklistId, fill.id, fill.isDefault, item, it) } }
+        }
+        return filterNot { ticks.shownAs(tickKey(it.fillId, it.item.id)) == false } + joined
+    }
+
+    private var viewInput: DeskViewInput? = null
+
+    /** The view of [input], counted again only when the input changed: a sheet, a snackbar or a typed word is not part of it. */
+    private fun viewOf(input: DeskViewInput): DeskView {
+        latestView?.takeIf { input == viewInput }?.let { return it }
+        return buildDeskView(input).also {
+            latestView = it
+            viewInput = input
+        }
+    }
+
     override val screenState: StateFlow<DeskScreenState> = combine(
-        dataFlow.onEach { if (it != null) lastData = it }.onStart { emit(lastData ?: LOADING) },
+        dataFlow.heldWhileHidden()
+            .onEach {
+                if (it != null) {
+                    lastData = it
+                    ticks.onStored()
+                }
+            }
+            .onStart { emit(lastData ?: LOADING) }
+            .combine(tickChanges) { data, _ -> data },
         _now,
         _density,
         combine(_ui, itemSheetUiFlow, aiStateFlow) { ui, sheetUi, studio -> Triple(ui, sheetUi, studio) },
@@ -315,14 +415,15 @@ class DeskViewModel(
             data == null || ui.seedFailed -> DeskScreenState.Error()
             data === LOADING || !data.layout.seeded -> DeskScreenState.Loading(showSkeleton = ui.skeletonDue)
             else -> {
+                val drawn = drawn(data)
                 val input = DeskViewInput(
                     placements = data.layout.placements,
                     briefEnabled = data.layout.briefEnabled,
                     pullSettled = data.layout.pullSettled,
                     density = density,
-                    lists = data.lists,
-                    completed = data.completed,
-                    boundFills = data.boundFills,
+                    lists = drawn.lists,
+                    completed = drawn.completed,
+                    boundFills = drawn.boundFills,
                     templates = templates,
                     nowMillis = now,
                     timeZone = timeZone(),
@@ -331,10 +432,9 @@ class DeskViewModel(
                     ghost = ui.ghost,
                     materializing = ui.materializing,
                     editing = ui.editMode != null,
-                    aiCompleted = data.aiCompleted,
+                    aiCompleted = drawn.aiCompleted,
                 )
-                val view = buildDeskView(input)
-                latestView = view
+                val view = viewOf(input)
                 val sheetList = sheetUi.first?.let { t -> data.lists.firstOrNull { it.checklist.id == t.checklistId }?.checklist }
                 DeskScreenState.Content(
                     todayEpochDay = view.todayEpochDay,
@@ -358,6 +458,8 @@ class DeskViewModel(
                     nowMillis = now,
                     aiWidgetAvailable = studio != null,
                     aiStudio = studio?.let { deskAiStudioUi(it, input) },
+                    aiEntryHeld = ui.newDesk != false && !data.layout.editedSinceSeed &&
+                        data.lists.sumOf { it.defaultFill?.leafItems(it.checklist)?.size ?: 0 } < NEW_DESK_AI_ENTRY_TASKS,
                 )
             }
         }
@@ -553,11 +655,19 @@ class DeskViewModel(
 
     private suspend fun seedIfNeeded() {
         try {
-            if (deskRepository.observeLayout().first().seeded) return
+            if (deskRepository.observeLayout().first().seeded) {
+                val newDesk = deskPrefs.getAutoAddedTiles() != null
+                _ui.update { it.copy(newDesk = newDesk) }
+                return
+            }
             val lists = listsFlow.first()
             val now = clock()
             val pending = pendingTasks(lists, inboxTitle)
-            if (deskRepository.seedIfEmpty(seedLayout(composeBrief(lists, pending, now)))) {
+            val ready = readyWaitingTiles(lists, pending, now, timeZone())
+            val seed = seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)), ready = ready)
+            if (deskRepository.seedIfEmpty(seed)) {
+                _ui.update { it.copy(newDesk = true) }
+                deskPrefs.setAutoAddedTiles(ready.mapTo(LinkedHashSet()) { it.first.name })
                 deskPrefs.setBriefDay(deskBriefDay(now, timeZone()))
                 logger.info(TAG, "desk seeded with the default layout (${lists.size} lists)")
             }
@@ -599,31 +709,45 @@ class DeskViewModel(
 
     private suspend fun recomposeBrief(layout: DeskLayout, now: Long) {
         val lists = latestLists.ifEmpty { listsFlow.first() }
-        val picks = composeBrief(lists, pendingTasks(lists, inboxTitle), now)
-        val next = applyBrief(layout.placements, picks)
+        val pending = pendingTasks(lists, inboxTitle)
+        val newDesk = isNewDesk(layout.placements)
+        val picks = if (newDesk) listOf(DeskBriefPick(DeskTileKind.Today)) else composeBrief(lists, pending, now)
+        var next = applyBrief(layout.placements, picks)
+        // A new desk the person has not arranged gets a tile the first time it has something of its own.
+        val added = if (newDesk && !layout.editedSinceSeed) deskPrefs.getAutoAddedTiles() else null
+        var given: Set<String>? = null
+        if (added != null) {
+            val ready = readyWaitingTiles(lists, pending, now, timeZone()).filterNot { it.first.name in added }
+            ready.forEach { (kind, binding) ->
+                if (next.none { it.kind == kind }) next = addTile(next, kind, kind.defaultSize, binding)
+            }
+            if (ready.isNotEmpty()) given = added + ready.map { it.first.name }
+        }
         if (next.map { it.copy(order = 0) } != normalizeOrder(layout.placements).map { it.copy(order = 0) }) {
             opMutex.withLock { deskRepository.applyPlacements(next, userEdit = false) }
         }
+        // After the write: a tile that did not land stays due.
+        given?.let { deskPrefs.setAutoAddedTiles(it) }
     }
 
     // ─── Items ──────────────────────────────────────────────────────────────
 
     private fun toggle(checklistId: Long, fillId: Long, itemId: String, checked: Boolean, surface: DeskItemSurface) {
-        val key = "$fillId/$itemId"
-        // Double tap: the second tap of the same row waits for nothing — it is dropped while the first
-        // write is in flight, and a repeat with the same value is a no-op in the writer.
-        if (!ticksInFlight.add(key)) return
-        viewModelScope.launch {
-            try {
-                val firstTick = checked && !readFirstTickDone()
-                checkWriter.setChecked(
-                    checklistId = checklistId,
-                    fillId = fillId,
-                    itemId = itemId,
-                    checked = checked,
-                    source = ANALYTICS_SOURCE_DESK,
-                    surface = surface.wire(),
-                )
+        val key = tickKey(fillId, itemId)
+        // Double tap: the second tap of the same value is dropped while the first write is in flight, and
+        // later it is a no-op in the writer.
+        if (ticks.isWriting(key, checked)) return
+        val now = clock()
+        ticks.set(
+            scope = viewModelScope,
+            key = key,
+            checked = checked,
+            atMillis = now,
+            onFailure = { e ->
+                logger.error(TAG, "desk tick failed for $itemId in fill $fillId: ${e.message}", e)
+                emit(DeskSideEffect.ShowMessage(DeskMessage.ItemUpdateFailed))
+            },
+            onWritten = { firstTick: Boolean ->
                 if (checked) {
                     try {
                         deskPrefs.markFirstTickDone()
@@ -634,14 +758,19 @@ class DeskViewModel(
                     }
                 }
                 if (firstTick && surface == DeskItemSurface.Today) offerPinAfterFirstTick()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                logger.error(TAG, "desk tick failed for $itemId in fill $fillId: ${e.message}", e)
-                emit(DeskSideEffect.ShowMessage(DeskMessage.ItemUpdateFailed))
-            } finally {
-                ticksInFlight.remove(key)
-            }
+            },
+        ) {
+            val firstTick = checked && !readFirstTickDone()
+            checkWriter.setChecked(
+                checklistId = checklistId,
+                fillId = fillId,
+                itemId = itemId,
+                checked = checked,
+                source = ANALYTICS_SOURCE_DESK,
+                surface = surface.wire(),
+                atMillis = now,
+            )
+            firstTick
         }
     }
 
@@ -1265,6 +1394,7 @@ class DeskViewModel(
                         sheet.close()
                     } else {
                         _sheetItem.value = item
+                        ticks.onStored()
                         if (sheetReminderPending) {
                             sheetReminderPending = false
                             sheet.onAction(ItemSheetAction.ReminderClick)
@@ -1416,6 +1546,9 @@ class DeskViewModel(
     private companion object {
         const val TAG = "Desk"
         const val MINUTE_MILLIS = 60_000L
+
+        /** How long new data waits while the desk is built but not on screen. */
+        const val HIDDEN_DATA_DELAY_MILLIS = 400L
         const val ANALYTICS_SOURCE_DESK = "desk"
         const val KEY_EDIT_ENTRY = "desk_edit_entry"
         const val KEY_EDIT_SELECTED = "desk_edit_selected"
@@ -1436,7 +1569,8 @@ class DeskViewModel(
         val LOADING = Data(
             layout = DeskLayout(placements = emptyList(), briefEnabled = true, seeded = false, pullSettled = false),
             lists = emptyList(),
-            completed = emptyList(),
+            done = emptyList(),
+            doneSince = 0L,
             boundFills = emptyMap(),
             firstTickDone = true,
         )

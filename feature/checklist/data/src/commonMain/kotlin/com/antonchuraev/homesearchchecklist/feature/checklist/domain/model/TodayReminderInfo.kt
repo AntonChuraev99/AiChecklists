@@ -48,7 +48,8 @@ sealed interface TodayReminderInfo {
     val repeatTimeOfDayMinutes: Int?
 
     /**
-     * Whether the task is done. Always false from `observeRemindersInRange`, which leaves done tasks
+     * Whether the task is done on this day; a done repeating one is not on its later days. Always
+     * false from `observeRemindersInRange`, which leaves done tasks
      * out; see `observeRemindersInRangeWithDone`. A list-level reminder has no done state.
      */
     val isDone: Boolean
@@ -68,7 +69,10 @@ sealed interface TodayReminderInfo {
         override val isDone: Boolean get() = false
     }
 
-    /** @param isFolder the row is a folder of its list: it can carry a reminder but is never ticked. */
+    /**
+     * @param isFolder the row is a folder of its list: it can carry a reminder but is never ticked.
+     * @param alarmEnabled false = the task keeps its date, but nothing will ring.
+     */
     data class ItemLevel(
         override val checklistId: Long,
         override val checklistName: String,
@@ -85,5 +89,6 @@ sealed interface TodayReminderInfo {
         override val repeatTimeOfDayMinutes: Int? = null,
         override val isDone: Boolean = false,
         val isFolder: Boolean = false,
+        val alarmEnabled: Boolean = true,
     ) : TodayReminderInfo
 }

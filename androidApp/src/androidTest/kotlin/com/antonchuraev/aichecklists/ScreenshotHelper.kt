@@ -176,7 +176,7 @@ internal fun ComposeTestRule.awaitNoLoading(timeoutMs: Long = 5000) {
     // (b) Splash anchor
     try {
         waitUntil(timeoutMillis = timeoutMs) {
-            onAllNodesWithText("Getting things ready...").fetchSemanticsNodes().isEmpty()
+            onAllNodesWithText("Getting ready...").fetchSemanticsNodes().isEmpty()
         }
     } catch (_: AssertionError) {
         // Text was never present — that's fine

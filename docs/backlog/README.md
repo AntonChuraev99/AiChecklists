@@ -50,10 +50,15 @@ project: gisti-ai-checklists
 | [feature-catalog-coverage-gaps](2026-08-03-feature-catalog-coverage-gaps.md) | Чат не знает про 5 своих же зарелиженных фич | medium |
 | [done-today-misses-auto-deleted](2026-12-24-done-today-misses-auto-deleted.md) | «Сделано сегодня» не видит дела из списков с автоудалением выполненного | low |
 | [file-into-existing-project](2026-12-24-file-into-existing-project.md) | Добавить пункты из фото или файла в уже существующий проект | medium |
-| [lighter-screens](2026-12-25-lighter-screens.md) | Упростить экраны обновлённого дизайна: 17 макетов и спека готовы, ждут выбора владельца | medium |
+| [hindi-date-words-not-parsed](2026-12-30-hindi-date-words-not-parsed.md) | День и время словами на хинди не распознаются: задача сохраняется без напоминания | medium |
+| [monthly-repeat-loses-the-31st](2026-12-30-monthly-repeat-loses-the-31st.md) | Ежемесячный повтор 31-го числа после февраля навсегда становится 28-м | medium |
 | [play-services-auth-22-legacy-signin](2026-10-23-play-services-auth-22-legacy-signin.md) | play-services-auth 22 удаляет `GoogleSignIn`, поэтому legacy-fallback входа держит библиотеку на 21.x | low |
 | [python-handler-tests-expect-tuple-return](2026-08-03-python-handler-tests-expect-tuple-return.md) | 5 тестов Cloud Functions падают на чистом `master` | low |
 | [reminder-list-key-collisions-followups](2026-11-19-reminder-list-key-collisions-followups.md) | Три находки ревью vc92 того же класса, что FATAL дубля ключа: `interval = 0`, дубли `itemId`, ключ Calendar без `fillId` | medium |
+| [failed-cloud-delete-brings-list-back](2026-12-30-failed-cloud-delete-brings-list-back.md) | Список, удалённый при сбое сети, возвращается при следующей загрузке из облака | high |
+| [widget-tick-waits-for-the-next-edit-to-sync](2026-12-30-widget-tick-waits-for-the-next-edit-to-sync.md) | Галочка с виджета не уходит в облако, пока в том же списке не изменится что-то ещё | medium |
+| [some-writes-of-a-list-skip-the-shared-queue](2026-12-30-some-writes-of-a-list-skip-the-shared-queue.md) | Две записи одного списка в один миг: одна из правок может потеряться, нужен атомарный `editFill` | medium |
+| [typed-repeat-skips-free-limit](2026-12-30-typed-repeat-skips-free-limit.md) | Повтор, набранный словами в проекте, ставится в обход лимита Free, а на «Входящих» не ставится вовсе | medium |
 | [telegram-mcp-free-checklist-limit](2026-11-20-telegram-mcp-free-checklist-limit.md) | Бот и MCP создают чек-листы сверх Free-лимита в 5 штук — лимит живёт в клиентском Remote Config, воркеры его не читают | medium |
 | [telegram-bot-reminders](2026-08-03-telegram-bot-reminders.md) | Напоминания сообщением от ТГ-бота (ориентир Toki). Упирается в отсутствие СЕРВЕРНОГО планировщика: сейчас напоминания на AlarmManager устройства | medium |
 

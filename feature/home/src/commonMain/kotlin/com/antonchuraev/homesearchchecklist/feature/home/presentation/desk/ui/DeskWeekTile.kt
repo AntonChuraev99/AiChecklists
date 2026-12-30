@@ -57,11 +57,11 @@ internal fun DeskWeekTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
         size.rows == 2 -> pluralStringResource(Res.plurals.desk_week_count, count, count)
         else -> pluralStringResource(Res.plurals.desk_things, count, count)
     }
-    val next = if (count == 0 && later != null) {
-        stringResource(Res.string.desk_next_value, deskShortDate(LocalDate.fromEpochDays(later.toInt())))
-    } else {
-        null
-    }
+    val laterDate = later?.takeIf { count == 0 }?.let { LocalDate.fromEpochDays(it.toInt()) }
+    val today = env.rememberToday()
+    val laterText = laterDate?.let { deskShortDate(it, today) }
+    val next = laterText?.let { stringResource(Res.string.desk_next_value, it) }
+    val saysYear = laterDate != null && yearToShow(laterDate, LocalDate.fromEpochDays(today.toInt())) != null
     val openWeek = Modifier.clickable(enabled = !LocalDeskTileEditing.current) { env.onIntent(DeskIntent.OpenWeekDay(null)) }
     DeskTileField(Colors, modifier) {
         CappedFontScale(if (size.rows == 1) DeskLowScale else DeskTallScale) {
@@ -73,7 +73,12 @@ internal fun DeskWeekTile(data: DeskTileData.WeekAhead, size: DeskTileSize, env:
                         Column(if (free) Modifier.weight(1f) else Modifier.width(side)) {
                             DeskQuietHeader(DeskTileIcons.Week, stringResource(Res.string.desk_tile_week), colors = Colors, underMenu = false)
                             if (free) DeskWordPhrase(phrase, 25f, maxLines = 2, Modifier.padding(top = 2.dp)) else DeskPhrase(phrase, 25f, Modifier.padding(top = 2.dp))
-                            if (!free) DeskShrinkText(next ?: stringResource(Res.string.desk_week_this), 13.5.sp, Colors.soft)
+                            if (saysYear && next != null && laterText != null) {
+                                // "Next:" goes before the year is cut off the date.
+                                DeskFirstFitText(listOf(next, laterText), deskText(13.5.sp), Colors.soft)
+                            } else if (!free) {
+                                DeskShrinkText(next ?: stringResource(Res.string.desk_week_this), 13.5.sp, Colors.soft)
+                            }
                         }
                         Spacer(Modifier.width(if (free) 8.dp else 4.dp))
                         if (free) {

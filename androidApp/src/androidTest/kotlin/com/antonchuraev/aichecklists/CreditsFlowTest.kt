@@ -128,7 +128,7 @@ class CreditsFlowTest : BaseUiTest() {
 
         // Cost info should be shown (specific text to avoid multi-node match)
         composeTestRule
-            .onNodeWithText("This action costs", substring = true)
+            .onNodeWithText("You have", substring = true)
             .assertIsDisplayed()
     }
 

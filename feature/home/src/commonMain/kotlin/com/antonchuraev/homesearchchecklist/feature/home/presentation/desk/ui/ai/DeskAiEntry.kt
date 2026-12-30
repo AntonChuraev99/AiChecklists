@@ -66,6 +66,9 @@ internal fun DeskScreenState.Content.showsAiEntry(): Boolean {
     }
 }
 
+/** [showsAiEntry] for the desk itself: a new desk holds both places back until its fourth task or first edit. */
+internal fun DeskScreenState.Content.showsAiEntryOnDesk(): Boolean = showsAiEntry() && !aiEntryHeld
+
 /**
  * The row inside the bottom plate, above Ask Gisti: "Create your own widget". The shell hosts it
  * (`BottomChrome.Extend`), paints the chrome under it and measures it, so it has no ground of its own.

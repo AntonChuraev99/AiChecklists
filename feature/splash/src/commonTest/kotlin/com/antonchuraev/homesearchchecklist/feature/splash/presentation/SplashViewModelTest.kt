@@ -2,20 +2,33 @@ package com.antonchuraev.homesearchchecklist.feature.splash.presentation
 
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsParams
+import com.antonchuraev.homesearchchecklist.core.common.api.LinkedListArrival
+import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.NavExperimentResolver
+import com.antonchuraev.homesearchchecklist.core.common.api.FirstInputStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.HomeViewStartup
 import com.antonchuraev.homesearchchecklist.core.common.api.NavVariant
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
+import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavRoute
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
+import com.antonchuraev.homesearchchecklist.core.navigation.impl.AppNavigatorImpl
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
+import com.antonchuraev.homesearchchecklist.deeplink.GalleryDeepLink
+import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
+import com.antonchuraev.homesearchchecklist.deeplink.handleGalleryDeepLink
+import com.antonchuraev.homesearchchecklist.deeplink.openListsFromGalleryLinks
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
@@ -24,6 +37,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemR
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromGalleryTemplateUseCase
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.RestoreResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.SubscriptionStatus
@@ -36,6 +50,7 @@ import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserD
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetFirstChecklistVariantUseCase
 import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.GetOnboardingVariantUseCase
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -46,9 +61,12 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -120,6 +138,8 @@ class SplashViewModelTest {
         remoteConfig: RemoteConfigProvider = NoOpRemoteConfigProvider(),
         navigator: AppNavigator = NoOpNavigator(),
         homeViewStartup: HomeViewStartup = HomeViewStartup { },
+        linkedList: LinkedListArrival = PendingGalleryDeepLink(),
+        firstInput: FirstInputStartup = FirstInputStartup { },
     ): SplashViewModel {
         fakeUserData.currentUser = UserData(userId = userId, isOnboardingPassed = isOnboardingPassed)
         fakeUserData.paywallLinked = isPaywallLinked
@@ -159,6 +179,8 @@ class SplashViewModelTest {
             // the variant is pinned and never read further.
             navExperimentResolver = ControlArmResolver(),
             homeViewStartup = homeViewStartup,
+            linkedListArrival = linkedList,
+            firstInput = firstInput,
         )
     }
 
@@ -188,6 +210,47 @@ class SplashViewModelTest {
         advanceUntilIdle()
 
         assertEquals(listOf(true), seen)
+    }
+
+    // ============================================================
+    // The task field that opens by itself (first-minutes SPEC, part 8)
+    // ============================================================
+
+    @Test
+    fun firstInput_isAskedForBeforeTheAppOpens_onALaunchPastOnboarding() = testScope.runTest {
+        val nav = RecordingNavigator()
+        val asked = mutableListOf<Pair<Boolean, List<String>>>()
+        createViewModel(navigator = nav, firstInput = { off -> asked += off to nav.routes.toList() })
+        advanceUntilIdle()
+
+        assertEquals(listOf(false to emptyList()), asked)
+        assertEquals(listOf("main"), nav.routes)
+    }
+
+    @Test
+    fun firstInput_withoutOnboarding_isAskedForAtOnce() = testScope.runTest {
+        val asked = mutableListOf<Boolean>()
+        val rc = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = "none", fetchDelayMillis = 0L)
+        createViewModel(isOnboardingPassed = false, remoteConfig = rc, firstInput = { asked += it })
+        advanceUntilIdle()
+
+        assertEquals(listOf(true), asked)
+    }
+
+    @Test
+    fun firstInput_staysClosed_whereSomethingElseOpens() = testScope.runTest {
+        val asked = mutableListOf<Boolean>()
+        val listReady = LinkedListArrival { true }
+        for (variant in listOf("none", "ai_welcome")) {
+            val rc = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = variant, fetchDelayMillis = 0L)
+            createViewModel(isOnboardingPassed = false, remoteConfig = rc, linkedList = listReady, firstInput = { asked += it })
+            advanceUntilIdle()
+        }
+        val onboarding = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = "ai_welcome", fetchDelayMillis = 0L)
+        createViewModel(isOnboardingPassed = false, remoteConfig = onboarding, firstInput = { asked += it })
+        advanceUntilIdle()
+
+        assertEquals(emptyList(), asked)
     }
 
     /**
@@ -633,6 +696,245 @@ class SplashViewModelTest {
     // pending-marker half lives on in the test above, which now runs on the only code path.
 
     // ============================================================
+    // First run from a gallery link (?g=create&template=<slug>)
+    // Real navigator, link handler and list opener; the two collectors mirror App.kt.
+    // ============================================================
+
+    @Test
+    fun galleryLink_firstRun_opensTheList_andSkipsOnboarding() = testScope.runTest {
+        val app = LinkApp()
+        app.pending.submit(GalleryDeepLink("packing-list"))
+
+        app.coldStart(isOnboardingPassed = false)
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        assertEquals(listOf("deeplink"), app.completedSeeds())
+        assertTrue(fakeUserData.currentUser.isOnboardingPassed)
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_slowCreate_splashWaitsForIt() = testScope.runTest {
+        val app = LinkApp(result = CompletableDeferred())
+        app.pending.submit(GalleryDeepLink("packing-list"))
+
+        app.coldStart(isOnboardingPassed = false)
+        advanceTimeBy(4_000)
+        runCurrent()
+        assertEquals(listOf<NavKey>(AppNavRoute.Splash), app.stack())
+
+        app.result.complete(CreateChecklistFromGalleryTemplateUseCase.Result.Created(42L))
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_onboardingAlreadyPassed_opensTheList_noOnboardingEvent() = testScope.runTest {
+        val app = LinkApp()
+        app.pending.submit(GalleryDeepLink("packing-list"))
+
+        app.coldStart(isOnboardingPassed = true)
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        assertEquals(emptyList<Any?>(), app.completedSeeds())
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_unknownSlug_showsOnboarding() = testScope.runTest {
+        val app = LinkApp(result = CompletableDeferred(CreateChecklistFromGalleryTemplateUseCase.Result.NotFound))
+        app.pending.submit(GalleryDeepLink("no-such-list"))
+
+        app.coldStart(isOnboardingPassed = false)
+        app.settle()
+
+        assertEquals(listOf<NavKey>(AppNavRoute.WelcomeOnboarding), app.stack())
+        assertEquals(1, app.notFoundMessages)
+        assertEquals(emptyList<Any?>(), app.completedSeeds())
+        assertFalse(fakeUserData.currentUser.isOnboardingPassed)
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_createError_showsOnboarding() = testScope.runTest {
+        val app = LinkApp(
+            result = CompletableDeferred(
+                CreateChecklistFromGalleryTemplateUseCase.Result.Error(RuntimeException("offline")),
+            ),
+        )
+        app.pending.submit(GalleryDeepLink("packing-list"))
+
+        app.coldStart(isOnboardingPassed = false)
+        app.settle()
+
+        assertEquals(listOf<NavKey>(AppNavRoute.WelcomeOnboarding), app.stack())
+        assertEquals(1, app.errorMessages)
+        assertEquals(emptyList<Any?>(), app.completedSeeds())
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_listReadyAfterTimeout_leavesOnboardingForIt() = testScope.runTest {
+        val app = LinkApp(result = CompletableDeferred())
+        app.pending.submit(GalleryDeepLink("packing-list"))
+
+        app.coldStart(isOnboardingPassed = false)
+        app.settle()
+        assertEquals(listOf<NavKey>(AppNavRoute.WelcomeOnboarding), app.stack())
+
+        app.result.complete(CreateChecklistFromGalleryTemplateUseCase.Result.Created(42L))
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        assertEquals(listOf("deeplink"), app.completedSeeds())
+        assertTrue(fakeUserData.currentUser.isOnboardingPassed)
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_arrivingWhileOnboardingIsOpen_leavesOnboardingForTheList() = testScope.runTest {
+        val app = LinkApp()
+        app.coldStart(isOnboardingPassed = false)
+        app.settle()
+        assertEquals(listOf<NavKey>(AppNavRoute.WelcomeOnboarding), app.stack())
+
+        app.pending.submit(GalleryDeepLink("packing-list"))
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        assertEquals(listOf("deeplink"), app.completedSeeds())
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_sameLinkAgainWhileCreating_createsOneList() = testScope.runTest {
+        val app = LinkApp(result = CompletableDeferred())
+        app.pending.submit(GalleryDeepLink("packing-list"))
+        app.coldStart(isOnboardingPassed = false)
+        runCurrent()
+
+        app.pending.submit(GalleryDeepLink("packing-list"))
+        app.result.complete(CreateChecklistFromGalleryTemplateUseCase.Result.Created(42L))
+        app.settle()
+
+        assertEquals(1, app.creates)
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_warmStart_opensTheListOverTheShell() = testScope.runTest {
+        val app = LinkApp()
+        app.coldStart(isOnboardingPassed = true)
+        app.settle()
+        app.nav.navigateToSettings()
+
+        app.pending.submit(GalleryDeepLink("packing-list"))
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        app.stop()
+    }
+
+    @Test
+    fun galleryLink_onboardingNoneArm_opensTheList_noOnboardingEvent() = testScope.runTest {
+        val app = LinkApp()
+        app.pending.submit(GalleryDeepLink("packing-list"))
+
+        app.coldStart(
+            isOnboardingPassed = false,
+            remoteConfig = SlowOrderTrackingRemoteConfig(onboardingValueAfterFetch = "none", fetchDelayMillis = 0L),
+        )
+        app.settle()
+
+        assertEquals(listOf(AppNavRoute.Main, AppNavRoute.ChecklistDetail(42L)), app.stack())
+        assertEquals(emptyList<Any?>(), app.completedSeeds())
+        assertTrue(fakeUserData.currentUser.isOnboardingPassed)
+        app.stop()
+    }
+
+    /** The app around the splash, with the two gallery-link collectors App.kt runs. */
+    private inner class LinkApp(
+        val result: CompletableDeferred<CreateChecklistFromGalleryTemplateUseCase.Result> =
+            CompletableDeferred(CreateChecklistFromGalleryTemplateUseCase.Result.Created(42L)),
+    ) {
+        val nav = AppNavigatorImpl()
+        val pending = PendingGalleryDeepLink()
+        var creates = 0
+        var notFoundMessages = 0
+        var errorMessages = 0
+
+        private val collectors = listOf(
+            testScope.launch {
+                pending.pending.collect { link ->
+                    if (link == null) return@collect
+                    handleGalleryDeepLink(
+                        link = link,
+                        pending = pending,
+                        analyticsTracker = fakeAnalytics,
+                        createFromGallery = {
+                            creates++
+                            result.await()
+                        },
+                        onCreated = pending::offerList,
+                        showNotFoundMessage = { notFoundMessages++ },
+                        showErrorMessage = { errorMessages++ },
+                    )
+                }
+            },
+            testScope.launch {
+                openListsFromGalleryLinks(
+                    pending = pending,
+                    awaitScreen = {
+                        snapshotFlow {
+                            nav.backStack.any { it is AppNavRoute.Main || it is AppNavRoute.WelcomeOnboarding }
+                        }.first { it }
+                    },
+                    leaveOnboarding = {
+                        if (nav.backStack.any { it is AppNavRoute.WelcomeOnboarding }) {
+                            fakeAnalytics.onboardingCompletedByLink()
+                            CompleteOnboardingUseCase(fakeUserData)()
+                            nav.navigateToMainScreen(clearBackStack = true)
+                        }
+                    },
+                    openList = { nav.navigateToChecklistDetail(it, clearBackStack = true) },
+                )
+            },
+        )
+
+        fun coldStart(
+            isOnboardingPassed: Boolean,
+            remoteConfig: RemoteConfigProvider = NoOpRemoteConfigProvider(),
+        ) {
+            createViewModel(
+                isOnboardingPassed = isOnboardingPassed,
+                remoteConfig = remoteConfig,
+                navigator = nav,
+                linkedList = pending,
+            )
+        }
+
+        /** Runs everything due, twice: snapshotFlow needs the stack writes published in between. */
+        fun settle() {
+            testScope.testScheduler.advanceUntilIdle()
+            Snapshot.sendApplyNotifications()
+            testScope.testScheduler.advanceUntilIdle()
+        }
+
+        fun stack(): List<NavKey> = nav.backStack.toList()
+
+        fun completedSeeds(): List<Any?> = fakeAnalytics.events
+            .filter { it.first == AnalyticsEvents.Onboarding.COMPLETED }
+            .map { it.second[AnalyticsParams.SEED] }
+
+        fun stop() = collectors.forEach { it.cancel() }
+    }
+
+    // ============================================================
     // Test doubles
     // ============================================================
 
@@ -898,7 +1200,11 @@ class SplashViewModelTest {
             (properties["first_checklist_variant"] as? String)?.let { firstChecklistVariantProperty = it }
         }
         override fun screenView(name: String) {}
-        override fun event(name: String, params: Map<String, Any>) {}
+        val events = mutableListOf<Pair<String, Map<String, Any>>>()
+
+        override fun event(name: String, params: Map<String, Any>) {
+            events += name to params
+        }
     }
 
     private class NoOpRemoteConfigProvider : RemoteConfigProvider {

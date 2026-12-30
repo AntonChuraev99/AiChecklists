@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk
 
 import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
 import aichecklists.core.designsystem.generated.resources.desk_edit_section_brief
 import aichecklists.core.designsystem.generated.resources.desk_gallery_choose_list
 import aichecklists.core.designsystem.generated.resources.desk_overflow_settings
@@ -51,6 +52,10 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.DeskScreen
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.rememberDeskLocalUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.stringRes
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberQuestionSlot
+import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -75,6 +80,8 @@ fun DeskRoute(
     modifier: Modifier = Modifier,
     header: HomeHeaderHost? = null,
     viewModel: DeskViewModel = koinViewModel(),
+    /** Analytics `source` of the credits chip on the desk's line; null draws no chip. */
+    creditsSource: String? = null,
 ) {
     val screenState = viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     val state by screenState
@@ -99,8 +106,10 @@ fun DeskRoute(
     var exportManualVisible by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     val ownSheetOpen = settingsOpen || exportManualVisible
+    val question = rememberQuestionSlot(viewModel.captureQuestion)
     SideEffect {
         header?.desk?.ownSheetOpen = ownSheetOpen
+        header?.desk?.questionShown = question?.busy == true
         header?.desk?.snackbar = snackbarHostState
     }
     val latestOnAddItem by rememberUpdatedState(onAddItem)
@@ -125,6 +134,9 @@ fun DeskRoute(
                     // INTERIM (no desk capture surface yet): the shell's capture dock takes the new item.
                     DeskSideEffect.OpenReminderPlanner -> latestOnAddItem(DeskHeroDay.Today)
                     is DeskSideEffect.ShowSheetMessage -> snackbarHostState.showSnackbar(getString(effect.text))
+                    is DeskSideEffect.ShowAttachmentLimit -> snackbarHostState.showSnackbar(
+                        getPluralString(Res.plurals.attachment_premium_limit_reached_snackbar, effect.freeLimit, effect.freeLimit),
+                    )
                     is DeskSideEffect.OpenAttachmentExternally -> attachmentOpener.openExternally(effect.path, effect.mimeType)
                     is DeskSideEffect.OpenPaywall -> navigator.navigateToPaywall(effect.source)
                     is DeskSideEffect.OpenAddItem -> latestOnAddItem(effect.day)
@@ -223,6 +235,8 @@ fun DeskRoute(
             local = local,
             scroll = scroll,
             header = header,
+            creditsSource = creditsSource,
+            question = question,
             exportManualVisible = exportManualVisible,
             onExportManualDismiss = { exportManualVisible = false },
             itemSheet = { DeskItemSheet(state as? DeskScreenState.Content, viewModel::sendIntent) },
@@ -234,6 +248,7 @@ fun DeskRoute(
     }
 
     WhilePageShown {
+        viewModel.captureQuestion?.let { CaptureQuestionHost(it, CaptureQuestionSurface.Desk, snackbarHostState, offersPlan = true) }
         val content = state as? DeskScreenState.Content
         content?.listPicker?.let { picker ->
             DeskListPickerSheet(

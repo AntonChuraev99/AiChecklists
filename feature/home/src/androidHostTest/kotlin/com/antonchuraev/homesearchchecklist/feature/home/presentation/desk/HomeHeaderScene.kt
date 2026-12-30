@@ -40,6 +40,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.CreditsBadge
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.CreditsBadgeProvider
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
+import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koin.core.context.startKoin
@@ -134,16 +135,19 @@ class HomeHeaderScene {
     private fun DeskPage() {
         val scroll = rememberScrollState()
         val state = rememberUpdatedState(desk)
+        // One lambda for the header and the page, as DeskScreen wires both to one ViewModel.
+        val onIntent: (DeskIntent) -> Unit = {
+            deskIntents += it
+            if (it is DeskIntent.EnterEdit) enterEdit()
+        }
         DisposableEffect(Unit) {
-            host.desk = HomeDeskHeader(state, deskLocal, scroll) {
-                deskIntents += it
-                if (it is DeskIntent.EnterEdit) enterEdit()
-            }
+            host.openList = { onChoose(HomeView.Inbox) }
+            host.desk = HomeDeskHeader(state, deskLocal, scroll, onIntent)
             onDispose { host.desk = null }
         }
         DeskContent(
             state = desk,
-            onIntent = {},
+            onIntent = onIntent,
             actions = DeskItemActions.Preview,
             nowMillis = NOW,
             local = deskLocal.value,
@@ -153,6 +157,7 @@ class HomeHeaderScene {
             skeletonDelayMillis = 0L,
             scroll = scroll,
             header = host,
+            creditsSource = CreditsChipSource.V2_DESK,
         )
     }
 
@@ -169,7 +174,6 @@ class HomeHeaderScene {
         swallowRootBack = false,
         createDockOpen = dockOpen,
         onCreateDockDismiss = { dockOpen = false },
-        creditsSource = "list_own_chip",
         sharedHeader = shared,
     )
 

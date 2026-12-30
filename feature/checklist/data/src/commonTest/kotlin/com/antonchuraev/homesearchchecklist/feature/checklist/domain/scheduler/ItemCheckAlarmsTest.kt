@@ -4,6 +4,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.nextRoundAt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -34,6 +35,26 @@ class ItemCheckAlarmsTest {
     fun tickOfAnItemWithoutAReminder_touchesNoAlarm() {
         tick(item, at = NOW)
         assertTrue(scheduler.log.isEmpty())
+    }
+
+    @Test
+    fun tickOfARepeatingTask_setsTheAlarmOfItsNextDay() {
+        val now = 1_800_000_000_000L // 2027-01-15: ticks come back from 2026-12-26 on
+        val ticked = tick(item.withRepeatRule(daily, 540, now + HOUR).withReminderAt(now + 2 * HOUR), at = now)
+
+        assertTrue(ticked.nextRoundAt()!! > now + HOUR)
+        assertEquals(listOf("cancel reminder", "cancel repeat", "repeat ${ticked.nextRoundAt()}"), scheduler.log)
+    }
+
+    /** Too old a tick to come back by itself ([ChecklistFillItem.reopenedIfDue]). */
+    @Test
+    fun untickOfARepeatDoneLongAgo_setsTheAlarmOfItsNextTimeFromNow() {
+        val done = item.withRepeatRule(daily, 540, NOW - 60 * 24 * HOUR).withChecked(true, NOW - 60 * 24 * HOUR)
+        val open = untick(done, at = NOW)
+
+        val next = open.repeatNextAt!!
+        assertTrue(next > NOW && next <= NOW + 25 * HOUR)
+        assertEquals(listOf("repeat $next"), scheduler.log)
     }
 
     @Test

@@ -10,10 +10,6 @@ import aichecklists.core.designsystem.generated.resources.chat_voice_too_short
 import aichecklists.core.designsystem.generated.resources.onboarding_attach_own_title
 import aichecklists.core.designsystem.generated.resources.onboarding_attach_title
 import aichecklists.core.designsystem.generated.resources.onboarding_mic_denied
-import aichecklists.core.designsystem.generated.resources.onboarding_showcase_example
-import aichecklists.core.designsystem.generated.resources.onboarding_showcase_subtitle
-import aichecklists.core.designsystem.generated.resources.onboarding_showcase_title_accent
-import aichecklists.core.designsystem.generated.resources.onboarding_showcase_title_lead
 import aichecklists.core.designsystem.generated.resources.onboarding_source_link_caption
 import aichecklists.core.designsystem.generated.resources.onboarding_source_pdf_caption
 import aichecklists.core.designsystem.generated.resources.onboarding_source_photo_caption
@@ -25,6 +21,7 @@ import aichecklists.core.designsystem.generated.resources.onboarding_welcome_cre
 import aichecklists.core.designsystem.generated.resources.onboarding_write_ideas_title
 import aichecklists.core.designsystem.generated.resources.onboarding_write_subtitle
 import aichecklists.core.designsystem.generated.resources.onboarding_write_title
+import aichecklists.core.designsystem.generated.resources.open_link_failed
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
@@ -51,7 +48,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
@@ -73,6 +69,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -81,16 +78,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -98,30 +92,32 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.VoicePressTerminalGate
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.endVoicePress
 import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioRecorderLauncher
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
 import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceCardGrid
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChip
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.AiErrorBox
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.GoalComposer
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.GreetingRow
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.OnboardingTopBar
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.SamplePhotoCard
-import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.ShowcaseTiles
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.StarterBubble
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.TalkComposerPlate
 import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.components.awaitFrameMillis
+import com.antonchuraev.homesearchchecklist.feature.onboarding.presentation.welcome.steps.PathSteps
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -129,17 +125,19 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * Route of the `ai_welcome` onboarding. Wires the ViewModel to the stateless [OnboardingContent] and
- * owns the platform recorder for the Write / Talk mic (FEATURE_SPEC 2026-11-17 §4): the gesture host
+ * owns the platform recorder for the mic of every field (FEATURE_SPEC 2026-11-17 §4): the gesture host
  * is the ONLY caller of the recorder's `start()` (which owns the permission prompt), and
  * [VoicePressTerminalGate] lets one terminal callback per press reach the ViewModel — the chat's
  * exact press contract.
  *
  * @param isCallAvailable the Ask-pill call button's availability, computed once in App.kt
  *   (platform supports calls && RC `voice_call_enabled`) — FEATURE_SPEC §5.4 of 2026-11-04.
+ * @param slots the notification permission and the widget, for the questions after the first task.
  */
 @Composable
 fun WelcomeOnboardingScreen(
     isCallAvailable: Boolean = false,
+    slots: OnboardingPathSlots = OnboardingPathSlots.None,
     viewModel: WelcomeOnboardingViewModel = koinViewModel { parametersOf(isCallAvailable) },
 ) {
     val analyticsTracker: AnalyticsTracker = koinInject()
@@ -148,6 +146,8 @@ fun WelcomeOnboardingScreen(
 
     val state by viewModel.screenState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val uriHandler = LocalUriHandler.current
+    val scope = rememberCoroutineScope()
 
     // Snackbar keys are resolved here: the ViewModel never touches Compose Resources for UI text.
     // rememberUpdatedState: resources resolve asynchronously, and the collector below is launched
@@ -173,11 +173,12 @@ fun WelcomeOnboardingScreen(
                     }
                     snackbarHostState.showSnackbar(text?.ifEmpty { null } ?: messages.getValue(OnboardingSnackbar.CREATE_ERROR))
                 }
+                is OnboardingSideEffect.ShowMessage -> snackbarHostState.showSnackbar(getString(effect.text))
             }
         }
     }
 
-    // ── Mic (Write / Talk): one recorder, one terminal callback per press ─────
+    // ── Mic: one recorder for every field, one terminal callback per press ─────
     val pressGate = remember { VoicePressTerminalGate() }
     val recorder = rememberAudioRecorderLauncher(
         onResult = { result ->
@@ -221,24 +222,38 @@ fun WelcomeOnboardingScreen(
                 viewModel.sendIntent(OnboardingIntent.OnVoicePressReleasedBeforeStart)
             }
         },
+        voiceLevel = recorder.level,
+        slots = slots,
+        onOpenLink = { url ->
+            try {
+                uriHandler.openUri(url)
+            } catch (e: Exception) {
+                logger.error(TAG, "$url was not opened: ${e.message}", e)
+                scope.launch { snackbarHostState.showSnackbar(getString(Res.string.open_link_failed)) }
+            }
+        },
     )
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Layout (DESIGN_SPEC docs/designs/onboarding-steps-2026-11-17, variant A): Showcase → one screen per
-// choice. Stateless over OnboardingUiState; the screenshot matrix runs over OnboardingPreviewFixtures.
+// Layout: the first task (FirstTaskStep.kt) → one screen per other start (DESIGN_SPEC
+// docs/designs/onboarding-steps-2026-11-17, variant A). Stateless over OnboardingUiState; the screenshot
+// matrix runs over OnboardingPreviewFixtures.
 // ─────────────────────────────────────────────────────────────────────────────
 
 /**
  * The whole onboarding surface, stateless. Picks the surface from [OnboardingUiState.phase]:
- * sample overlay, AI loader, or the step chrome. Owns back handling: ← / system back on a branch
- * screen goes to Showcase; while busy back is swallowed; on Showcase the OS owns back.
+ * AI loader or the step. Owns back handling: ← / system back on a branch screen goes
+ * to the first one; while busy back is swallowed; on the first screen the OS owns back.
  *
- * `Leaving(Sample)` / `Leaving(Typed)` keep their overlay on screen (same call site, so the overlay's
+ * `Leaving(Typed)` keeps its overlay on screen (same call site, so the overlay's
  * animation state survives) — the chrome must not flash back for the frame before navigation.
  *
  * @param onVoicePressStart finger down on a composer mic (the Route starts the recorder).
  * @param onVoicePressEnd finger up; `true` = cancelled (dragged off), `false` = stop and transcribe.
+ * @param voiceLevel loudness 0..1 of the running recording, for the first screen's field.
+ * @param onOpenLink a link of the terms line.
+ * @param nowMillis fixed by the screenshot tests; null = the clock.
  */
 @Composable
 fun OnboardingContent(
@@ -248,8 +263,12 @@ fun OnboardingContent(
     modifier: Modifier = Modifier,
     onVoicePressStart: () -> Unit = {},
     onVoicePressEnd: (cancel: Boolean) -> Unit = {},
+    voiceLevel: (() -> Float)? = null,
+    onOpenLink: (url: String) -> Unit = {},
+    nowMillis: Long? = null,
+    slots: OnboardingPathSlots = OnboardingPathSlots.None,
 ) {
-    PlatformBackHandler(enabled = state.step != OnboardingStep.Showcase || state.isBusy) {
+    PlatformBackHandler(enabled = state.step != OnboardingStep.FirstTask || state.isBusy) {
         if (!state.isBusy) onIntent(OnboardingIntent.OnBack)
     }
     BoxWithConstraints(modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -258,31 +277,59 @@ fun OnboardingContent(
         // height check — which AppWindowSizeClass does not model — is local.
         val window = OnboardingWindow.of(rememberAppWindowSizeClass(), maxHeight)
         val phase = state.phase
+        val showsAi = phase is OnboardingPhase.AiGenerating || (phase == OnboardingPhase.Leaving(OnboardingSeed.Typed) && !state.step.isPath)
         when {
-            phase is OnboardingPhase.SampleRunning || phase == OnboardingPhase.Leaving(OnboardingSeed.Sample) ->
-                SampleAnalyzingOverlay(
-                    stage = (phase as? OnboardingPhase.SampleRunning)?.stage ?: SampleStage.Ready,
-                    onFinished = { onIntent(OnboardingIntent.OnSampleAnimationFinished) },
-                )
-            phase is OnboardingPhase.AiGenerating || phase == OnboardingPhase.Leaving(OnboardingSeed.Typed) ->
+            showsAi ->
                 AiGeneratingLoader(
                     prompt = (phase as? OnboardingPhase.AiGenerating)?.prompt ?: state.inputText,
                     isSlow = (phase as? OnboardingPhase.AiGenerating)?.isSlow ?: false,
                 )
-            else -> OnboardingChrome(state, onIntent, window, onVoicePressStart, onVoicePressEnd)
+            else -> OnboardingSteps(state) { step, settled ->
+                if (step == OnboardingStep.FirstTask) {
+                    FirstTaskStep(
+                        state = state,
+                        onIntent = onIntent,
+                        window = window,
+                        snackbarHostState = snackbarHostState,
+                        voice = CaptureVoice(
+                            isRecording = state.isRecording,
+                            isTranscribing = state.isTranscribing,
+                            onStart = { if (!state.isBusy) onVoicePressStart() },
+                            onStop = { onVoicePressEnd(false) },
+                            onCancel = { onVoicePressEnd(true) },
+                            level = voiceLevel,
+                        ),
+                        onOpenLink = onOpenLink,
+                        nowMillis = nowMillis,
+                    )
+                } else if (step.isPath) {
+                    PathSteps(state, onIntent, window, slots, nowMillis ?: currentTimeMillis())
+                } else {
+                    BranchChrome(state, step, settled, onIntent, window, onVoicePressStart, onVoicePressEnd, nowMillis)
+                }
+            }
         }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),
-        )
+        // The first screen shows its messages above its own dock.
+        if (state.step != OnboardingStep.FirstTask || showsAi) {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding(),
+            )
+        }
     }
 }
 
 /**
  * Window buckets of DESIGN_SPEC §7. Width buckets are [AppWindowSizeClass] (no local width
- * breakpoints); [heightCompact] is onboarding's own short/landscape-window check.
+ * breakpoints); [heightCompact] is onboarding's own short/landscape-window check, [tall] a phone where the
+ * first screen keeps its cloud over the keyboard.
  */
-internal data class OnboardingWindow(val expanded: Boolean, val medium: Boolean, val heightCompact: Boolean) {
+internal data class OnboardingWindow(
+    val expanded: Boolean,
+    val medium: Boolean,
+    val heightCompact: Boolean,
+    val tall: Boolean,
+) {
     /** Max width of the content column. */
     val contentMaxWidth: Dp get() = when {
         expanded -> ExpandedContentWidth
@@ -295,20 +342,49 @@ internal data class OnboardingWindow(val expanded: Boolean, val medium: Boolean,
             expanded = sizeClass == AppWindowSizeClass.Expanded,
             medium = sizeClass != AppWindowSizeClass.Compact,
             heightCompact = height < HeightCompactBreakpoint,
+            tall = height >= TallBreakpoint,
         )
     }
 }
 
+/** The slide between the first screen and a branch. `settled` is false while the step is still moving. */
 @Composable
-private fun OnboardingChrome(
+private fun OnboardingSteps(
     state: OnboardingUiState,
+    content: @Composable (step: OnboardingStep, settled: Boolean) -> Unit,
+) {
+    val reduced = LocalReducedMotion.current
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    AnimatedContent(
+        targetState = state.step,
+        modifier = Modifier.fillMaxSize(),
+        // The questions are one place: their bar and cloud stay while the object changes (PathSteps).
+        contentKey = { if (it.isPath) OnboardingStep.When else it },
+        transitionSpec = {
+            if (reduced) {
+                fadeIn(tween(AppMotion.ReducedMotionMillis)) togetherWith fadeOut(tween(AppMotion.ReducedMotionMillis))
+            } else {
+                val forward = targetState != OnboardingStep.FirstTask
+                val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
+                (slideInHorizontally(AppMotion.spatialDefaultTween()) { sign * it / 4 } + fadeIn(AppMotion.effectsDefaultTween())) togetherWith
+                    (slideOutHorizontally(AppMotion.spatialDefaultTween()) { -sign * it / 4 } + fadeOut(AppMotion.effectsDefaultTween()))
+            }
+        },
+        label = "onboardingStep",
+    ) { step -> content(step, transition.currentState == transition.targetState) }
+}
+
+@Composable
+private fun BranchChrome(
+    state: OnboardingUiState,
+    step: OnboardingStep,
+    settled: Boolean,
     onIntent: (OnboardingIntent) -> Unit,
     window: OnboardingWindow,
     onVoicePressStart: () -> Unit,
     onVoicePressEnd: (cancel: Boolean) -> Unit,
+    nowMillis: Long?,
 ) {
-    val reduced = LocalReducedMotion.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     // The BOTTOM nav-bar inset is left to each step (below): Talk's composer plate paints its
     // bottom-chrome band under the nav bar and pads itself inside it — the system-nav zone reads as
     // one surface with the chat dock. The side (landscape) nav bar is cleared here for everything.
@@ -322,127 +398,33 @@ private fun OnboardingChrome(
             .imePadding(),
     ) {
         OnboardingTopBar(
-            stepIndex = state.step.index,
-            stepCount = OnboardingStep.count,
-            showBack = state.step != OnboardingStep.Showcase,
+            stepIndex = step.index,
+            stepCount = if (step == OnboardingStep.Example) 0 else OnboardingStep.count,
             enabled = !state.isBusy,
             onBack = { onIntent(OnboardingIntent.OnBack) },
             onSkip = { onIntent(OnboardingIntent.OnSkip) },
         )
-        AnimatedContent(
-            targetState = state.step,
-            modifier = Modifier.weight(1f),
-            transitionSpec = {
-                if (reduced) {
-                    fadeIn(tween(AppMotion.ReducedMotionMillis)) togetherWith fadeOut(tween(AppMotion.ReducedMotionMillis))
-                } else {
-                    // Showcase → branch is forward; branch → Showcase is back (branches never swap).
-                    val forward = targetState.index > initialState.index
-                    val sign = (if (forward) 1 else -1) * (if (rtl) -1 else 1)
-                    (slideInHorizontally(AppMotion.spatialDefaultTween()) { sign * it / 4 } + fadeIn(AppMotion.effectsDefaultTween())) togetherWith
-                        (slideOutHorizontally(AppMotion.spatialDefaultTween()) { -sign * it / 4 } + fadeOut(AppMotion.effectsDefaultTween()))
-                }
-            },
-            label = "onboardingStep",
-        ) { step ->
-            val settled = transition.currentState == transition.targetState
-            // Talk owns its bottom inset (TalkComposerPlate); every other step clears the nav bar here.
-            Box(if (step == OnboardingStep.Talk) Modifier.fillMaxSize() else Modifier.fillMaxSize().navigationBarsPadding()) {
-                when (step) {
-                    OnboardingStep.Showcase -> ShowcaseStep(state, onIntent, window)
-                    OnboardingStep.Write -> WriteStep(
-                        state, onIntent, window,
-                        settled = settled,
-                        onVoicePressStart = onVoicePressStart,
-                        onVoicePressEnd = onVoicePressEnd,
-                    )
-                    OnboardingStep.Attach -> AttachStep(state, onIntent, window)
-                    OnboardingStep.Talk -> TalkStep(state, onIntent, window, onVoicePressStart, onVoicePressEnd)
-                }
+        // Talk owns its bottom inset (TalkComposerPlate); every other step clears the nav bar here.
+        Box(
+            Modifier
+                .weight(1f)
+                .then(if (step == OnboardingStep.Talk) Modifier else Modifier.navigationBarsPadding()),
+        ) {
+            when (step) {
+                OnboardingStep.FirstTask -> Unit // Not a branch: it has a frame of its own.
+                OnboardingStep.Example -> ExampleStep(state, onIntent, window, nowMillis)
+                OnboardingStep.Write -> WriteStep(
+                    state, onIntent, window,
+                    settled = settled,
+                    onVoicePressStart = onVoicePressStart,
+                    onVoicePressEnd = onVoicePressEnd,
+                )
+                OnboardingStep.Attach -> AttachStep(state, onIntent, window)
+                OnboardingStep.Talk -> TalkStep(state, onIntent, window, onVoicePressStart, onVoicePressEnd)
+                OnboardingStep.When, OnboardingStep.Morning, OnboardingStep.Pact, OnboardingStep.Widget -> Unit // PathSteps
             }
         }
     }
-}
-
-// ── Step 1: Showcase ─────────────────────────────────────────────────────────
-
-@Composable
-private fun ShowcaseStep(state: OnboardingUiState, onIntent: (OnboardingIntent) -> Unit, window: OnboardingWindow) {
-    val enabled = !state.isBusy
-    val showStages = LocalDensity.current.fontScale <= LADDER_FONT_SCALE && !window.heightCompact
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val viewport = maxHeight
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            // heightIn(min = viewport) under an unbounded scroll: the weighted spacers split the
-            // FREE space 1 : 2 when the content fits and collapse to 0 when it does not.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = viewport)
-                    .padding(horizontal = AppDimens.ScreenPaddingHorizontal, vertical = AppDimens.SpacingSm),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.weight(1f))
-                Column(Modifier.widthIn(max = window.contentMaxWidth).fillMaxWidth()) {
-                    TwoToneHeadline(
-                        lead = stringResource(Res.string.onboarding_showcase_title_lead),
-                        accent = stringResource(Res.string.onboarding_showcase_title_accent),
-                        style = if (window.expanded) {
-                            MaterialTheme.typography.displaySmall
-                        } else {
-                            MaterialTheme.typography.headlineLarge
-                        },
-                    )
-                    Spacer(Modifier.height(AppDimens.SpacingSm))
-                    Text(
-                        text = stringResource(Res.string.onboarding_showcase_subtitle),
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(AppDimens.SpacingXl))
-                    ShowcaseTiles(
-                        isCallAvailable = state.isCallAvailable,
-                        showStages = showStages,
-                        expanded = window.expanded,
-                        enabled = enabled,
-                        onTileClick = { onIntent(OnboardingIntent.OnShowcaseTileClick(it)) },
-                    )
-                    Spacer(Modifier.height(AppDimens.SpacingSm))
-                    // The zero-decision path: the sample straight from step 1 (no AI, works offline).
-                    // The AutoAwesome icon of DESIGN_SPEC §1 needs an icon slot AppButtonText lacks.
-                    AppButtonText(
-                        text = stringResource(Res.string.onboarding_showcase_example),
-                        onClick = { onIntent(OnboardingIntent.OnSampleClick(SampleOrigin.Showcase)) },
-                        enabled = enabled,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = AppDimens.MinTouchTarget),
-                    )
-                }
-                Spacer(Modifier.weight(2f))
-            }
-        }
-    }
-}
-
-/**
- * "Turn anything into **a checklist**": ONE text node with `heading()`, the accent a brush span.
- * Spaces inside the accent become NBSP so it wraps as one unit (no orphaned "a").
- */
-@Composable
-private fun TwoToneHeadline(lead: String, accent: String, style: TextStyle) {
-    val brush = GistiColors.aiHeadlineBrush
-    val text = remember(lead, accent, brush) {
-        buildAnnotatedString {
-            append(lead)
-            append(' ')
-            withStyle(SpanStyle(brush = brush)) { append(accent.replace(' ', NBSP)) }
-        }
-    }
-    Text(
-        text = text,
-        style = style,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.semantics { heading() },
-    )
 }
 
 // ── Step 2: Write / Attach / Talk (DESIGN_SPEC 2026-11-17 §2) ─────────────────
@@ -793,7 +775,7 @@ private fun rememberVoiceRefocus(phase: OnboardingPhase, focusRequester: FocusRe
                 if (holder.refocus && allowed) focusRequester.requestFocus()
                 holder.refocus = false
             }
-            // Any other phase (leaving, AI, sample) ends the dictation without a way back to typing.
+            // Any other phase (leaving, AI) ends the dictation without a way back to typing.
             phase != OnboardingPhase.Idle -> {
                 holder.sawVoicePhase = false
                 holder.refocus = false
@@ -826,13 +808,13 @@ private fun rememberDelayedCreatingSpinner(state: OnboardingUiState): Boolean {
 }
 
 private const val TAG = "WelcomeOnboarding"
-private const val NBSP = ' '
 
-/** fontScale above which the stages become discs and the sample card stacks (§9 ladder). */
+/** fontScale above which the sample card stacks and Talk's greeting loses its hint (§9 ladder). */
 private const val LADDER_FONT_SCALE = 1.3f
 private const val SPINNER_DELAY_MS = 300L
 
 private val HeightCompactBreakpoint = 480.dp
+private val TallBreakpoint = 700.dp
 private val MediumContentWidth = 560.dp
 private val ExpandedContentWidth = 1040.dp
 

@@ -3,7 +3,9 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 import androidx.compose.runtime.Immutable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.pickNextTask
 import kotlinx.datetime.TimeZone
 
@@ -19,8 +21,9 @@ sealed interface MyDayState {
 
     /**
      * @property nowMillis ticks once a minute; the page settles it before it moves a row.
-     * @property today every reminder of the local day that is still open, items and lists.
-     * @property tomorrow the next day's reminders; read only when nothing is left today.
+     * @property today every reminder of the local day that is still open, items and lists, after every one-shot
+     *   task still open from the days before, however old.
+     * @property tomorrow the next day's reminders; read only when nothing is left.
      * @property undated open tasks without a date; read only when the day is empty.
      */
     @Immutable
@@ -31,9 +34,6 @@ sealed interface MyDayState {
         val tomorrow: List<MyDayTask> = emptyList(),
         val undated: List<UndatedTask> = emptyList(),
     ) : MyDayState {
-        /** Tasks left. A list-level reminder is not a task: it cannot be done. */
-        val left: Int get() = today.count { it.itemId != null }
-
         /** Nothing left, and something was done: the day is finished rather than empty. */
         val allDone: Boolean get() = today.isEmpty() && doneToday > 0
 
@@ -58,6 +58,10 @@ data class MyDayTask(
     /** The project's chosen colour and emoji; null = not chosen. */
     val colorIndex: Int? = null,
     val emoji: String? = null,
+    /** The rule of a repeating task: its words stand on the row ("Daily"). */
+    val repeatRule: ReminderRepeatRule? = null,
+    /** False = the task has a date, but nothing will ring. */
+    val alarmEnabled: Boolean = true,
 )
 
 /** An open task without a date, offered on an empty day. */
@@ -72,22 +76,46 @@ data class UndatedTask(
     val emoji: String? = null,
 )
 
-/** The day as the page draws it. */
-internal data class MyDayPlan(val next: MyDayTask?, val pastDue: List<MyDayTask>, val later: List<MyDayTask>)
+/**
+ * The day as the page draws it.
+ *
+ * @property earlierDays missed before today: a group of its own under "Overdue", never counted as today's.
+ * @property pastDue missed earlier today.
+ * @property later still ahead today.
+ */
+internal data class MyDayPlan(
+    val next: MyDayTask?,
+    val earlierDays: List<MyDayTask>,
+    val pastDue: List<MyDayTask>,
+    val later: List<MyDayTask>,
+)
 
-/** The next task apart, the rest split at [nowMillis]; starred first, then by time, as on Today. */
+/** The next task apart, then the days before today, then today split at [nowMillis]; starred first, then by time. */
 internal fun planMyDay(
     today: List<MyDayTask>,
     nowMillis: Long,
     timeZone: TimeZone = TimeZone.currentSystemDefault(),
 ): MyDayPlan {
     val next = pickNextTask(today, nowMillis, timeZone) { task -> task.dueAt.takeIf { task.itemId != null } }
-    val (pastDue, later) = today
+    val day = epochDayOf(nowMillis, timeZone)
+    val (earlierDays, ofToday) = today
         .filterNot { it.id == next?.id }
         .sortedWith(compareByDescending<MyDayTask> { it.priority }.thenBy { it.dueAt })
-        .partition { it.dueAt < nowMillis }
-    return MyDayPlan(next, pastDue, later)
+        .partition { epochDayOf(it.dueAt, timeZone) < day }
+    val (pastDue, later) = ofToday.partition { it.dueAt < nowMillis }
+    return MyDayPlan(next, earlierDays, pastDue, later)
 }
+
+/**
+ * How many of [count] tasks of earlier days the page shows. The line that opens the rest is as tall as a
+ * task, so it never stands for a single one.
+ */
+internal fun overdueRowsShown(count: Int, expanded: Boolean): Int =
+    if (expanded || !overdueFolds(count)) count else OVERDUE_SHOWN
+
+internal fun overdueFolds(count: Int): Boolean = count > OVERDUE_SHOWN + 1
+
+private const val OVERDUE_SHOWN = 3
 
 internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
     is TodayReminderInfo.ChecklistLevel -> MyDayTask(
@@ -103,6 +131,7 @@ internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
         priority = priority,
         colorIndex = colorIndex,
         emoji = emoji,
+        repeatRule = repeatRule,
     )
     is TodayReminderInfo.ItemLevel -> MyDayTask(
         id = "il_${fillId}_${itemId}_$reminderAt",
@@ -117,6 +146,8 @@ internal fun TodayReminderInfo.toMyDayTask(): MyDayTask = when (this) {
         priority = priority,
         colorIndex = colorIndex,
         emoji = emoji,
+        repeatRule = repeatRule,
+        alarmEnabled = alarmEnabled,
     )
 }
 

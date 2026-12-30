@@ -23,7 +23,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Screenshot matrix for [TelegramScreen] (`docs/designs/telegram-screen-2026-11-19/spec.md` §8):
+ * Screenshot matrix for [TelegramScreen] (`docs/designs/weak-screens-2026-12-26/SPEC.md` §7):
  * every state + the Disconnect dialog, light / dark at 411dp, the spec's RU 320dp × 1.5 set,
  * fontScale 2.0, HI dark, a 32-char username, a null username and a 1024dp wide frame.
  *
@@ -47,6 +47,7 @@ class TelegramScreenScreenshotTest(
         val state: TelegramScreenState,
         val dialog: Boolean = false,
         val saveFailedSnackbar: Boolean = false,
+        val notYet: Boolean = false,
     ) {
         Loading(TelegramScreenState.Loading),
         SignedOut(TelegramScreenState.SignedOut()),
@@ -55,6 +56,7 @@ class TelegramScreenScreenshotTest(
         NotLinkedConnecting(TelegramScreenState.NotLinked(isConnecting = true)),
         Pending(TelegramScreenState.Pending()),
         PendingChecking(TelegramScreenState.Pending(isChecking = true)),
+        PendingNotYet(TelegramScreenState.Pending(), notYet = true),
         Linked(TelegramScreenState.Linked("gisti_fan", "Anton", LINKED_AT)),
         LinkedLongName(TelegramScreenState.Linked(LONG_USERNAME, "Anton", LINKED_AT)),
         LinkedNoUsername(TelegramScreenState.Linked(null, null, LINKED_AT)),
@@ -112,6 +114,7 @@ class TelegramScreenScreenshotTest(
                         onAction = {},
                         showDisconnectDialog = fixture.dialog,
                         onDisconnectDialogChange = {},
+                        notYet = fixture.notYet,
                     )
                 }
             }

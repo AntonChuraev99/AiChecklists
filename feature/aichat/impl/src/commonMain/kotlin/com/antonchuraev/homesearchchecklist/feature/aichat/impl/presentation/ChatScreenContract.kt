@@ -28,7 +28,8 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Tool
  *                       the agent plan card with one Claude-style choice block.
  * @param creditBalance  User's remaining AI credits. Live value from [UserDataRepository.getUserDataFlow],
  *                       updated optimistically from server API responses on Layer 2/3 success.
- *                       Hidden in UI when ≤ 0 (loading state or genuinely empty).
+ *                       The UI reads [knownCredits]: a 0 before the wallet has loaded is not a balance.
+ * @param isBalanceKnown True once the server has registered the user and [creditBalance] is real.
  * @param showPricingSheet  Whether the pricing help bottom sheet is visible.
  * @param showSettingsSheet Whether the chat settings bottom sheet is visible.
  * @param deepThinkingEnabled When true, all queries bypass Layer 1+2 and go straight to Layer 3
@@ -55,6 +56,7 @@ data class ChatScreenState(
     val inputText: String = "",
     val pendingChoice: PendingChoice? = null,
     val creditBalance: Int = 0,
+    val isBalanceKnown: Boolean = false,
     val isPremium: Boolean = false,
     val showPricingSheet: Boolean = false,
     val showSettingsSheet: Boolean = false,
@@ -120,6 +122,10 @@ data class ChatScreenState(
             it.input == inputText && !isProcessing && !isRecording && !isTranscribing &&
                 pendingAttachments.isEmpty() && (pendingChoice == null || pendingChoice.isPostAction)
         }
+
+    /** The balance to show, or null while nobody knows it: the UI then shows no number, never a zero. */
+    val knownCredits: Int?
+        get() = creditBalance.takeIf { isBalanceKnown || it > 0 || outOfCredits != null }
 
     /** True when the Send button should be active (text entered OR attachments pending). */
     val canSend: Boolean get() = inputText.isNotBlank() || pendingAttachments.isNotEmpty()

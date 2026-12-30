@@ -32,6 +32,8 @@ data class DeskLayout(
     val briefEnabled: Boolean,
     val seeded: Boolean,
     val pullSettled: Boolean,
+    /** The layout was changed by hand on this device (`edited_since_seed`). */
+    val editedSinceSeed: Boolean = false,
 )
 
 /**
@@ -61,6 +63,7 @@ class DeskRepository(
             briefEnabled = state?.briefEnabled ?: true,
             seeded = state != null,
             pullSettled = settled,
+            editedSinceSeed = state?.editedSinceSeed ?: false,
         )
     }
 

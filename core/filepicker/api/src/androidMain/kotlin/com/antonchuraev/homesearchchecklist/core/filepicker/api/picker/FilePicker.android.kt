@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalContext
  *   ([ActivityResultContracts.PickVisualMedia]) — Android 13+ system-managed picker,
  *   automatic backport on Android 11+ via Play services. No `READ_MEDIA_IMAGES`
  *   permission required; the picker returns a session-scoped content URI.
- * - [FilePickerType.PDF] / [FilePickerType.TEXT] / [FilePickerType.AUDIO] use
+ * - [FilePickerType.PDF] / [FilePickerType.TEXT] / [FilePickerType.DOCUMENT] / [FilePickerType.AUDIO] use
  *   [ActivityResultContracts.OpenDocument] (SAF) since PickVisualMedia is
  *   image/video-only.
  */
@@ -43,6 +43,7 @@ actual fun rememberFilePickerLauncher(
         FilePickerType.PDF -> arrayOf("application/pdf")
         FilePickerType.TEXT -> arrayOf("text/plain", "text/*")
         FilePickerType.AUDIO -> arrayOf("audio/*")
+        FilePickerType.DOCUMENT -> arrayOf("application/pdf", "text/plain", "text/*")
         FilePickerType.ANY -> arrayOf("*/*")
     }
 
@@ -65,6 +66,7 @@ actual fun rememberFilePickerLauncher(
                 FilePickerType.PDF,
                 FilePickerType.TEXT,
                 FilePickerType.AUDIO,
+                FilePickerType.DOCUMENT,
                 FilePickerType.ANY -> docLauncher.launch(mimeTypes)
             }
         }

@@ -10,21 +10,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
+import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureRequest
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeHeaderHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.LocalHomePageShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.WhilePageShown
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.homePageStateOwner
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberQuestionSlot
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 
 /**
  * What the capture dock hands to the chat.
@@ -104,13 +110,6 @@ fun InboxRoute(
      */
     anchorChecklistId: Long? = null,
     onAnchorChecklistChanged: (Long?) -> Unit = {},
-    /**
-     * Analytics `source` for the top bar's AI-credits chip — see [InboxScreen]. Defaulted to
-     * [CreditsChipSource.V2_INBOX] rather than to null: this route exists only in the v2 arm, so a
-     * host that omitted it would silently drop the paywall entry point from the v2 HOME tab — the
-     * exact defect the chip was added to fix ("я даже не могу найти где пейвол открыть с главного").
-     */
-    creditsSource: String? = CreditsChipSource.V2_INBOX,
     /** The Home tab's shared header; null = this screen draws its own (see [InboxScreen]). */
     sharedHeader: HomeHeaderHost? = null,
     /**
@@ -119,6 +118,9 @@ fun InboxRoute(
      * touch is taken back then.
      */
     captureRequest: CaptureRequest? = null,
+    /** Text left on another screen for this dock; the host drops it after [onHandedDraftShown]. */
+    handedDraft: ShellLaunch.OpenCapture? = null,
+    onHandedDraftShown: (ShellLaunch.OpenCapture) -> Unit = {},
     /** The host's faster ways to fill an empty project page; null (or a null action) = not drawn. */
     projectStart: ProjectStartActions? = null,
     /**
@@ -129,6 +131,8 @@ fun InboxRoute(
     /** Opens the "add a widget" flow from the "Notifications are off" card; null = no such button. */
     onAddWidget: (() -> Unit)? = null,
     viewModel: InboxViewModel = koinViewModel(),
+    /** Analytics `source` of the credits chip on the tab row; null draws no chip. */
+    creditsSource: String? = null,
 ) {
     val state by viewModel.screenState.collectAsStateWithLifecycle(homePageStateOwner())
     // A state, not an event: re-sending the same request is a no-op in the ViewModel, so a remount of
@@ -136,6 +140,10 @@ fun InboxRoute(
     // each new flow start carries a new id, so a repeat "+ Add for today" seeds again.
     LaunchedEffect(viewModel, captureRequest) {
         viewModel.sendIntent(InboxIntent.OnCaptureRequestChanged(captureRequest))
+    }
+    val handOver = handedDraft?.let { InboxIntent.OnDraftHandedOver(it.text, it.due) }
+    LaunchedEffect(viewModel, handOver) {
+        if (handOver != null) viewModel.sendIntent(handOver)
     }
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -159,7 +167,14 @@ fun InboxRoute(
                 when (effect) {
                     // The text is already resolved from Compose Resources by the ViewModel — the screen
                     // never maps a key, so a message can never silently fall through to a raw literal.
-                    is InboxSideEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.text)
+                    is InboxSideEffect.ShowMessage -> {
+                        val answer = snackbarHostState.showSnackbar(
+                            message = effect.text,
+                            actionLabel = effect.actionLabel,
+                            duration = if (effect.actionLabel == null) SnackbarDuration.Short else SnackbarDuration.Long,
+                        )
+                        if (answer == SnackbarResult.ActionPerformed) effect.undo?.let(viewModel::sendIntent)
+                    }
                     // Handing a file to the platform viewer is an ACTION, so it is done once, here, on
                     // arrival — not held in state and re-fired on every recomposition.
                     is InboxSideEffect.ShowMoved -> {
@@ -209,6 +224,25 @@ fun InboxRoute(
     //  DailyReviewScreen and its route exist. Left UNPASSED rather than wired to a no-op on purpose:
     //  InboxScreen does not compose the plan-your-day nudge at all while the callback is null, so
     //  today the affordance is simply absent instead of being a button that swallows its own tap.
+    val dockOpen = createDockOpen && LocalHomePageShown.current
+    val content = state as? InboxScreenState.Content
+    val handedDraftShown = handOver != null && dockOpen && content?.handedOver == handOver
+    LaunchedEffect(handedDraftShown) {
+        if (handedDraftShown && handedDraft != null) {
+            onHandedDraftShown(handedDraft)
+            viewModel.sendIntent(InboxIntent.OnHandedDraftShown)
+        }
+    }
+    val capturePage = content?.capturePage
+    val voice = rememberCaptureDictation(
+        surface = CaptureDictationSurface.INBOX,
+        open = dockOpen && content != null,
+        listId = capturePage?.checklistId,
+        listName = checklistDisplayName(capturePage?.title.orEmpty(), capturePage?.isInbox == true),
+        draft = content?.draft?.text.orEmpty(),
+        onText = { viewModel.sendIntent(InboxIntent.OnQuickAddTextChanged(it)) },
+        snackbars = snackbarHostState,
+    )
     InboxScreen(
         state = state,
         contentBottomPadding = contentBottomPadding,
@@ -216,14 +250,22 @@ fun InboxRoute(
         snackbarHostState = snackbarHostState,
         swallowRootBack = swallowRootBack,
         // The dock takes focus and the keyboard; a hidden list must not raise it.
-        createDockOpen = createDockOpen && LocalHomePageShown.current,
+        createDockOpen = dockOpen,
         onCreateDockDismiss = onCreateDockDismiss,
         homeSignal = homeSignal,
         anchorChecklistId = anchorChecklistId,
         onAnchorChecklistChanged = onAnchorChecklistChanged,
-        creditsSource = creditsSource,
         sharedHeader = sharedHeader,
         projectStart = projectStart,
         onAddWidget = onAddWidget,
+        captureVoice = voice,
+        creditsSource = creditsSource,
+        question = rememberQuestionSlot(viewModel.captureQuestion),
     )
+    viewModel.captureQuestion?.let { holder ->
+        WhilePageShown {
+            val surface = if (dockOpen) CaptureQuestionSurface.Dock else CaptureQuestionSurface.List
+            CaptureQuestionHost(holder, surface, snackbarHostState, offersPlan = true)
+        }
+    }
 }

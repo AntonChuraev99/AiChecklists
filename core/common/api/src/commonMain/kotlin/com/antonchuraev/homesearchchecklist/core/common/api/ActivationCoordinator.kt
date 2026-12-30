@@ -97,6 +97,12 @@ interface ActivationCoordinator {
     suspend fun onUserChecklistCreated(checklistId: Long)
 
     /**
+     * Onboarding has made its own agreement about reminders: the one-time sheet never comes for this user. No event,
+     * the sheet was not seen.
+     */
+    suspend fun onReminderAsked() = Unit
+
+    /**
      * Records the outcome of the reminder opt-in soft-ask (after the UI has resolved it) and marks
      * it shown so it never appears again for this user.
      *

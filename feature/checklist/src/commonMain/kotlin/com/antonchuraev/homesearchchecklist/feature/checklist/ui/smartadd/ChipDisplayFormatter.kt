@@ -29,6 +29,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.mode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.OffsetUnit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.RepeatKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.WeekdayKey
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelForm
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -81,6 +83,11 @@ fun resolveChipLabel(display: ChipDisplay): String = when (display) {
         } else {
             dayLabel
         }
+    }
+
+    is ChipDisplay.DayAndMonth -> {
+        val dayLabel = DueLabelForm.Date(display.month, display.day, display.year).label()
+        display.timeMinutes?.let { "$dayLabel ${stringResource(Res.string.smart_add_chip_at_time, formatTime(it))}" } ?: dayLabel
     }
 
     is ChipDisplay.RelativeOffset -> when (display.unit) {

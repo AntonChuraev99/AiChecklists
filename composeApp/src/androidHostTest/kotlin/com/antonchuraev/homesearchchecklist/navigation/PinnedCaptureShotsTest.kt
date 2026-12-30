@@ -195,11 +195,6 @@ class PinnedCaptureShotsTest(private val frame: Frame) {
     }
 
     @Test
-    fun remindAsk() {
-        shot("remind_ask", base.copy(reminderAskAt = NOW + 3 * 3_600_000L))
-    }
-
-    @Test
     fun denied() {
         shot("denied", base.copy(notificationsBanner = NotificationsBannerUi(reminderVariant = true, settingsRequired = true)))
     }

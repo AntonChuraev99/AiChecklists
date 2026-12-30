@@ -23,6 +23,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.mode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.DayKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.CompletedItemsRepository
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ItemReminderWriter
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigDefaults
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
@@ -52,10 +57,15 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -373,6 +383,153 @@ class TodayViewModelTest {
         // Both reminders present (one in each bucket or both in one depending on system clock)
         val totalItems = state.pastDue.size + state.today.size
         assertEquals(2, totalItems, "Both reminders should appear in state")
+    }
+
+    // ── 2b. The screen follows the clock while the ViewModel lives ───────────
+
+    private fun at(day: Int, hour: Int, minute: Int = 0, second: Int = 0): Long =
+        LocalDateTime(2026, 12, day, hour, minute, second).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds()
+
+    private fun dayOf(day: Int): Long = LocalDate(2026, 12, day).toEpochDays()
+
+    /** Answers for the asked window only, as the database does. */
+    private class DatedRepository(private val all: List<TodayReminderInfo>) : FakeRepository() {
+        override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> =
+            flowOf(all.filter { it.reminderAt in fromMs..toMs })
+    }
+
+    private fun clockVm(now: () -> Long, vararg reminders: TodayReminderInfo): TodayViewModel {
+        val repo = DatedRepository(reminders.toList())
+        return TodayViewModel(repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger, limitsUseCase(),
+            NoOpSmartDateParser, clock = now,
+        )
+    }
+
+    private fun TodayViewModel.shown() = assertIs<TodayScreenState.Success>(screenState.value)
+
+    @Test
+    fun midnightPassesOnScreen_theNewDayIsShown() = runTest {
+        var now = at(29, 23, 59, 30)
+        val vm = clockVm({ now }, checklistLevelReminder(1L, reminderAt = at(29, 19)), checklistLevelReminder(2L, reminderAt = at(30, 19)))
+        val screen = launch { vm.screenState.collect {} }
+        runCurrent()
+        assertEquals(dayOf(29), vm.shown().epochDay)
+        assertEquals(listOf(1L), vm.shown().pastDue.map { it.checklistId })
+
+        now = at(30, 0)
+        advanceTimeBy(30_001)
+        runCurrent()
+
+        assertEquals(dayOf(30), vm.shown().epochDay)
+        assertEquals(listOf(2L), vm.shown().today.map { it.checklistId })
+        assertTrue(vm.shown().pastDue.isEmpty())
+        screen.cancel()
+    }
+
+    /** The night the app spent in the background: the ViewModel is the same, the day is not. */
+    @Test
+    fun returnToTheScreenNextMorning_showsTheNewDay() = runTest {
+        var now = at(29, 21)
+        val vm = clockVm({ now }, checklistLevelReminder(1L, reminderAt = at(29, 22)), checklistLevelReminder(2L, reminderAt = at(30, 19)))
+        val evening = launch { vm.screenState.collect {} }
+        runCurrent()
+        assertEquals(listOf(1L), vm.shown().today.map { it.checklistId })
+        evening.cancel()
+        advanceTimeBy(6_000)
+
+        now = at(30, 9, 1)
+        val morning = launch { vm.screenState.collect {} }
+        runCurrent()
+
+        assertEquals(dayOf(30), vm.shown().epochDay)
+        assertEquals(listOf(2L), vm.shown().today.map { it.checklistId })
+        morning.cancel()
+    }
+
+    @Test
+    fun aReminderWhoseTimeComes_movesToOverdue() = runTest {
+        var now = at(29, 18, 59, 30)
+        val vm = clockVm({ now }, checklistLevelReminder(1L, reminderAt = at(29, 19)))
+        val screen = launch { vm.screenState.collect {} }
+        runCurrent()
+        assertEquals(listOf(1L), vm.shown().today.map { it.checklistId })
+
+        now = at(29, 19, 0, 30)
+        advanceTimeBy(30_001)
+        runCurrent()
+
+        assertEquals(listOf(1L), vm.shown().pastDue.map { it.checklistId })
+        screen.cancel()
+    }
+
+    // ── 2c. "My day" has what stayed from yesterday ──────────────────────────
+
+    private fun TodayViewModel.myDayRows() = assertIs<MyDayState.Content>(myDay.value).today.map { it.itemId }
+
+    /** The morning notification said "3 tasks left from yesterday" and opened an empty page. */
+    @Test
+    fun myDay_showsEveryOverdueTask_whileTheMorningNotificationCountsThreeDays() = runTest {
+        var now = at(29, 9)
+        val all = listOf(
+            itemLevelReminder(itemId = "old", reminderAt = at(25, 12)),
+            itemLevelReminder(itemId = "three days", reminderAt = at(26, 12)),
+            itemLevelReminder(itemId = "daily", reminderAt = at(28, 8), isRecurring = true),
+            itemLevelReminder(itemId = "yesterday", reminderAt = at(28, 23, 59)),
+            checklistLevelReminder(7L, reminderAt = at(28, 10)),
+        )
+        val repo = DatedRepository(all)
+        val carryOver = CarryOverUseCase(repo, ItemReminderWriter(repo, NoOpScheduler(), NoOpAnalytics()), logger)
+        val vm = TodayViewModel(repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger, limitsUseCase(),
+            NoOpSmartDateParser, carryOver = carryOver, clock = { now },
+        )
+        val screen = launch { vm.myDay.collect {} }
+        val classic = launch { vm.screenState.collect {} }
+        runCurrent()
+
+        suspend fun counted() =
+            carryOver.observeStayedFromYesterday(kotlin.time.Instant.fromEpochMilliseconds(now)).first().map { it.itemId }
+        assertEquals(listOf("three days", "yesterday"), counted())
+        assertEquals(listOf<String?>("old", "three days", "yesterday"), vm.myDayRows())
+        assertIs<TodayScreenState.Empty>(vm.screenState.value)
+
+        // Midnight with the page open: the morning count drops the 26th, the page keeps what is owed.
+        now = at(30, 0)
+        advanceTimeBy(16 * 3_600_000L)
+        runCurrent()
+        assertEquals(listOf("yesterday"), counted())
+        assertEquals(listOf<String?>("old", "three days", "yesterday"), vm.myDayRows())
+        screen.cancel()
+        classic.cancel()
+    }
+
+    /** A debt older than the morning notification's three days still belongs to "My day". */
+    @Test
+    fun myDay_showsEveryOverdueTask_andNeverSaysAllDoneOverOne() = runTest {
+        val now = at(29, 9)
+        val repo = DatedRepository(
+            listOf(
+                itemLevelReminder(itemId = "month old", reminderAt = at(1, 12) - 30 * 86_400_000L),
+                itemLevelReminder(itemId = "a week old", reminderAt = at(22, 12)),
+            ),
+        )
+        val doneOne = object : CompletedItemsRepository {
+            override fun observeItemsCompletedSince(sinceMillis: Long) = flowOf(
+                listOf(CompletedFillItem(1L, 10L, true, ChecklistFillItem(text = "done", checked = true), now)),
+            )
+        }
+        val vm = TodayViewModel(repo, ensureInbox(repo), FakeNavigator(), NoOpScheduler(), NoOpAnalytics(), logger, limitsUseCase(),
+            NoOpSmartDateParser,
+            carryOver = CarryOverUseCase(repo, ItemReminderWriter(repo, NoOpScheduler(), NoOpAnalytics()), logger),
+            completedItems = doneOne,
+            clock = { now },
+        )
+        val screen = launch { vm.myDay.collect {} }
+        runCurrent()
+
+        val content = assertIs<MyDayState.Content>(vm.myDay.value)
+        assertFalse(content.allDone, "\"You did it all\" over an old debt")
+        assertEquals(listOf<String?>("month old", "a week old"), vm.myDayRows())
+        screen.cancel()
     }
 
     // ── 3. Sort: past-due ascending, future-today ascending ─────────────────

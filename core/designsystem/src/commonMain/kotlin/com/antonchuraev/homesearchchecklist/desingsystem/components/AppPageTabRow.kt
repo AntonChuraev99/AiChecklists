@@ -1,14 +1,16 @@
 package com.antonchuraev.homesearchchecklist.desingsystem.components
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -27,18 +29,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapes
@@ -69,7 +83,7 @@ data class PageTabMark(
 
 /** Sizing for [AppPageTabRow]. */
 object AppPageTabRowDefaults {
-    /** A long list name ellipsises here — the full title is in the page headline above. */
+    /** A long list name ellipsises here. */
     val TitleMaxWidth: Dp = 180.dp
 
     /** Row height floor and the touch target of every tab. */
@@ -81,22 +95,57 @@ object AppPageTabRowDefaults {
     val UnderlineBottomInset: Dp = 5.dp
     val StartInset: Dp = 20.dp
     const val UnderlineMillis: Int = 280
+
+    /** How far the titles dissolve at an edge that has more to scroll to, next to a trailing slot. */
+    val EdgeFade: Dp = 24.dp
+
+    /** What must show of the next tab, [EdgeFade] included, for the row to say that it scrolls. */
+    internal val Peek: Dp = 32.dp
+
+    /** A tab cut by the edge hides at least this much: one that only just fits looks like the last one. */
+    internal val Cut: Dp = 8.dp
+    internal val TabGapMin: Dp = 12.dp
+    internal val TabGapMax: Dp = 64.dp
+}
+
+/**
+ * The gap that leaves a tab across the row's end, so tabs beyond it announce themselves: the one closest to
+ * [AppPageTabRowDefaults.TabGap]. Without it an edge falling between two tabs hides the rest without a hint.
+ *
+ * @param widths of the tabs from the first on, at least up to the first one past [viewport].
+ */
+internal fun tabGapWithPeek(widths: List<Dp>, viewport: Dp, startInset: Dp, endInset: Dp, more: Boolean = false): Dp {
+    fun says(gap: Dp): Boolean {
+        var start = startInset
+        widths.forEach { width ->
+            if (start <= viewport - AppPageTabRowDefaults.Peek && start + width >= viewport + AppPageTabRowDefaults.Cut) return true
+            start += width + gap
+        }
+        return !more && start - gap + endInset <= viewport
+    }
+    val base = AppPageTabRowDefaults.TabGap
+    return (0..(AppPageTabRowDefaults.TabGapMax - base).value.toInt()).firstNotNullOfOrNull { step ->
+        listOf(base - step.dp, base + step.dp).firstOrNull { it >= AppPageTabRowDefaults.TabGapMin && says(it) }
+    } ?: base
 }
 
 /**
  * Horizontally scrolling page tabs: plain titles, the selected one in ink with a rounded underline.
  *
- *  - hidden when there is one page or none (a lone tab implies a second page exists);
+ *  - hidden when there is one page or none (a lone tab implies a second page exists), unless there is
+ *    a [trailing] control: then the row is the page's title line and stays;
  *  - a LAZY row, so 12+ lists scroll instead of collapsing to zero width (a plain `Row` measures
  *    overflowing children against 0 and the selected tab can vanish);
- *  - packed from the start; when the run overflows, the selected tab is auto-centred on every
- *    [selectedIndex] change, so its neighbours on both sides stay one tap away;
+ *  - packed from the start; when a selected tab is not wholly in view, it is centred, so its neighbours
+ *    on both sides stay one tap away. A tab already in view moves nothing;
  *  - every tab is a `Role.Tab` with `selected`, inside a `selectableGroup()`;
  *  - tap → [onSelect] (the host animates its pager). Swipe stays the primary way to change page;
  *  - long press on a project's tab → [onLongSelect], its "Colour and emoji"; also a TalkBack action.
  *
- * The underline grows from its centre and the title cross-fades; both are read in the draw phase.
- * The size never changes with selection.
+ * The underline grows from its centre and the title cross-fades to its bolder self; both are read in the
+ * draw phase. The size never changes with selection.
+ *
+ * @param trailing a control pinned at the end of the row, outside the scroll (the page's menu).
  */
 @Composable
 fun AppPageTabRow(
@@ -106,10 +155,69 @@ fun AppPageTabRow(
     modifier: Modifier = Modifier,
     onLongSelect: ((Int) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(horizontal = AppPageTabRowDefaults.StartInset),
+    trailing: (@Composable () -> Unit)? = null,
 ) {
-    if (pages.size <= 1) return
+    if (pages.isEmpty() || (pages.size == 1 && trailing == null)) return
+    if (trailing == null) {
+        PageTabs(pages, selectedIndex, onSelect, onLongSelect, contentPadding, modifier.fillMaxWidth())
+        return
+    }
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        PageTabs(pages, selectedIndex, onSelect, onLongSelect, contentPadding, Modifier.weight(1f), fadeEdges = true)
+        trailing()
+    }
+}
 
+@Composable
+private fun PageTabs(
+    pages: List<PageTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onLongSelect: ((Int) -> Unit)?,
+    contentPadding: PaddingValues,
+    modifier: Modifier,
+    fadeEdges: Boolean = false,
+) {
+    val direction = LocalLayoutDirection.current
+    SubcomposeLayout(modifier) { constraints ->
+        // The tabs' own widths decide the gap, measured on copies nobody sees or hears.
+        val viewport = constraints.maxWidth.toDp()
+        val widths = mutableListOf<Dp>()
+        var end = 0.dp
+        pages.forEachIndexed { index, page ->
+            if (end > viewport) return@forEachIndexed
+            val probe = subcompose("probe$index") {
+                Box(Modifier.clearAndSetSemantics {}) { PageTabItem(page, selected = false, onClick = {}, onLongClick = null) }
+            }
+            widths += probe.first().measure(Constraints()).width.toDp()
+            end += widths.last() + AppPageTabRowDefaults.TabGapMin
+        }
+        val gap = tabGapWithPeek(
+            widths = widths,
+            viewport = viewport,
+            startInset = contentPadding.calculateStartPadding(direction),
+            endInset = contentPadding.calculateEndPadding(direction),
+            more = widths.size < pages.size,
+        )
+        val row = subcompose("row") {
+            PageTabList(pages, selectedIndex, onSelect, onLongSelect, contentPadding, fadeEdges, gap)
+        }.first().measure(constraints)
+        layout(row.width, row.height) { row.place(0, 0) }
+    }
+}
+
+@Composable
+private fun PageTabList(
+    pages: List<PageTab>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    onLongSelect: ((Int) -> Unit)?,
+    contentPadding: PaddingValues,
+    fadeEdges: Boolean,
+    gap: Dp,
+) {
     val listState = rememberLazyListState()
+    val fadePx = with(LocalDensity.current) { AppPageTabRowDefaults.EdgeFade.roundToPx() }
 
     LaunchedEffect(selectedIndex, pages.size) {
         // Coerced, not trusted: a pager index read against a list another device can shorten.
@@ -129,6 +237,10 @@ fun AppPageTabRow(
                 .first { info -> info.visibleItemsInfo.any { it.index == target } }
         }
         val item = layout.visibleItemsInfo.first { it.index == target }
+        val fade = if (fadeEdges) fadePx else 0
+        val start = layout.viewportStartOffset + if (listState.canScrollBackward) fade else 0
+        val end = layout.viewportEndOffset - if (listState.canScrollForward) fade else 0
+        if (item.offset >= start && item.offset + item.size <= end) return@LaunchedEffect
         // Tabs have different widths, so centre on the measured item rather than an average.
         // A lazy list clamps at both ends, so a run that fits is left untouched.
         val viewportCenter = (layout.viewportStartOffset + layout.viewportEndOffset) / 2
@@ -138,12 +250,12 @@ fun AppPageTabRow(
 
     LazyRow(
         state = listState,
-        modifier = modifier
-            .fillMaxWidth()
+        modifier = Modifier
             .heightIn(min = AppPageTabRowDefaults.RowMinHeight)
+            .then(if (fadeEdges) Modifier.fadeEdges({ listState.canScrollBackward }, { listState.canScrollForward }) else Modifier)
             .selectableGroup(),
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(AppPageTabRowDefaults.TabGap),
+        horizontalArrangement = Arrangement.spacedBy(gap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         itemsIndexed(pages) { index, page ->
@@ -155,6 +267,34 @@ fun AppPageTabRow(
                 modifier = Modifier.testTag("page_tab_$index"),
             )
         }
+    }
+}
+
+/** Dissolves an edge while there is more behind it: a title must not look cut in the middle of a word. */
+@Composable
+private fun Modifier.fadeEdges(before: () -> Boolean, after: () -> Boolean): Modifier {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    return graphicsLayer {
+        compositingStrategy = if (before() || after()) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+    }.drawWithContent {
+        drawContent()
+        val fade = AppPageTabRowDefaults.EdgeFade.toPx()
+        fun dissolve(left: Boolean) {
+            val edge = if (left) 0f else size.width
+            val inner = if (left) fade else size.width - fade
+            drawRect(
+                Brush.horizontalGradient(
+                    listOf(if (left) Color.Transparent else Color.Black, if (left) Color.Black else Color.Transparent),
+                    startX = minOf(edge, inner),
+                    endX = maxOf(edge, inner),
+                ),
+                topLeft = Offset(minOf(edge, inner), 0f),
+                size = Size(fade, size.height),
+                blendMode = BlendMode.DstIn,
+            )
+        }
+        if (before()) dissolve(left = !rtl)
+        if (after()) dissolve(left = rtl)
     }
 }
 
@@ -172,12 +312,12 @@ private fun PageTabItem(
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     // Both animated values are read ONLY in the draw phase: read in composition, every frame of a
     // pager swipe recomposed the two tabs whose selection changed.
-    val titleColor = animateColorAsState(
-        targetValue = if (selected) ink else muted,
+    val chosen = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
         animationSpec = if (reducedMotion) {
             tween(AppMotion.ReducedMotionMillis)
         } else {
-            AppMotion.effectsDefaultAs()
+            AppMotion.effectsDefault
         },
         label = "tabTitle",
     )
@@ -236,14 +376,26 @@ private fun PageTabItem(
                 modifier = Modifier.padding(end = AppPageTabRowDefaults.MarkGap - AppPageTabRowDefaults.CountGap),
             )
         }
-        BasicText(
-            text = tab.title,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
-            color = { titleColor.value },
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = AppPageTabRowDefaults.TitleMaxWidth),
-        )
+        Box {
+            val style = MaterialTheme.typography.titleMedium
+            // The bold title gives the tab its width in both states, so a selection moves no neighbour.
+            BasicText(
+                text = tab.title,
+                style = style.copy(fontWeight = FontWeight.SemiBold),
+                color = { ink.copy(alpha = chosen.value) },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = AppPageTabRowDefaults.TitleMaxWidth),
+            )
+            BasicText(
+                text = tab.title,
+                style = style.copy(fontWeight = FontWeight.Normal),
+                color = { muted.copy(alpha = 1f - chosen.value) },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = AppPageTabRowDefaults.TitleMaxWidth).clearAndSetSemantics {},
+            )
+        }
         if (tab.count != null && tab.count > 0) {
             Text(
                 text = tab.count.toString(),

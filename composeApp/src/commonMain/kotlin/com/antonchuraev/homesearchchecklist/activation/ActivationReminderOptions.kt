@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.activation
 
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
@@ -21,13 +22,12 @@ data class ActivationReminderOption(
     val triggerAtMs: Long,
 )
 
-private const val EVENING_HOUR = 20
 private const val MORNING_HOUR = 9
 
 /**
  * The two reminder times the sheet offers; the FIRST is the default selection.
- *  - before 20:00 → [Today 20:00, Tomorrow 09:00]
- *  - from 20:00   → [Tomorrow 09:00, Tomorrow 20:00]
+ *  - before the evening → [this evening, Tomorrow 09:00]
+ *  - from [EVENING_HOUR] on → [Tomorrow 09:00, tomorrow evening]
  * Pure (epoch millis + zone in, values out) so it is unit-testable.
  */
 fun activationReminderOptions(

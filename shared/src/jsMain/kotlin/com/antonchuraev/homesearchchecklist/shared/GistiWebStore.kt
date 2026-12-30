@@ -88,6 +88,7 @@ import com.antonchuraev.homesearchchecklist.shared.facade.limitJson
 import com.antonchuraev.homesearchchecklist.shared.facade.okJson
 import com.antonchuraev.homesearchchecklist.shared.facade.openGalleryArrival
 import com.antonchuraev.homesearchchecklist.shared.facade.AnalysisStep
+import com.antonchuraev.homesearchchecklist.shared.facade.repeatStartOf
 import com.antonchuraev.homesearchchecklist.shared.facade.runTrackedAnalysis
 import com.antonchuraev.homesearchchecklist.shared.facade.parseRepeatRule
 import com.antonchuraev.homesearchchecklist.shared.facade.storeErrorJson
@@ -111,6 +112,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -118,6 +120,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -128,6 +131,7 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.Json
@@ -236,6 +240,14 @@ class GistiWebStore(
     /** Bumped after Remote Config activates, so the limits stream re-reads the values. */
     private val remoteConfigVersion = MutableStateFlow(0)
 
+    /** The local day; a tab may stay open over midnight, and asleep. */
+    private val today: Flow<LocalDate> = flow {
+        while (true) {
+            emit(Instant.fromEpochMilliseconds(currentTimeMillis()).toLocalDateTime(TimeZone.currentSystemDefault()).date)
+            delay(DAY_CHECK_MS)
+        }
+    }.distinctUntilChanged()
+
     private val workspace: Flow<JsonObject> = repository.checklists
         .flatMapLatest { lists ->
             if (lists.isEmpty()) {
@@ -244,6 +256,9 @@ class GistiWebStore(
                 combine(lists.map { checklist -> repository.getFillsByChecklistId(checklist.id).map { checklist to it } }) { it.toList() }
             }
         }
+        // A repeating task done on an earlier day is open again. Here and not once at the start: a sync may bring an old
+        // tick at any time. What it writes comes back as the next value.
+        .combine(today) { lists, _ -> lists.also { runLogged("reopenDoneRepeats") { repository.reopenDoneRepeats(currentTimeMillis()) } } }
         // The reminder count is the gate's own, refreshed by writes only: when a one-time reminder's
         // moment merely arrives the number here lags, while the gate counts again on every call.
         .map { workspaceJson(it, repository.countRemindersUnderFreeLimit()) }
@@ -545,8 +560,16 @@ class GistiWebStore(
                 if (reminderGate.isAtLimit(isPremium(), targetAlreadyHasReminder = item.isReminderActive(currentTimeMillis()))) {
                     return@mutation limitJson("free_reminder_limit", reminderGate.freeLimit())
                 }
-                val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: currentTimeMillis()) }
-                reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
+                val timeOfDay = rule?.let { item.repeatTimeOfDayMinutes ?: minutesOfDay(reminderAt ?: item.repeatNextAt ?: item.reminderAt ?: currentTimeMillis()) }
+                val written = reminders.setItemReminder(checklist.id, fill, item, reminderAt, rule, timeOfDay, fullScreen = false)
+                val startAt = repeatStartOf(item, written)
+                if (rule != null && timeOfDay != null && startAt != null) {
+                    val stored = fillOf(ref.checklistId, ref.fillId)
+                    repository.updateFill(
+                        stored.copy(items = stored.items.map { if (it.id == item.id) it.withRepeatRule(rule, timeOfDay, startAt) else it }),
+                    )
+                    reminders.armItem(checklist.id, fill.id, item.id, reminderAt = null, repeatAt = startAt)
+                }
             }
             fill = fillOf(ref.checklistId, ref.fillId)
             item = itemOf(fill, ref.itemId)
@@ -1180,6 +1203,7 @@ class GistiWebStore(
     private companion object {
         const val TAG = "GistiWebStore"
         const val STOP_TIMEOUT_MS = 5_000L
+        const val DAY_CHECK_MS = 60_000L
         const val SEND_SETTLE_TIMEOUT_MS = 30_000L
         const val REFUSAL_GRACE_MS = 300L
         const val CLEAR_CHAT_TIMEOUT_MS = 5_000L

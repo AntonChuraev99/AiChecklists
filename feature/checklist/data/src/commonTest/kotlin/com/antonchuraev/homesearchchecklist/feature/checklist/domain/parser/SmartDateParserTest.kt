@@ -16,6 +16,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * Tests for [SmartDateParserImpl].
@@ -44,6 +45,143 @@ class SmartDateParserTest {
     private fun localMillis(year: Int, month: Int, day: Int, hour: Int, minute: Int = 0): Long =
         LocalDateTime(year, month, day, hour, minute)
             .toInstant(timeZone).toEpochMilliseconds()
+
+    // ─── One due is never glued from two tasks ────────────────────────────────
+
+    private fun due(input: String): Long? = parser.parse(input, now, timeZone)?.reminderAt
+
+    @Test
+    fun severalTasks_theFirstWholeDueStays() {
+        assertEquals(
+            localMillis(2026, 5, 14, 15),
+            due("купить билеты завтра в 15:00, забрать паспорт во вторник, молоко, хлеб"),
+        )
+        assertEquals(localMillis(2026, 5, 14, 9), due("позвонить завтра; отчёт в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("позвонить завтра\nотчёт в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("завтра купить хлеб, отчёт в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("call Mum tomorrow, report at 15:00"))
+    }
+
+    @Test
+    fun aCommaBetweenADayAndItsOwnTime_keepsThemTogether() {
+        assertEquals(localMillis(2026, 5, 14, 15), due("завтра, в 15:00"))
+        assertEquals(localMillis(2026, 5, 19, 15), due("во вторник, 15:00"))
+        assertEquals(localMillis(2026, 5, 19, 15), due("позвонить во вторник, в 15:00, не забыть"))
+        assertEquals(localMillis(2026, 5, 14, 15), due("в 15:00, завтра"))
+        assertEquals(localMillis(2026, 5, 14, 17), due("tomorrow, at 5pm"))
+    }
+
+    @Test
+    fun aDayWithNothingElse_takesTheHourOfTheWordsAfterTheComma() {
+        assertEquals(localMillis(2026, 5, 14, 19), due("Завтра, позвонить маме в 19:00"))
+        assertEquals(localMillis(2026, 5, 13, 21), due("Каждый день, пить таблетки в 21:00"))
+        assertEquals(localMillis(2026, 5, 14, 19), due("Tomorrow, call mum at 7pm"))
+        assertEquals(localMillis(2026, 5, 15, 19), due("В пятницу, позвонить в 19:00"))
+        assertEquals(localMillis(2026, 5, 15, 15), due("Встреча в пятницу, кафе, в 15:00"))
+    }
+
+    @Test
+    fun aDayOfATask_keepsItsOwnHour() {
+        assertEquals(localMillis(2026, 5, 19, 9), due("Забрать паспорт во вторник, купить билеты в 15:00"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("Завтра; позвонить маме в 19:00"))
+    }
+
+    /** The token stays the day word: the field tints it alone, and the title keeps every word of the task. */
+    @Test
+    fun aDayApartFromItsHour_leavesTheTaskInTheTitle() {
+        fun title(input: String): Pair<String, String> {
+            val token = assertNotNull(parser.parse(input, now, timeZone))
+            return token.originalSubstring to titleWithoutDate(input, token, parser, Instant.fromEpochMilliseconds(now), timeZone)
+        }
+        assertEquals("Завтра" to "Позвонить маме", title("Завтра, позвонить маме в 19:00"))
+        assertEquals("Каждый день" to "Пить таблетки", title("Каждый день, пить таблетки в 21:00"))
+        assertEquals("Tomorrow" to "Call mum", title("Tomorrow, call mum at 7pm"))
+        assertEquals("пятницу" to "Встреча, кафе", title("Встреча в пятницу, кафе, в 15:00"))
+    }
+
+    // ─── A day with its month ─────────────────────────────────────────────────
+
+    private fun title(input: String): String? = parser.parse(input, now, timeZone)
+        ?.let { titleWithoutDate(input, it, parser, Instant.fromEpochMilliseconds(now), timeZone) }
+
+    /** "1 января в 10:00" was set for ten o'clock today. */
+    @Test
+    fun aDayWithItsMonth_isThatDay_andLeavesTheTitle() {
+        val jan1at10 = localMillis(2027, 1, 1, 10)
+        val jan1 = localMillis(2027, 1, 1, 9)
+        mapOf(
+            "Зарядка 1 января в 10:00" to ("Зарядка" to jan1at10),
+            "Зарядка в 10:00 1 января" to ("Зарядка" to jan1at10),
+            "Зарядка в 10 1 января" to ("Зарядка" to jan1at10),
+            "Зарядка 1 января в 10" to ("Зарядка" to jan1at10),
+            "Зарядка 1 января" to ("Зарядка" to jan1),
+            "Зарядка 1 янв. в 10:00" to ("Зарядка" to jan1at10),
+            "1 января в 10:00 зарядка" to ("Зарядка" to jan1at10),
+            "1 января, позвонить маме в 10:00" to ("Позвонить маме" to jan1at10),
+            "Сдать отчёт к 15 июня в 18:00" to ("Сдать отчёт" to localMillis(2026, 6, 15, 18)),
+            "Workout January 1 at 10am" to ("Workout" to jan1at10),
+            "Workout on January 1st at 10 am" to ("Workout" to jan1at10),
+            "Workout at 10am January 1" to ("Workout" to jan1at10),
+            "Workout at 10 January 1" to ("Workout" to jan1at10),
+            "Workout Jan 1" to ("Workout" to jan1),
+            "Workout 1 Jan" to ("Workout" to jan1),
+            "Pay the rent by the 1st of January" to ("Pay the rent" to jan1),
+            "Dentist May 20" to ("Dentist" to localMillis(2026, 5, 20, 9)),
+            "Dentist May 12" to ("Dentist" to localMillis(2027, 5, 12, 9)),
+            "Зарядка 13 мая в 18:00" to ("Зарядка" to localMillis(2026, 5, 13, 18)),
+            "Workout January 1, 2028 at 10am" to ("Workout" to localMillis(2028, 1, 1, 10)),
+            "Зарядка 1 января 2028 года в 10:00" to ("Зарядка" to localMillis(2028, 1, 1, 10)),
+        ).forEach { (typed, expected) -> assertEquals(expected, title(typed) to due(typed), typed) }
+    }
+
+    @Test
+    fun aDayWithItsMonth_isTheWholeToken() {
+        val result = assertNotNull(parser.parse("Зарядка 1 января в 10:00", now, timeZone))
+        assertEquals("1 января", result.originalSubstring)
+        assertEquals(10 * 60, result.timeOfDayMinutes)
+        assertNull(parser.parse("Jan 1", now, timeZone)?.timeOfDayMinutes)
+        assertEquals("Jan 1", title("Jan 1"), "nothing else is left to call it by")
+    }
+
+    /** The date beside its weekday is one day, said twice; a weekday elsewhere is the due, as it was. */
+    @Test
+    fun aWeekdayBesideTheDate_isTheDate() {
+        assertEquals(localMillis(2027, 1, 1, 10), due("Ёлка в пятницу 1 января в 10:00"))
+        assertEquals(localMillis(2027, 1, 1, 9), due("Party on Friday, January 1"))
+        assertEquals(localMillis(2026, 5, 15, 9), due("в пятницу купить билеты на 5 января"))
+        assertEquals(localMillis(2026, 5, 14, 9), due("завтра купить билеты на 5 января"))
+    }
+
+    @Test
+    fun aRangeOrANumberWithoutAMonth_isReadAsBefore() {
+        listOf(
+            "Отпуск 5 – 10 января",
+            "Отпуск 5-10 января",
+            "Отпуск 5 января – 10 января",
+            "Отпуск с 5 по 10 января",
+            "Отпуск с 5 января по 10 января",
+            "Conference Jan 5 - 10",
+            "Conference Jan 5 – Jan 10",
+            "Дежурство 10 и 15 января",
+            "Дежурство 10, 15 января",
+            "Отчёт за 15 января",
+            "Photos from Jan 15",
+            "Купить 2 билета",
+            "2 may be enough",
+            "Встреча 31 февраля",
+            "Встреча 1 января 2020",
+        ).forEach { assertNull(due(it), it) }
+        // Ten o'clock has just come: the next one is tomorrow's.
+        assertEquals(localMillis(2026, 5, 14, 10), due("глава 5 в 10:00"))
+        assertEquals(localMillis(2026, 5, 14, 10), due("Отпуск 5 – 10 января, сбор в 10:00"))
+    }
+
+    /** Today's date with its hour behind: neither tomorrow nor a year from now. The words stay, nothing is set. */
+    @Test
+    fun todaysDate_whoseHourHasPassed_setsNothing() {
+        assertNull(parser.parse("Зарядка 13 мая", now, timeZone))
+        assertNull(parser.parse("Зарядка 13 мая в 8:00", now, timeZone))
+    }
 
     // ─── RU Happy Path (10 tests) ─────────────────────────────────────────────
 
@@ -80,6 +218,23 @@ class SmartDateParserTest {
         assertEquals(DayKey.TODAY, display.dayKey)
         assertEquals(15 * 60 + 30, display.timeMinutes)
         assertEquals(localMillis(2026, 5, 13, 15, 30), result.reminderAt)
+    }
+
+    /** "Tonight" is the evening of the date rail and the reminder sheet; an hour of its own wins. */
+    @Test
+    fun en_tonight_isTodayEvening_orItsOwnHour() {
+        fun tonight(text: String) = assertNotNull(parser.parse(text, now, timeZone), text)
+
+        assertEquals(localMillis(2026, 5, 13, 19), tonight("call mum tonight").reminderAt)
+        assertEquals("tonight", tonight("call mum tonight").originalSubstring)
+        assertEquals(localMillis(2026, 5, 13, 20), tonight("call mum tonight at 8").reminderAt)
+        assertNull(tonight("call mum tonight").repeatRule)
+    }
+
+    @Test
+    fun en_tonight_onceTheEveningIsHere_saysNothing() {
+        assertNull(parser.parse("call mum tonight", localMillis(2026, 5, 13, 19), timeZone))
+        assertNotNull(parser.parse("call mum tonight at 11", localMillis(2026, 5, 13, 21), timeZone))
     }
 
     @Test
@@ -528,6 +683,137 @@ class SmartDateParserTest {
         assertEquals(18, result.endIndex)
         val stripped = input.removeRange(result.startIndex, result.endIndex).trim()
         assertEquals("в", stripped)  // caller (ViewModel) handles this as stranded-prep
+    }
+
+    // ─── "Today" with no hour stays today ─────────────────────────────────────
+
+    private fun dueAt(input: String, hour: Int, minute: Int): Long? =
+        parser.parse(input, localMillis(2026, 5, 13, hour, minute), timeZone)?.reminderAt
+
+    @Test
+    fun todayWithoutAnHour_isThisEvening() {
+        listOf("сегодня", "купить хлеб сегодня", "today", "buy bread today").forEach { words ->
+            assertEquals(localMillis(2026, 5, 13, 19), dueAt(words, 13, 34), words)
+        }
+        assertEquals(localMillis(2026, 5, 13, 19), dueAt("сегодня", 8, 0), "in the morning too, as the button does")
+    }
+
+    @Test
+    fun todayWithoutAnHour_onceTheEveningHasBegun_staysToday() {
+        listOf("сегодня", "today").forEach { words ->
+            assertEquals(localMillis(2026, 5, 13, 20), dueAt(words, 19, 0), "$words, an hour from now")
+            assertEquals(localMillis(2026, 5, 13, 22, 40), dueAt(words, 21, 40), "$words, an hour from now")
+            assertEquals(localMillis(2026, 5, 13, 23, 59), dueAt(words, 23, 30), "$words, the last minute of the day")
+        }
+    }
+
+    /** The very last minute has no whole minute ahead: still ahead of now, still today. */
+    @Test
+    fun todayWithoutAnHour_inTheLastMinute_isAheadAndToday() {
+        val now = localMillis(2026, 5, 13, 23, 59) + 20_000
+        val due = assertNotNull(parser.parse("сегодня", now, timeZone)?.reminderAt)
+        assertTrue(due > now && due < localMillis(2026, 5, 14, 0), "due=$due now=$now")
+    }
+
+    @Test
+    fun todayWithAnHourThatHasPassed_isTomorrowAsBefore() {
+        assertEquals(localMillis(2026, 5, 14, 9), dueAt("сегодня в 9:00", 13, 34))
+        assertEquals(localMillis(2026, 5, 14, 9), dueAt("today at 9:00", 13, 34))
+    }
+
+    // ─── A part of today that has begun stays today ───────────────────────────
+
+    private fun assertLaterToday(words: String, hour: Int, expected: Long) {
+        val token = assertNotNull(parser.parse(words, localMillis(2026, 5, 13, hour), timeZone), words)
+        assertEquals(expected, token.reminderAt, words)
+        assertNull(token.timeOfDayMinutes, "$words: no hour the reminder does not ring at")
+        assertEquals(ChipDisplay.RelativeDay(DayKey.TODAY, null), token.display, words)
+    }
+
+    @Test
+    fun todayEvening_onceTheEveningHasBegun_staysToday() {
+        listOf("сегодня вечером", "вечером сегодня", "today evening", "today in the evening", "this evening", "этим вечером")
+            .forEach { words -> assertLaterToday(words, 21, localMillis(2026, 5, 13, 22)) }
+        assertLaterToday("сегодня вечером", 19, localMillis(2026, 5, 13, 20))
+    }
+
+    @Test
+    fun todayMorningOrNoon_thatHasPassed_staysToday() {
+        listOf("сегодня утром", "сегодня днём", "сегодня в обед", "today morning", "this morning", "this afternoon", "этим утром")
+            .forEach { words -> assertLaterToday(words, 20, localMillis(2026, 5, 13, 21)) }
+    }
+
+    @Test
+    fun todayPartOfDay_stillAhead_keepsItsHour() {
+        listOf("сегодня вечером", "today evening", "this evening", "этим вечером").forEach { words ->
+            assertEquals(localMillis(2026, 5, 13, 19), dueAt(words, 13, 34), words)
+        }
+    }
+
+    /** Without "today" the word names an hour, not a day; a said hour beats the word. */
+    @Test
+    fun partOfDayWithoutToday_orWithItsOwnHour_movesToTomorrowAsBefore() {
+        assertEquals(localMillis(2026, 5, 14, 19), dueAt("вечером", 21, 0))
+        assertEquals(localMillis(2026, 5, 14, 19), dueAt("evening", 21, 0))
+        assertEquals(localMillis(2026, 5, 14, 19), dueAt("сегодня в 7 вечера", 21, 0))
+        assertEquals(localMillis(2026, 5, 14, 19), dueAt("this evening at 7pm", 21, 0))
+    }
+
+    private fun assertTitles(hour: Int, titles: Map<String, String>) {
+        val at = localMillis(2026, 5, 13, hour)
+        titles.forEach { (typed, title) ->
+            val staged = assertNotNull(parser.parse(typed, at, timeZone), typed)
+            val named = titleWithoutDate(typed, staged, parser, Instant.fromEpochMilliseconds(at), timeZone)
+            assertEquals(title, named, "$typed at $hour:00")
+        }
+    }
+
+    /** A part of the day apart from "today" is read as a clock time apart from it is, before and after it begins. */
+    @Test
+    fun partOfDayBeforeOrApartFromToday_leavesTheTitle() {
+        listOf(13, 21).forEach { hour ->
+            assertTitles(
+                hour,
+                mapOf(
+                    "позвонить маме вечером сегодня" to "позвонить маме",
+                    "Вечером сегодня позвонить маме" to "Позвонить маме",
+                    "call mum evening today" to "call mum",
+                    "сегодня позвонить маме вечером" to "позвонить маме",
+                    "today call mum in the evening" to "call mum",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun partOfDayThatNamesTheTask_staysInTheTitle() {
+        listOf(13, 21).forEach { hour ->
+            assertTitles(
+                hour,
+                mapOf(
+                    "вечерний чай сегодня" to "вечерний чай",
+                    "today review the morning" to "review the morning",
+                    "today plan my morning" to "plan my morning",
+                    "plan my morning today" to "plan my morning",
+                ),
+            )
+        }
+        assertTitles(21, mapOf("позвонить маме вечером" to "позвонить маме вечером"))
+    }
+
+    @Test
+    fun todayEvening_leavesNoDateWordsInTheTitle() {
+        val at = localMillis(2026, 5, 13, 21)
+        mapOf(
+            "позвонить маме сегодня вечером" to "позвонить маме",
+            "Сегодня вечером позвонить маме" to "Позвонить маме",
+            "call mum today evening" to "call mum",
+            "call mum this evening" to "call mum",
+            "позвонить маме этим вечером" to "позвонить маме",
+        ).forEach { (typed, title) ->
+            val staged = assertNotNull(parser.parse(typed, at, timeZone), typed)
+            assertEquals(title, titleWithoutDate(typed, staged, parser, Instant.fromEpochMilliseconds(at), timeZone), typed)
+        }
     }
 }
 

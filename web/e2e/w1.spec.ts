@@ -105,7 +105,7 @@ test.describe('create with AI', () => {
     test.skip(info.project.name !== '1440-light', 'behaviour: one cell');
     await open(page, '/create?source=link');
     await page.getByRole('button', { name: 'Create checklist' }).click();
-    await expect(page.getByRole('alert')).toHaveText('Enter a URL to analyze');
+    await expect(page.getByRole('alert')).toHaveText('Paste a link first');
   });
 });
 

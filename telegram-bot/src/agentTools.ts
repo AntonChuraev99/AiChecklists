@@ -368,7 +368,7 @@ function planCreate(args: Record<string, unknown>, ctx: PlanContext): Plan {
   };
 }
 
-/** complete_item (307-336): already done → success [text] and no write. */
+/** complete_item (307-336): already done → success [text] and no write; a repeating row may be ticked for an earlier day → ticked anew. */
 function planComplete(args: Record<string, unknown>, lists: OwnedChecklist[]): Plan {
   const text = str(args, "item_text");
   if (!text) return noWritePlan(unknownToolResult("complete_item"));
@@ -377,7 +377,7 @@ function planComplete(args: Record<string, unknown>, lists: OwnedChecklist[]): P
   const c = r.list.checklist;
   const row = findRow(c, text);
   if (!row) return noWritePlan(notFound([text, c.name]));
-  if (row.checked) return noWritePlan(success([row.text]));
+  if (row.checked && !row.repeatRule) return noWritePlan(success([row.text]));
   return {
     result: success([row.text, c.name]),
     ops: [{ kind: "check", cloudId: c.cloudId, key: row.templateItemId ?? row.id }],
@@ -404,6 +404,7 @@ function planDelete(args: Record<string, unknown>, lists: OwnedChecklist[]): Pla
 /**
  * clear_completed_items (745-792 + ChecklistRepositoryImpl.deleteCompletedItems): no hint and ≥2
  * lists → ambiguous (a bulk delete never guesses). 0 checked → success [list]; else [count, list].
+ * The app keeps a repeating row that comes back; what comes back is not worked out here, so every repeating one stays.
  */
 function planClear(args: Record<string, unknown>, lists: OwnedChecklist[]): Plan {
   const hint = str(args, "checklist_hint");
@@ -419,7 +420,7 @@ function planClear(args: Record<string, unknown>, lists: OwnedChecklist[]): Plan
     target = ordered[0]!;
   }
   const c = target.checklist;
-  const done = fillRows(c).filter((row) => row.checked);
+  const done = fillRows(c).filter((row) => row.checked && !row.repeatRule);
   if (done.length === 0) return noWritePlan(success([c.name]));
   const ops: Op[] = done.map((row) => ({
     kind: "remove",
@@ -629,7 +630,7 @@ function applyOne(op: Op, c: ChecklistSyncData, now: number): ChecklistSyncData 
       return next;
     }
     case "check":
-      if (fillRows(c).some((r) => (r.templateItemId === op.key || r.id === op.key) && r.checked)) return null;
+      if (fillRows(c).some((r) => (r.templateItemId === op.key || r.id === op.key) && r.checked && !r.repeatRule)) return null;
       return toggleItem(c, op.key, true, now);
     case "remove": {
       let next: ChecklistSyncData | null = null;

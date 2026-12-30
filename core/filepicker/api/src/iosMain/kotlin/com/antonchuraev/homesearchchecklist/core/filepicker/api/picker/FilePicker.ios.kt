@@ -27,6 +27,7 @@ actual fun rememberFilePickerLauncher(
         FilePickerType.PDF -> listOf(UTTypePDF)
         FilePickerType.TEXT -> listOf(UTTypePlainText, UTTypeText)
         FilePickerType.AUDIO -> listOf(UTTypeAudio)
+        FilePickerType.DOCUMENT -> listOf(UTTypePDF, UTTypePlainText, UTTypeText)
         FilePickerType.ANY -> listOf(UTTypeItem)
     }
 

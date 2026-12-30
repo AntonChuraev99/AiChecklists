@@ -25,7 +25,7 @@ private const val REVIEW_PHOTO_LONG_SIDE_PX = 1280
 
 /**
  * Saves a list whose review the user waved away, whole and with its folders, the way a job without a
- * review writes it. Returns false when it could not be written.
+ * review writes it. Dates stay in the texts: nobody has seen this list. Returns false when it could not be written.
  */
 internal suspend fun saveListAsIs(
     list: AnalysisJobOutcome.ListReady,
@@ -55,6 +55,27 @@ internal suspend fun saveListAsIs(
 } catch (e: Exception) {
     logger.error(TAG, "saving an unreviewed list failed: ${e.message}", e)
     false
+}
+
+/** The photo just picked, upright and at screen size; null when it cannot be read or drawn. */
+internal suspend fun loadPickedPhoto(
+    filePath: String,
+    readBytes: (String) -> ByteArray?,
+    downscaler: ImageDownscaler,
+    logger: AppLogger,
+): ImageBitmap? = try {
+    val photo = withContext(Dispatchers.Default) {
+        readBytes(filePath)
+            ?.let { downscaler.downscaleToJpeg(it, REVIEW_PHOTO_LONG_SIDE_PX, AnalyzeImageLimits.JPEG_QUALITY) }
+            ?.decodeToImageBitmap()
+    }
+    if (photo == null) logger.warning(TAG, "the picked photo cannot be shown, its name stands in for it")
+    photo
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    logger.error(TAG, "the picked photo cannot be shown: ${e.message}", e)
+    null
 }
 
 /** The analysed photo, upright and at screen size; null when its bytes are gone or unreadable. */

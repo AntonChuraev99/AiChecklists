@@ -19,9 +19,13 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.SyncStatus
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -278,6 +282,26 @@ class ChecklistRepositoryImplTest {
         )
     }
 
+    /** The caller holds the queue every write of a fill waits in, and Storage retries for minutes without a network. */
+    @Test
+    fun removeAttachment_doesNotWaitForTheCloud() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Trip", items = emptyList()).toEntityRow())
+        val attachment = sampleAttachment("att_5", storagePath = "users/uid-1/attachments/10/item-1/att_5.jpg")
+        val fillItem = ChecklistFillItem(text = "Pack", checked = false).withAttachmentAdded(attachment)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(fillItem)))
+        val network = CompletableDeferred<Unit>()
+        attachmentCloudStorage.network = network
+
+        val returned = withTimeoutOrNull(1_000) {
+            newRepo().removeAttachment(fillId = 10L, itemId = fillItem.id, attachmentId = attachment.id)
+        }
+        network.complete(Unit)
+
+        assertNotNull(returned, "a slow cloud must not hold the write")
+        assertTrue(fillDao.fills.single { it.id == 10L }.items.single().attachments.isEmpty())
+        assertEquals(listOf(attachment.storagePath), attachmentCloudStorage.deletedPaths)
+    }
+
     // ─── Tests: reorderItems persists atomically + monotonically ─────────────
 
     @Test
@@ -382,6 +406,27 @@ class ChecklistRepositoryImplTest {
         assertEquals(0, removed, "nothing checked → nothing removed")
         val savedFill = fillDao.fills.single { it.id == 10L }
         assertEquals(SyncStatus.SYNCED.value, savedFill.syncStatus, "no checked rows → no write, the fill stays clean")
+    }
+
+    /** Done for its day only, so not completed: deleting it would take its next days away too. */
+    @Test
+    fun deleteCompletedItems_keepsARepeatThatComesBack_andRemovesOneThatDoesNot() = runTest {
+        val tickedAt = 1_800_000_000_000L // 2027-01-15
+        val rows = listOf(
+            ChecklistFillItem(text = "Tablets", checked = false).withRepeatRule(daily, 540, tickedAt),
+            ChecklistFillItem(text = "Last injection", checked = false)
+                .withRepeatRule(daily.copy(endCondition = RepeatEndCondition.AfterCount(1)), 540, tickedAt),
+            ChecklistFillItem(text = "Milk", checked = false),
+        ).map { it.withChecked(true, tickedAt) }
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Health", items = rows.map { ChecklistItem(text = it.text) }).toEntityRow())
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = rows))
+
+        assertEquals(2, newRepo().deleteCompletedItems(1L))
+        assertEquals(listOf(rows.first()), fillDao.fills.single().items)
+        assertEquals(listOf("Tablets"), checklistDao.checklists.single().items.map { it.text })
+
+        assertEquals(0, newRepo().deleteCompletedItems(1L), "nothing else to delete")
+        assertEquals(listOf(rows.first()), fillDao.fills.single().items)
     }
 
     // ─── Tests: clearInboxFlag demotes the Inbox without losing anything ──────
@@ -605,6 +650,61 @@ class ChecklistRepositoryImplTest {
         )
     }
 
+    /** "Every day from the 1st" must not be on the days before it. */
+    @Test
+    fun observeRemindersInRange_showsNothingBetweenNowAndTheFirstRingOfARepeat() = runTest {
+        val day = 86_400_000L
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val rule = ReminderRepeatRule(type = RepeatType.DAILY)
+        checklistDao.checklists.add(
+            Checklist(id = 1L, name = "Home", items = emptyList()).toEntityRow()
+                .copy(repeatRule = rule, repeatTimeOfDayMinutes = 540, repeatNextAt = now + 10 * day),
+        )
+        val daily = ChecklistFillItem(text = "Water", checked = false).withRepeatRule(rule, 540, now + 10 * day)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(daily)))
+
+        val rows = newRepo().observeRemindersInRange(now + 60_000L, now + 11 * day + day / 2).first()
+
+        // Halves of a day: a change of the clocks moves the second ring by an hour.
+        assertEquals(listOf(10L, 10L, 11L, 11L), rows.map { (it.reminderAt - now + day / 2) / day }.sorted())
+    }
+
+    /** A daily list and a daily task, both due next at [next] after [rang] rings; the days they stand on, counted from now. */
+    private suspend fun daysOfADailyRepeat(next: Long, rang: Int): List<Long> {
+        val day = 86_400_000L
+        val now = kotlin.time.Clock.System.now().toEpochMilliseconds()
+        val rule = ReminderRepeatRule(type = RepeatType.DAILY)
+        checklistDao.checklists.add(
+            Checklist(id = 1L, name = "Home", items = emptyList()).toEntityRow()
+                .copy(repeatRule = rule, repeatTimeOfDayMinutes = 540, repeatNextAt = now + next, repeatOccurrenceCount = rang),
+        )
+        val task = ChecklistFillItem(text = "Water", checked = false)
+            .withRepeatRule(rule, 540, now + next)
+            .withRepeatAdvanced(now + next, rang)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(task)))
+
+        val rows = newRepo().observeRemindersInRange(now - 12 * day, now + next + day / 2).first()
+        val days = rows.groupBy({ it is TodayReminderInfo.ItemLevel }, { (it.reminderAt - now - next + 100 * day + day / 2) / day - 100 })
+        assertEquals(days[false], days[true], "a list and a task go by one rule")
+        return days.getValue(true)
+    }
+
+    /** "Every day from the 1st of January" was overdue in the Calendar on the 20th and 24th of December. */
+    @Test
+    fun observeRemindersInRange_aRepeatThatNeverRang_hasNoPast() = runTest {
+        assertEquals(listOf(0L), daysOfADailyRepeat(next = 10 * 86_400_000L, rang = 0))
+    }
+
+    @Test
+    fun observeRemindersInRange_aRepeatThatRang_keepsThoseDaysAndNoneBeforeItsStart() = runTest {
+        assertEquals(listOf(-3L, -2L, -1L, 0L), daysOfADailyRepeat(next = 3_600_000L, rang = 3))
+    }
+
+    @Test
+    fun observeRemindersInRange_aFirstOccurrenceThatIsLate_stays() = runTest {
+        assertEquals(listOf(0L), daysOfADailyRepeat(next = -3_600_000L, rang = 0))
+    }
+
     // ─── Tests: project colour, emoji, repeat rule and done tasks on the reminder entries ──
 
     @Test
@@ -806,6 +906,8 @@ class ChecklistRepositoryImplTest {
         attachmentCloudStorage = attachmentCloudStorage,
         transactionRunner = transactionRunner,
         logger = logger,
+        // The mapping off the collector's thread is on real threads by default, which runTest's clock cannot wait for.
+        dispatcher = Dispatchers.Unconfined,
     )
 
     private fun sampleAttachment(id: String, storagePath: String? = null) = Attachment(
@@ -1007,11 +1109,13 @@ class ChecklistRepositoryImplTest {
     /** Records the storagePaths passed to delete() so tests can assert cloud cleanup fired. */
     private class RecordingAttachmentCloudStorage : AttachmentCloudStoragePort {
         val deletedPaths = mutableListOf<String>()
+        var network: CompletableDeferred<Unit>? = null
 
         override suspend fun upload(localPath: String, storagePath: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun download(storagePath: String, localPath: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun delete(storagePath: String): AppResult<Unit> {
             deletedPaths.add(storagePath)
+            network?.await()
             return AppResult.Success(Unit)
         }
     }

@@ -66,6 +66,7 @@ class ReminderReschedulingTest {
     private val repository = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(ChecklistRepository::class.java)) { _, method, args ->
         when (method.name) {
             "getActiveReminders" -> emptyList<Any>()
+            "reopenDoneRepeats" -> false
             "getActiveRepeatSchedules" -> repeats { it > System.currentTimeMillis() }
             "getPastDueRepeatSchedules" -> repeats { it <= args[0] as Long }
             "advanceRepeatSchedule" -> { list = list.copy(repeatNextAt = args[1] as Long, repeatOccurrenceCount = args[2] as Int); writes++; Unit }

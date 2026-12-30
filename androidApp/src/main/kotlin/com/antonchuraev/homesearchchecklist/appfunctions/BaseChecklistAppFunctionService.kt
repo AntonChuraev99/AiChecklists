@@ -78,9 +78,9 @@ abstract class BaseChecklistAppFunctionService : AppFunctionService() {
      * Add one or more items to an existing checklist.
      *
      * @param items Item texts to add, in order. Blank texts are skipped; at least one is required.
-     * @param checklistName Name of the target checklist; a part of the name matches when only one
-     *   checklist contains it. If both this and checklistId are omitted, the items go to the first
-     *   checklist in the user's order.
+     * @param checklistName Name of the target checklist; the exact name wins, otherwise a part of
+     *   the name matches when only one checklist contains it. If both this and checklistId are
+     *   omitted, the items go to the user's Inbox.
      * @param checklistId Exact ID of the target checklist from listChecklists. Takes precedence
      *   over checklistName.
      * @return The target checklist with its updated item count.
@@ -104,9 +104,9 @@ abstract class BaseChecklistAppFunctionService : AppFunctionService() {
      * Mark an item of a checklist as done.
      *
      * @param itemText Text of the item; the first item that contains it, ignoring case, is marked.
-     * @param checklistName Name of the checklist holding the item; a part of the name matches when
-     *   only one checklist contains it. If both this and checklistId are omitted, the first
-     *   checklist in the user's order is used.
+     * @param checklistName Name of the checklist holding the item; the exact name wins, otherwise a
+     *   part of the name matches when only one checklist contains it. If both this and checklistId
+     *   are omitted, the item is looked for in the Inbox, then in the first checklist.
      * @param checklistId Exact ID of the checklist from listChecklists. Takes precedence over
      *   checklistName.
      * @return The matched item, and whether it was already done.

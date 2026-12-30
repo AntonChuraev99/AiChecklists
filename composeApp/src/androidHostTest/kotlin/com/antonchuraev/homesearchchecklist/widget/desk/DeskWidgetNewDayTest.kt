@@ -159,7 +159,7 @@ class DeskWidgetNewDayTest {
         now += 1_000L
         TimeZone.setDefault(TimeZone.getTimeZone("Pacific/Kiritimati"))
         context.sendBroadcast(Intent(Intent.ACTION_TIMEZONE_CHANGED))
-        waitFor(DeskTileKind.Today to "1 thing", DeskTileKind.NextReminder to "tomorrow")
+        waitFor(DeskTileKind.Today to "1 task", DeskTileKind.NextReminder to "tomorrow")
 
         // Not a day but a taller cell of the same step: the week gets room for its nearest thing.
         val week = ids.getValue(DeskTileKind.WeekAhead)
@@ -290,8 +290,8 @@ class DeskWidgetNewDayTest {
 
     private companion object {
         val THE_DAY = arrayOf(
-            DeskTileKind.Today to "1 left", DeskTileKind.NextReminder to "today",
-            DeskTileKind.Checklist to "0 of 1 done", DeskTileKind.WeekAhead to "1 thing",
+            DeskTileKind.Today to "1 task left", DeskTileKind.NextReminder to "today",
+            DeskTileKind.Checklist to "0 of 1 done", DeskTileKind.WeekAhead to "1 task",
         )
         val THE_NEXT_DAY = arrayOf(
             DeskTileKind.Today to "1 overdue", DeskTileKind.NextReminder to "Nothing coming up",
@@ -319,6 +319,7 @@ class DeskWidgetNewDayTest {
             when (it) {
                 "getFillById" -> ChecklistFill(id = 11L, checklistId = 1L, name = "Trip", items = fill.items, createdAt = 0L, isDefault = true)
                 "getChecklistById" -> null
+                "reopenDoneRepeats" -> false
                 else -> error("ChecklistRepository.$it")
             }
         }

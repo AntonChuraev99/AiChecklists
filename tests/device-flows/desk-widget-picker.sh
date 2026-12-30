@@ -67,11 +67,11 @@ done
 step "Select 'Checklist · Gisti' -> Add -> list picker opens"
 tap 'desc=/^Checklist · Gisti widget, /'
 tap 'desc=/^Add Checklist · Gisti widget$/'
-expect_text "Select Checklist" 15
+expect_text "Choose a checklist" 15
 
 step "Pick '$LIST' -> widget shows the list"
 tap "text=/^${LIST}\$/"
-expect_gone '"text":"Select Checklist"' 15
+expect_gone '"text":"Choose a checklist"' 15
 AFTER="$(desk_ids)"
 NEW_ID=""
 for id in $AFTER; do [[ " $BEFORE " == *" $id "* ]] || NEW_ID=$id; done

@@ -10,7 +10,10 @@ import aichecklists.core.designsystem.generated.resources.plan_nudge_title
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -137,9 +140,11 @@ class InboxSectionsScreenTest {
 
         composeTestRule.onNodeWithText("Buy bread").assertIsDisplayed()
 
+        // The rows say "Overdue" themselves now, so the words alone prove nothing: a HEADING is looked for.
+        // `..._drawsBothHeadings` shows that the matcher does find one.
         headings.forEach { heading ->
             assertTrue(
-                composeTestRule.onAllNodesWithText(heading).fetchSemanticsNodes().isEmpty(),
+                composeTestRule.onAllNodes(isHeading and hasText(heading)).fetchSemanticsNodes().isEmpty(),
                 "one non-empty group is still one group; found \"$heading\"",
             )
         }
@@ -166,6 +171,8 @@ class InboxSectionsScreenTest {
 
         composeTestRule.onNodeWithText(overdue).assertIsDisplayed()
         composeTestRule.onNodeWithText(anytime).assertIsDisplayed()
+        composeTestRule.onNode(isHeading and hasText(overdue)).assertIsDisplayed()
+        composeTestRule.onNode(isHeading and hasText(anytime)).assertIsDisplayed()
 
         // And in that order — the overdue run is above the undated one, not merely present.
         val overdueTop = composeTestRule.onNodeWithText(overdue).fetchSemanticsNode().boundsInRoot.top
@@ -327,6 +334,8 @@ class InboxSectionsScreenTest {
     }
 
     // ── Harness ──────────────────────────────────────────────────────────────
+
+    private val isHeading = SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)
 
     @Composable
     private fun sectionHeadings(): List<String> = listOf(

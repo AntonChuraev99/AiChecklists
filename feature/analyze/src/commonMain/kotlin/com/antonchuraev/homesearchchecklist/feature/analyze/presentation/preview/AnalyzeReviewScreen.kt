@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.analyze_dates_left_in_text
 import aichecklists.core.designsystem.generated.resources.analyze_preview_add_item_hint
 import aichecklists.core.designsystem.generated.resources.analyze_preview_creating
 import aichecklists.core.designsystem.generated.resources.analyze_preview_folder_hint
@@ -32,10 +33,13 @@ import aichecklists.core.designsystem.generated.resources.analyze_review_title_l
 import aichecklists.core.designsystem.generated.resources.analyze_review_title_photo
 import aichecklists.core.designsystem.generated.resources.analyze_review_title_voice
 import aichecklists.core.designsystem.generated.resources.attachment_fullscreen_close_cd
+import aichecklists.core.designsystem.generated.resources.due_chip_clear_a11y
 import aichecklists.core.designsystem.generated.resources.items_count
 import aichecklists.core.designsystem.generated.resources.ok
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -66,6 +70,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +82,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +98,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AddItemInputField
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
@@ -107,10 +114,13 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveShee
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.FoundItemDate
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSource
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.ReviewSourceKind
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.tree.ChecklistTree
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.resolveDueLabel
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -122,6 +132,7 @@ private val RoomUnderPhoto = 528.dp
 private val SheetCorner = 32.dp
 private val MainButtonHeight = 60.dp
 private val LeadingSlot = 56.dp
+private val DateIconSize = 18.dp
 
 /**
  * A new list before it is saved: the photo it was read from (or one quiet line naming the source),
@@ -339,7 +350,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reviewBody(
     if (state.showsFolders) {
         itemsIndexed(state.structuredItems, key = { _, item -> "node-${item.id}" }) { _, item ->
             val depth = (ChecklistTree.ancestorPath(state.structuredItems, item.id).size - 1).coerceAtLeast(0)
-            StructuredItemCard(item, depth, Modifier.reviewWidth().padding(bottom = AppDimens.SpacingSm))
+            val date = state.folderDates[item.id]
+            StructuredItemCard(
+                item = if (date == null) item else item.withText(date.title),
+                depth = depth,
+                modifier = Modifier.reviewWidth().padding(bottom = AppDimens.SpacingSm),
+                supporting = {
+                    date?.let { ReviewDate(it) { onIntent(AnalyzeResultPreviewScreenIntent.OnTakeDateOff(item.text)) } }
+                },
+            )
         }
         return
     }
@@ -350,6 +369,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.reviewBody(
             projectName = project?.name,
             position = groupPositionOf(index, state.rows.size),
             onToggle = { onIntent(AnalyzeResultPreviewScreenIntent.OnToggleItem(index)) },
+            onTakeDateOff = { onIntent(AnalyzeResultPreviewScreenIntent.OnTakeDateOff(row.text)) },
             modifier = Modifier.reviewWidth(),
         )
     }
@@ -396,12 +416,13 @@ private fun ReviewItemRow(
     projectName: String?,
     position: GroupPosition,
     onToggle: () -> Unit,
+    onTakeDateOff: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .groupSegment(position, dividerInsetStart = LeadingSlot)
+            .groupSegment(position)
             .toggleable(value = row.included, role = Role.Checkbox, onValueChange = { onToggle() })
             .heightIn(min = 56.dp)
             .padding(end = AppDimens.SpacingLg),
@@ -411,7 +432,7 @@ private fun ReviewItemRow(
         }
         Column(Modifier.weight(1f).padding(vertical = AppDimens.SpacingSm)) {
             Text(
-                text = row.text,
+                text = row.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (row.included) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 textDecoration = if (row.included) null else TextDecoration.LineThrough,
@@ -423,9 +444,44 @@ private fun ReviewItemRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+            row.date?.let { ReviewDate(it, onTakeDateOff) }
         }
     }
 }
+
+/** When the item will be due. A tap takes the date off, and its words come back into the item. */
+@Composable
+private fun ReviewDate(date: FoundItemDate, onTakeOff: () -> Unit) {
+    val now = LocalReviewNow.current ?: remember { currentTimeMillis() }
+    val label = resolveDueLabel(reminderAt = date.dueAt, repeatRule = null, nowMillis = now)?.label().orEmpty()
+    val takeOff = stringResource(Res.string.due_chip_clear_a11y)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+        modifier = Modifier
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClickLabel = takeOff, onClick = onTakeOff)
+            .heightIn(min = AppDimens.MinTouchTarget)
+            .testTag("review_date"),
+    ) {
+        Icon(
+            Icons.Outlined.Notifications,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(DateIconSize),
+        )
+        Text(text = label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Icon(
+            Icons.Outlined.Close,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = AppDimens.SpacingXs, end = AppDimens.SpacingSm).size(DateIconSize),
+        )
+    }
+}
+
+/** The clock of the date labels, fixed by the screenshot tests; null = now. */
+internal val LocalReviewNow = staticCompositionLocalOf<Long?> { null }
 
 /** What the main button does, the other way to save, and why saving is not possible when it is not. */
 @Composable
@@ -454,6 +510,15 @@ private fun ReviewDock(
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(bottom = AppDimens.SpacingSm),
+                )
+            }
+            state.datesLeftInText?.takeUnless { state.isOverLimit }?.let { left ->
+                Text(
+                    text = pluralStringResource(Res.plurals.analyze_dates_left_in_text, left.count, left.count, left.limit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = AppDimens.SpacingSm),
                 )

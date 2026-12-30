@@ -8,6 +8,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -22,6 +25,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
+import kotlin.time.Instant
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────────
 // The workspace snapshot the React adapter derives every list view from (sidebar, project, Inbox,
@@ -189,6 +193,23 @@ internal fun reminderPatchOf(patch: JsonObject, currentRule: ReminderRepeatRule?
     }
     return ReminderPatch.Set(
         rule = if ("repeatRule" in patch) newRule else currentRule,
-        reminderAt = if ("reminderAt" in patch) newReminderAt else currentReminderAt,
+        // A new rule takes the place of the date, as on Android: with both the task would remind twice.
+        reminderAt = when {
+            "reminderAt" in patch -> newReminderAt
+            newRule != null -> null
+            else -> currentReminderAt
+        },
     )
+}
+
+/**
+ * Where a repeat put on a dated task begins: on its date, when that is later than the first occurrence the
+ * coordinator found from today. Null = the occurrence [after] the write is right as it is.
+ */
+internal fun repeatStartOf(before: ChecklistFillItem, after: ChecklistFillItem, timeZone: TimeZone = TimeZone.currentSystemDefault()): Long? {
+    val date = before.reminderAt?.takeIf { before.repeatRule == null } ?: return null
+    val rule = after.repeatRule?.takeIf { after.reminderAt == null } ?: return null
+    if (date <= (after.repeatNextAt ?: return null)) return null
+    val day = Instant.fromEpochMilliseconds(date).toLocalDateTime(timeZone).dayOfWeek.isoDayNumber
+    return date.takeIf { rule.weekDays.isNullOrEmpty() || day in rule.weekDays.orEmpty() }
 }

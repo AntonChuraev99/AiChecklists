@@ -20,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Matrix for [ActivationReminderSheet]: three modes × window size × font scale × theme, plus the
- * after-20:00 options, an 80+ char checklist name, the loading CTA, RU / HI and the 840dp dialog.
+ * after-19:00 options, an 80+ char checklist name, the loading CTA, RU / HI and the 840dp dialog.
  * The sheet lives in its own window, so frames are taken with [captureScreenRoboImage].
  *
  *   ./gradlew :composeApp:recordRoborazziAndroidHostTest --tests "*ActivationReminderSheetScreenshotTest*"
@@ -63,11 +63,11 @@ class ActivationReminderSheetScreenshotTest(
         val options = if (evening) {
             listOf(
                 ActivationReminderOption(ReminderOptionDay.Tomorrow, 9, 0, 0L),
-                ActivationReminderOption(ReminderOptionDay.Tomorrow, 20, 0, 0L),
+                ActivationReminderOption(ReminderOptionDay.Tomorrow, 19, 0, 0L),
             )
         } else {
             listOf(
-                ActivationReminderOption(ReminderOptionDay.Today, 20, 0, 0L),
+                ActivationReminderOption(ReminderOptionDay.Today, 19, 0, 0L),
                 ActivationReminderOption(ReminderOptionDay.Tomorrow, 9, 0, 0L),
             )
         }

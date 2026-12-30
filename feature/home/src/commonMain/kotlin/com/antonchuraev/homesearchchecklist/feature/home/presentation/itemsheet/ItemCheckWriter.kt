@@ -8,6 +8,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.returnsAfterTick
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
@@ -35,9 +36,11 @@ enum class ItemCheckOutcome {
  * - `completedAt` follows `withChecked(checked, now)`;
  * - `autoDeleteCompleted` removes a checked row from the default fill AND the template (the pair rule
  *   of `.claude/rules/checklist-domain.md`); a non-default fill has no template mirror, so there the
- *   item is only checked;
+ *   item is only checked, and so is a repeating task that comes back on its next day;
  * - `item_checked` / `item_unchecked` and `fill_completed` carry the Inbox's param shapes, plus an
  *   optional `surface` (FEATURE_SPEC §12) so the desk stays in the same series.
+ *
+ * A write reads the whole fill and puts it back whole, so it goes through [FillWrites], in the order of the taps.
  *
  * Throws on a missing checklist / fill / item or a failed write: the caller logs and tells the user.
  *
@@ -55,6 +58,7 @@ class ItemCheckWriter(
      * @param fillId the fill holding the item; `null` = the list's default fill (the Inbox).
      * @param source `AnalyticsParams.SOURCE` of the emitted events.
      * @param surface `surface` param of the emitted events, or null to omit it (the Inbox).
+     * @param atMillis the moment of the tap; null = when the write begins.
      */
     suspend fun setChecked(
         checklistId: Long,
@@ -63,6 +67,19 @@ class ItemCheckWriter(
         checked: Boolean,
         source: String,
         surface: String? = null,
+        atMillis: Long? = null,
+    ): ItemCheckOutcome = FillWrites.inTurn {
+        write(checklistId, fillId, itemId, checked, source, surface, atMillis ?: clock())
+    }
+
+    private suspend fun write(
+        checklistId: Long,
+        fillId: Long?,
+        itemId: String,
+        checked: Boolean,
+        source: String,
+        surface: String?,
+        now: Long,
     ): ItemCheckOutcome {
         val checklist = repository.getChecklistById(checklistId)
             ?: error("Checklist $checklistId not found")
@@ -75,12 +92,13 @@ class ItemCheckWriter(
             ?: error("Item $itemId not found in fill ${fill.id}")
         if (target.checked == checked) return ItemCheckOutcome.Unchanged
 
-        if (checked && checklist.autoDeleteCompleted && fill.isDefault) {
+        // A repeating task is done for its day only: deleting it would take its next days away too.
+        if (checked && checklist.autoDeleteCompleted && fill.isDefault && !target.returnsAfterTick(now)) {
             reminderScheduler.cancelItemAlarms(checklistId, fill.id, target)
             deleteCheckedItem(checklist, fill, target, source)
             return ItemCheckOutcome.AutoDeleted
         }
-        val updated = reminderScheduler.applyItemCheck(checklistId, fill.id, target, checked, clock())
+        val updated = reminderScheduler.applyItemCheck(checklistId, fill.id, target, checked, now)
         val updatedItems = fill.items.map { item -> if (item.id == itemId) updated else item }
         repository.updateFill(fill.copy(items = updatedItems))
         trackChecked(checklistId, checked, updatedItems, source, surface)

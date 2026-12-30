@@ -336,7 +336,7 @@ fun gistiChecklistPromptChips(
  * clears the reminder):
  *  - [REMIND_1H]               → remind in 1 hour.
  *  - [REMIND_TOMORROW_MORNING] → remind tomorrow 09:00.
- *  - [REMIND_TONIGHT]          → remind today 18:00 (or tomorrow 18:00 if already past).
+ *  - [REMIND_TONIGHT]          → remind this evening (or tomorrow evening if already past).
  *  - [REMIND_PICK]             → open the date&time picker; the chip then shows the resolved time.
  *
  * Group B — independent property toggles (each its own on/off state):

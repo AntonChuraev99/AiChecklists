@@ -40,7 +40,10 @@ class AnalysisJobProcessorTest {
             notifier = notifier,
             logger = SilentAppLogger,
             defaultChecklistName = { "Checklist" },
+            setItemDates = { datedLists += it },
         )
+
+    private val datedLists = mutableListOf<Long>()
 
     @Test
     fun everyAttempt_sendsTheSameRequestId_andRetryLaterKeepsIt() = runTest {
@@ -67,6 +70,7 @@ class AnalysisJobProcessorTest {
         assertEquals(ProcessResult.Done, sut.process("job-1", isLastAttempt = false))
 
         assertEquals(1, repo.createCount, "a re-run after process death must not create a second checklist")
+        assertEquals(listOf(101L), datedLists, "the dates of a list that opens at once are set once")
         assertEquals(1, repo.requestIds.size, "a terminal job is not sent again")
         assertEquals(1, tracker.events.count { it.first == AnalyticsEvents.Analyze.COMPLETED })
         val outcome = (store.get("job-1")?.status as AnalysisJobStatus.Succeeded).outcome

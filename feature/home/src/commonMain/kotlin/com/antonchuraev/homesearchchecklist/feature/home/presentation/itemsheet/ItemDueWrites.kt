@@ -19,7 +19,7 @@ internal suspend fun ItemReminderWriter.moveDate(
 
 /**
  * The "Remind me" switch: the date stays, only its alarm goes. False when [item] has no one-shot date:
- * nothing would move a silent series to its next occurrence, so a series has no switch.
+ * nothing would move a silent series to its next occurrence, so the hosts take a series off instead.
  */
 internal suspend fun ItemReminderWriter.switchAlarm(
     checklistId: Long,

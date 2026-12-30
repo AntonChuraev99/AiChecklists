@@ -167,7 +167,7 @@ class CalendarAddTaskRowTest {
             CalendarUnderTest(
                 contentBottomPadding = 0.dp,
                 todayState = TodayScreenState.Success(
-                    dateLabel = "Tuesday, May 6",
+                    epochDay = kotlinx.datetime.LocalDate(2025, 5, 6).toEpochDays(),
                     pastDue = emptyList(),
                     today = emptyList(),
                 ),
@@ -206,7 +206,7 @@ class CalendarAddTaskRowTest {
             CalendarUnderTest(
                 contentBottomPadding = 0.dp,
                 todayState = TodayScreenState.Success(
-                    dateLabel = "Tuesday, May 6",
+                    epochDay = kotlinx.datetime.LocalDate(2025, 5, 6).toEpochDays(),
                     pastDue = emptyList(),
                     today = emptyList(),
                 ),

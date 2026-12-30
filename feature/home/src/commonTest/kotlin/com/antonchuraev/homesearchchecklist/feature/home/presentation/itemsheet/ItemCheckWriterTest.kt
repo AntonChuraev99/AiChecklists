@@ -13,11 +13,16 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -122,12 +127,49 @@ class ItemCheckWriterTest {
     }
 
     @Test
+    fun autoDelete_keepsARepeatingTask_untilItsSeriesIsOver() = runTest {
+        val now = 1_800_000_000_000L // 2027-01-15: ticks come back from 2026-12-26 on
+        val writer = ItemCheckWriter(repo, scheduler, analytics, NoLog, clock = { now })
+        val daily = ChecklistFillItem(text = "tablets", checked = false)
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 540, now + 3_600_000)
+        val list = Checklist(id = 1, name = "L", items = emptyList(), autoDeleteCompleted = true)
+        repo.seed(list, fill(10, isDefault = true, daily))
+
+        assertEquals(ItemCheckOutcome.Written, writer.setChecked(1, 10, daily.id, checked = true, source = "desk"))
+        assertTrue(repo.fills.getValue(10).items.single().checked)
+
+        val last = daily.withRepeatRule(ReminderRepeatRule(RepeatType.DAILY, endCondition = RepeatEndCondition.AfterCount(1)), 540, now + 3_600_000)
+        repo.seed(list, fill(10, isDefault = true, last))
+        assertEquals(ItemCheckOutcome.AutoDeleted, writer.setChecked(1, 10, last.id, checked = true, source = "desk"))
+    }
+
+    @Test
     fun autoDelete_onAnAdditionalFill_onlyChecks() = runTest {
         val item = ChecklistFillItem(text = "milk", checked = false)
         repo.seed(Checklist(id = 1, name = "L", items = emptyList(), autoDeleteCompleted = true), fill(11, isDefault = false, item))
 
         assertEquals(ItemCheckOutcome.Written, writer.setChecked(1, 11, item.id, checked = true, source = "desk"))
         assertEquals(NOW, repo.fills.getValue(11).items.single().completedAt)
+    }
+
+    /** The list and the desk each have a writer of their own. */
+    @Test
+    fun twoTicksAtOnce_fromTwoHosts_areBothKept() = runTest {
+        val milk = ChecklistFillItem(text = "milk", checked = false)
+        val bread = ChecklistFillItem(text = "bread", checked = false)
+        repo.seed(Checklist(id = 1, name = "L", items = emptyList()), fill(10, isDefault = true, milk, bread))
+        val gate = CompletableDeferred<Unit>()
+        repo.gate = gate
+        val desk = ItemCheckWriter(repo, scheduler, analytics, NoLog, clock = { NOW })
+
+        launch { writer.setChecked(1, null, milk.id, checked = true, source = "inbox_tab") }
+        launch { desk.setChecked(1, 10, bread.id, checked = true, source = "desk") }
+        runCurrent()
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(true, true), repo.fills.getValue(10).items.map { it.checked })
+        assertEquals(listOf("50", "100"), analytics.events.mapNotNull { it.second[AnalyticsParams.PROGRESS] })
     }
 
     @Test
@@ -177,6 +219,9 @@ class ItemCheckWriterTest {
         val fills = mutableMapOf<Long, ChecklistFill>()
         var writes = 0
 
+        /** Every write waits for it. */
+        var gate: CompletableDeferred<Unit>? = null
+
         fun seed(c: Checklist, f: ChecklistFill) {
             checklist = c
             fills[f.id] = f
@@ -214,7 +259,7 @@ class ItemCheckWriterTest {
         override suspend fun getFillById(id: Long): ChecklistFill? = fills[id]
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = fills.size
         override suspend fun addFill(fill: ChecklistFill): Long = 0L
-        override suspend fun updateFill(fill: ChecklistFill) { writes++; fills[fill.id] = fill }
+        override suspend fun updateFill(fill: ChecklistFill) { gate?.await(); writes++; fills[fill.id] = fill }
         override suspend fun deleteFill(fill: ChecklistFill) {}
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
         override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> = flowOf(emptyList())

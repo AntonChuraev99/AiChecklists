@@ -105,6 +105,10 @@ object AppCreditsChipDefaults {
  * @param onClick   Navigation/action callback. `null` = chip has no ripple and is not announced
  *                  as a button by TalkBack (read-only display). Pass a lambda to make it tappable.
  * @param modifier  Standard Compose modifier.
+ * @param quiet     For a row that already has its own subject (the Home tab's tab row): a neutral fill
+ *                  and the bare number in every state (zero included, no "PRO" badge), so the chip never
+ *                  competes with a first-run hint. The accessibility label and the tap are the same as in the
+ *                  loud form.
  */
 @Composable
 fun AppCreditsChip(
@@ -112,6 +116,7 @@ fun AppCreditsChip(
     isPremium: Boolean = false,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    quiet: Boolean = false,
 ) {
     // Premium users always show ∞; free users show numeric or "Get More" CTA
     val showCta = !isPremium && credits <= 0
@@ -119,19 +124,23 @@ fun AppCreditsChip(
     // Token selection — M3 tonal pairing rules:
     //   CTA state: primary / onPrimary (high-emphasis, draws the eye to the upsell)
     //   Normal state: primaryContainer / onPrimaryContainer (lower-emphasis badge)
-    val containerColor = if (showCta) {
+    val containerColor = if (quiet) {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    } else if (showCta) {
         MaterialTheme.colorScheme.primary           // md.sys.color.primary
     } else {
         MaterialTheme.colorScheme.primaryContainer  // md.sys.color.primary-container
     }
 
-    val contentColor = if (showCta) {
+    val contentColor = if (quiet) {
+        MaterialTheme.colorScheme.onSurface
+    } else if (showCta) {
         MaterialTheme.colorScheme.onPrimary         // md.sys.color.on-primary
     } else {
         MaterialTheme.colorScheme.onPrimaryContainer // md.sys.color.on-primary-container
     }
 
-    val iconTint = if (showCta) {
+    val iconTint = if (showCta && !quiet) {
         MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.primary           // the "PRO" badge on container bg
@@ -141,7 +150,7 @@ fun AppCreditsChip(
     // signals "AI credits"; repeating the word in text is redundant.
     // Premium has a 300/day quota — show the real count, not ∞.
     val visualLabel = when {
-        showCta -> stringResource(Res.string.credits_get_more)
+        showCta && !quiet -> stringResource(Res.string.credits_get_more)
         else    -> credits.coerceAtLeast(0).toString()
     }
 
@@ -180,7 +189,9 @@ fun AppCreditsChip(
     ) {
         // Premium badge — "PRO" leads the chip (before the icon + count) for premium users,
         // when not in the Get-More CTA state. Bold + primary tint = small brand badge.
-        if (isPremium && !showCta) {
+        // The quiet form drops the badge: beside the Home tab's tabs its width cuts the open tab's name at
+        // 320dp with large text. A screen reader still says it.
+        if (isPremium && !showCta && !quiet) {
             Text(
                 text = stringResource(Res.string.credits_pro_badge),
                 style = MaterialTheme.typography.labelMedium,
@@ -193,7 +204,7 @@ fun AppCreditsChip(
         // the on-colour behind him (drawn, so the chip keeps its size).
         GistiCloud(
             width = 20.dp,
-            modifier = if (showCta) {
+            modifier = if (showCta && !quiet) {
                 Modifier.drawBehind { drawCircle(iconTint, radius = size.width * CtaDiscRadius) }
             } else {
                 Modifier

@@ -229,7 +229,7 @@ export function applyFilledItems(
       }
     }
     if (idx === -1) continue;
-    items[idx]!.checked = f.checked;
+    tick(items[idx]!, f.checked, now);
     items[idx]!.note = f.note ?? null;
     used.add(idx);
   }
@@ -249,6 +249,29 @@ function findFillIndex(items: ChecklistFillItem[], itemId: string): number {
   return items.findIndex((i) => i.id === itemId);
 }
 
+/**
+ * `checked` with the app's `completedAt` (ChecklistFillItem.withChecked), which this mirror keeps in
+ * `extra`. The app reads it to tell for which day a REPEATING task is done, and a tick of one without it
+ * is for good; so only a tick of one writes it. The old one always goes, or it would open the task again
+ * at once. When a ticked task comes back is decided by ItemReminderState.kt (app, web) and firebase-functions/reminder_schedule.py, not here.
+ */
+function setChecked(item: ChecklistFillItem, checked: boolean, at: number): void {
+  item.checked = checked;
+  const extra = { ...item.extra };
+  delete extra["completedAt"];
+  if (checked && item.repeatRule) extra["completedAt"] = at;
+  if (Object.keys(extra).length > 0) item.extra = extra;
+  else delete item.extra;
+}
+
+/**
+ * Sets `checked` when it is news. A repeating task ticked on an earlier day is open again on the phone, which does
+ * not sync that: here it still reads as checked, and a new tick is for today.
+ */
+function tick(item: ChecklistFillItem, checked: boolean, now: number): void {
+  if (item.checked !== checked || (checked && item.repeatRule)) setChecked(item, checked, now);
+}
+
 /** Toggle a checklist item's checked state (on the default fill). Null if the item is absent. */
 export function toggleItem(
   c: ChecklistSyncData,
@@ -263,7 +286,7 @@ export function toggleItem(
   const items = parseFillItems(fill.itemsJson);
   const idx = findFillIndex(items, itemId);
   if (idx === -1) return null;
-  items[idx]!.checked = checked;
+  tick(items[idx]!, checked, now);
   fill.itemsJson = encodeFillItems(items);
   touchFill(fill, now);
   touchChecklist(next, now);

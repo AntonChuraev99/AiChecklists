@@ -31,6 +31,8 @@ import kotlinx.coroutines.launch
  *
  * @param countsBeforeStatusCheck false = the host may load before anyone sees it: the banner counts as shown
  *   only from the first [onStatusCheck] (the screen's ON_RESUME) on.
+ * @param worthSaying whether the host would draw the banner at all. A banner the host hides is none: it is
+ *   not counted and holds nothing else back. The host calls [refresh] when the answer changes.
  * @param onShown the banner is on screen; called on every check that finds it there.
  */
 class NotificationsBannerController(
@@ -43,6 +45,7 @@ class NotificationsBannerController(
     private val analytics: AnalyticsTracker,
     private val onTurnedOn: () -> Unit,
     countsBeforeStatusCheck: Boolean = true,
+    private val worthSaying: () -> Boolean = { true },
     private val onShown: suspend () -> Unit = {},
 ) {
     private val _banner = MutableStateFlow<NotificationsBannerUi?>(null)
@@ -77,7 +80,7 @@ class NotificationsBannerController(
             applyEnabled()
             return false
         }
-        val visible = shouldShowNotificationsBanner(
+        val visible = worthSaying() && shouldShowNotificationsBanner(
             platformSupportsNotifications = reminderScheduler.supportsSystemNotifications,
             notificationsEnabled = enabled,
             persistedDismissCount = datastore.observeInt(PREF_DISMISS_COUNT, 0).first(),

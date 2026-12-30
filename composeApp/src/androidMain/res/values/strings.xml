@@ -3,7 +3,7 @@
 
     <!-- Widget -->
     <string name="widget_name">Checklist</string>
-    <string name="widget_description">Display and check off items from your checklist</string>
+    <string name="widget_description">See and tick off items from your checklist</string>
     <string name="widget_loading">Loading…</string>
 
     <!-- Widget UI States -->
@@ -35,7 +35,7 @@
     <string name="desk_widget_desc_ai">Counts what you asked for, from your own lists</string>
     <string name="desk_widget_desc_today">What is due today, with a tick for each</string>
     <string name="desk_widget_desc_next_reminder">Your next reminder and when it is due</string>
-    <string name="desk_widget_desc_checklist">One list, tick items right from your home screen</string>
+    <string name="desk_widget_desc_checklist">One list, tick items right on your phone screen</string>
     <string name="desk_widget_desc_progress">How far along one list is</string>
     <string name="desk_widget_desc_week_ahead">The next seven days at a glance</string>
     <string name="desk_widget_desc_quick_capture">Start a new checklist in one tap</string>
@@ -63,8 +63,13 @@
     <string name="desk_widget_choose">Choose</string>
     <!-- R6 colour tiles: phrases, captions and objects. Wording = the Home tiles (desk_* in core/designsystem). -->
     <string name="desk_widget_phrase_left">%1$d left</string>
+    <plurals name="desk_widget_phrase_left_tasks">
+        <item quantity="one">%1$d task left</item>
+        <item quantity="other">%1$d tasks left</item>
+    </plurals>
     <string name="desk_widget_phrase_open">%1$d open</string>
     <string name="desk_widget_word_today">today</string>
+    <string name="desk_widget_word_no_date">no date</string>
     <string name="desk_widget_word_tomorrow">tomorrow</string>
     <string name="desk_widget_yesterday">Yesterday</string>
     <string name="desk_widget_reminder_short">Reminder</string>
@@ -84,12 +89,12 @@
     <string name="desk_widget_due_at">Due at %1$s</string>
     <string name="desk_widget_done_today">%1$d done today</string>
     <plurals name="desk_widget_things_tomorrow">
-        <item quantity="one">%1$d thing tomorrow</item>
-        <item quantity="other">%1$d things tomorrow</item>
+        <item quantity="one">%1$d task tomorrow</item>
+        <item quantity="other">%1$d tasks tomorrow</item>
     </plurals>
     <plurals name="desk_widget_things">
-        <item quantity="one">%1$d thing</item>
-        <item quantity="other">%1$d things</item>
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
     </plurals>
     <plurals name="desk_widget_projects_count">
         <item quantity="one">%1$d project</item>
@@ -125,18 +130,61 @@
     </plurals>
 
     <!-- Reminder Notifications -->
-    <string name="reminder_all_completed">All items completed!</string>
-    <string name="reminder_notification_channel">Checklist Reminders</string>
+    <string name="reminder_all_completed">All items done</string>
+    <string name="reminder_notification_channel">Checklist reminders</string>
     <string name="reminder_notification_channel_desc">Notifications for checklist reminders and deadlines</string>
     <string name="reminder_notification_tap">Tap to open</string>
-    <plurals name="reminder_items_remaining">
-        <item quantity="one">%1$d item remaining</item>
-        <item quantity="other">%1$d items remaining</item>
+    <!-- The notification of a reminder, its buttons and the answers to them. -->
+    <string name="reminder_public_title">Reminder</string>
+    <string name="reminder_list_left">%1$d of %2$d left</string>
+    <string name="reminder_action_done">Done</string>
+    <string name="reminder_action_in_1_hour">In 1 hour</string>
+    <string name="reminder_action_tomorrow">Tomorrow</string>
+    <string name="reminder_done">Done: %1$s</string>
+    <string name="reminder_put_back">Put back</string>
+    <string name="reminder_snoozed">I\'ll remind you at %1$s</string>
+    <string name="reminder_snoozed_tomorrow">I\'ll remind you tomorrow at %1$s</string>
+    <string name="reminder_undo">Undo</string>
+    <string name="reminder_done_failed">Couldn\'t mark the task</string>
+    <string name="reminder_put_back_failed">Couldn\'t put the task back</string>
+    <string name="reminder_snooze_failed">Couldn\'t move the reminder</string>
+    <string name="reminder_undo_failed">Couldn\'t undo</string>
+    <string name="reminder_failed_body">Open Gisti and try again.</string>
+    <!-- After the list's name: "Inbox · every Saturday". -->
+    <string name="reminder_every_day">every day</string>
+    <string name="reminder_every_working_day">Mon–Fri</string>
+    <string name="reminder_every_week">every week</string>
+    <string name="reminder_every_month">every month</string>
+    <string name="reminder_every_year">every year</string>
+    <string-array name="reminder_every_weekday">
+        <item>every Monday</item>
+        <item>every Tuesday</item>
+        <item>every Wednesday</item>
+        <item>every Thursday</item>
+        <item>every Friday</item>
+        <item>every Saturday</item>
+        <item>every Sunday</item>
+    </string-array>
+    <plurals name="reminder_every_n_days">
+        <item quantity="one">every %1$d day</item>
+        <item quantity="other">every %1$d days</item>
+    </plurals>
+    <plurals name="reminder_every_n_weeks">
+        <item quantity="one">every %1$d week</item>
+        <item quantity="other">every %1$d weeks</item>
+    </plurals>
+    <plurals name="reminder_every_n_months">
+        <item quantity="one">every %1$d month</item>
+        <item quantity="other">every %1$d months</item>
+    </plurals>
+    <plurals name="reminder_every_n_years">
+        <item quantity="one">every %1$d year</item>
+        <item quantity="other">every %1$d years</item>
     </plurals>
 
     <!-- Push / Promotions Notifications (FCM re-engagement). Separate user toggle from the
          checklist_reminders channel, so muting this never silences reminders the user set. -->
-    <string name="promotions_notification_channel">Tips &amp; Offers</string>
+    <string name="promotions_notification_channel">Tips and offers</string>
     <string name="promotions_notification_channel_desc">Product tips, weekly summaries and offers. Reminders you set are a separate channel and stay on.</string>
 
     <!-- Local retention pushes (AlarmManager, on-device data). Honest copy, no fake urgency. -->
@@ -158,7 +206,7 @@
         <item quantity="one">%1$d item is waiting across your %2$d checklists.</item>
         <item quantity="other">%1$d items are waiting across your %2$d checklists.</item>
     </plurals>
-    <string name="retention_digest_body_caught_up">All caught up across %1$d checklists. Nice work!</string>
+    <string name="retention_digest_body_caught_up">Everything in your %1$d checklists is done.</string>
     <!-- Come-back: one-shot D0->D1 nudge ~22h after the user's first checklist (name + open count). -->
     <string name="retention_comeback_title">Pick up where you left off</string>
     <plurals name="retention_comeback_body">
@@ -171,32 +219,42 @@
     <string name="morning_summary_next_then">%1$s at %2$s, then %3$s</string>
     <string name="morning_summary_inbox">Inbox</string>
     <plurals name="morning_summary_today_count">
-        <item quantity="one">%1$d thing today</item>
-        <item quantity="other">%1$d things today</item>
+        <item quantity="one">%1$d task for today</item>
+        <item quantity="other">%1$d tasks for today</item>
+    </plurals>
+    <plurals name="morning_summary_today_and_untimed">
+        <item quantity="one">%1$d task for today, and %2$d more without a time</item>
+        <item quantity="other">%1$d tasks for today, and %2$d more without a time</item>
+    </plurals>
+    <string name="morning_summary_untimed_more">%1$s, and %2$d more</string>
+    <plurals name="morning_summary_untimed_count">
+        <item quantity="one">%1$d task without a time</item>
+        <item quantity="other">%1$d tasks without a time</item>
     </plurals>
     <plurals name="morning_summary_stayed">
-        <item quantity="one">%1$d thing stayed from yesterday</item>
-        <item quantity="other">%1$d things stayed from yesterday</item>
+        <item quantity="one">%1$d task left from yesterday</item>
+        <item quantity="other">%1$d tasks left from yesterday</item>
     </plurals>
     <plurals name="morning_summary_move_question">
         <item quantity="one">Move it to today?</item>
         <item quantity="other">Move them to today?</item>
     </plurals>
     <plurals name="morning_summary_stayed_move">
-        <item quantity="one">%1$d thing stayed from yesterday. Move it to today?</item>
-        <item quantity="other">%1$d things stayed from yesterday. Move them to today?</item>
+        <item quantity="one">%1$d task left from yesterday. Move it to today?</item>
+        <item quantity="other">%1$d tasks left from yesterday. Move them to today?</item>
     </plurals>
     <string name="morning_summary_move_one">Move to today</string>
     <string name="morning_summary_move_all">Move all %1$d</string>
     <string name="morning_summary_open_today">Open today</string>
+    <string name="morning_summary_open_inbox">Open Inbox</string>
     <string name="morning_summary_moved">Moved to today</string>
     <plurals name="morning_summary_moved_count">
-        <item quantity="one">%1$d thing is in today\'s list</item>
-        <item quantity="other">%1$d things are in today\'s list</item>
+        <item quantity="one">%1$d task is in today\'s list</item>
+        <item quantity="other">%1$d tasks are in today\'s list</item>
     </plurals>
     <plurals name="morning_summary_not_moved_count">
-        <item quantity="one">%1$d thing couldn\'t be moved. Open today to try again.</item>
-        <item quantity="other">%1$d things couldn\'t be moved. Open today to try again.</item>
+        <item quantity="one">%1$d task couldn\'t be moved. Open today to try again.</item>
+        <item quantity="other">%1$d tasks couldn\'t be moved. Open today to try again.</item>
     </plurals>
     <string name="morning_summary_undo">Undo</string>
     <string name="morning_summary_nothing_left">Nothing left to move</string>

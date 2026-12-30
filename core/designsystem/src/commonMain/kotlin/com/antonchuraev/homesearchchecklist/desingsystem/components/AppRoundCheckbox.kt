@@ -36,7 +36,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
  * | unchecked + [important] | 2dp [GistiColors.priorityIndicator] | same @ 12% | — |
  * | checked | none | [checkedColor] (default `primary`) | 16dp check, `onPrimary` |
  *
- * Laid out in a 24dp box ([AppDensity.RoundCheckboxBox]); the ring is 22dp
+ * Laid out in a 24dp box ([AppDensity.RoundCheckboxBox]) that the ring fills
  * ([AppDensity.RoundCheckboxSize]). Colour changes cross-fade on the effects spec.
  *
  * @param important Rings in [GistiColors.priorityIndicator]; it wins over [uncheckedRingColor], so a

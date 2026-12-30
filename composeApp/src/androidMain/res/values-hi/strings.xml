@@ -58,8 +58,13 @@
     <string name="desk_widget_choose_list">सूची चुनें</string>
     <string name="desk_widget_choose">चुनें</string>
     <string name="desk_widget_phrase_left">%1$d बाकी</string>
+    <plurals name="desk_widget_phrase_left_tasks">
+        <item quantity="one">%1$d टास्क बाकी</item>
+        <item quantity="other">%1$d टास्क बाकी</item>
+    </plurals>
     <string name="desk_widget_phrase_open">%1$d खुले</string>
     <string name="desk_widget_word_today">आज</string>
+    <string name="desk_widget_word_no_date">बिना तारीख</string>
     <string name="desk_widget_word_tomorrow">कल</string>
     <string name="desk_widget_yesterday">कल (बीता)</string>
     <string name="desk_widget_reminder_short">रिमाइंडर</string>
@@ -79,12 +84,12 @@
     <string name="desk_widget_due_at">समय %1$s</string>
     <string name="desk_widget_done_today">आज %1$d पूरे</string>
     <plurals name="desk_widget_things_tomorrow">
-        <item quantity="one">कल %1$d काम</item>
-        <item quantity="other">कल %1$d काम</item>
+        <item quantity="one">कल %1$d टास्क</item>
+        <item quantity="other">कल %1$d टास्क</item>
     </plurals>
     <plurals name="desk_widget_things">
-        <item quantity="one">%1$d काम</item>
-        <item quantity="other">%1$d काम</item>
+        <item quantity="one">%1$d टास्क</item>
+        <item quantity="other">%1$d टास्क</item>
     </plurals>
     <plurals name="desk_widget_projects_count">
         <item quantity="one">%1$d प्रोजेक्ट</item>
@@ -120,13 +125,56 @@
     </plurals>
 
     <!-- Reminder Notifications -->
-    <string name="reminder_all_completed">सभी आइटम पूरे हुए!</string>
+    <string name="reminder_all_completed">सभी आइटम पूरे हुए</string>
     <string name="reminder_notification_channel">चेकलिस्ट रिमाइंडर</string>
     <string name="reminder_notification_channel_desc">चेकलिस्ट रिमाइंडर और डेडलाइन के लिए सूचनाएं</string>
     <string name="reminder_notification_tap">खोलने के लिए टैप करें</string>
-    <plurals name="reminder_items_remaining">
-        <item quantity="one">%1$d आइटम बाकी</item>
-        <item quantity="other">%1$d आइटम बाकी</item>
+    <!-- The notification of a reminder, its buttons and the answers to them. -->
+    <string name="reminder_public_title">रिमाइंडर</string>
+    <string name="reminder_list_left">%2$d में से %1$d बाकी</string>
+    <string name="reminder_action_done">हो गया</string>
+    <string name="reminder_action_in_1_hour">1 घंटे में</string>
+    <string name="reminder_action_tomorrow">कल</string>
+    <string name="reminder_done">पूरा: %1$s</string>
+    <string name="reminder_put_back">वापस लाएँ</string>
+    <string name="reminder_snoozed">%1$s बजे याद दिलाऊँगा</string>
+    <string name="reminder_snoozed_tomorrow">कल %1$s बजे याद दिलाऊँगा</string>
+    <string name="reminder_undo">पहले जैसा करें</string>
+    <string name="reminder_done_failed">काम पूरा नहीं दिखा सके</string>
+    <string name="reminder_put_back_failed">काम वापस नहीं ला सके</string>
+    <string name="reminder_snooze_failed">रिमाइंडर आगे नहीं बढ़ा सके</string>
+    <string name="reminder_undo_failed">पहले जैसा नहीं हो सका</string>
+    <string name="reminder_failed_body">Gisti खोलकर फिर कोशिश करें।</string>
+    <!-- After the list's name: "Inbox · every Saturday". -->
+    <string name="reminder_every_day">हर दिन</string>
+    <string name="reminder_every_working_day">सोम–शुक्र</string>
+    <string name="reminder_every_week">हर हफ्ते</string>
+    <string name="reminder_every_month">हर महीने</string>
+    <string name="reminder_every_year">हर साल</string>
+    <string-array name="reminder_every_weekday">
+        <item>हर सोमवार</item>
+        <item>हर मंगलवार</item>
+        <item>हर बुधवार</item>
+        <item>हर गुरुवार</item>
+        <item>हर शुक्रवार</item>
+        <item>हर शनिवार</item>
+        <item>हर रविवार</item>
+    </string-array>
+    <plurals name="reminder_every_n_days">
+        <item quantity="one">हर %1$d दिन</item>
+        <item quantity="other">हर %1$d दिन</item>
+    </plurals>
+    <plurals name="reminder_every_n_weeks">
+        <item quantity="one">हर %1$d हफ्ता</item>
+        <item quantity="other">हर %1$d हफ्ते</item>
+    </plurals>
+    <plurals name="reminder_every_n_months">
+        <item quantity="one">हर %1$d महीना</item>
+        <item quantity="other">हर %1$d महीने</item>
+    </plurals>
+    <plurals name="reminder_every_n_years">
+        <item quantity="one">हर %1$d साल</item>
+        <item quantity="other">हर %1$d साल</item>
     </plurals>
 
     <!-- Push / Promotions Notifications (FCM re-engagement) -->
@@ -149,7 +197,7 @@
         <item quantity="one">आपकी %2$d चेकलिस्ट में %1$d आइटम इंतज़ार में है।</item>
         <item quantity="other">आपकी %2$d चेकलिस्ट में %1$d आइटम इंतज़ार में हैं।</item>
     </plurals>
-    <string name="retention_digest_body_caught_up">आपकी %1$d चेकलिस्ट पूरी हो गईं। बढ़िया काम!</string>
+    <string name="retention_digest_body_caught_up">आपकी %1$d चेकलिस्ट पूरी हो गईं।</string>
     <!-- Come-back nudge -->
     <string name="retention_comeback_title">वहीं से जारी रखें जहां छोड़ा था</string>
     <plurals name="retention_comeback_body">
@@ -162,43 +210,53 @@
     <string name="morning_summary_next_then">%1$s %2$s पर, फिर %3$s</string>
     <string name="morning_summary_inbox">इनबॉक्स</string>
     <plurals name="morning_summary_today_count">
-        <item quantity="one">आज %1$d काम</item>
-        <item quantity="other">आज %1$d काम</item>
+        <item quantity="one">आज %1$d टास्क</item>
+        <item quantity="other">आज %1$d टास्क</item>
+    </plurals>
+    <plurals name="morning_summary_today_and_untimed">
+        <item quantity="one">आज %1$d टास्क, और %2$d बिना समय के</item>
+        <item quantity="other">आज %1$d टास्क, और %2$d बिना समय के</item>
+    </plurals>
+    <string name="morning_summary_untimed_more">%1$s, और %2$d</string>
+    <plurals name="morning_summary_untimed_count">
+        <item quantity="one">%1$d टास्क, बिना समय के</item>
+        <item quantity="other">%1$d टास्क, बिना समय के</item>
     </plurals>
     <plurals name="morning_summary_stayed">
-        <item quantity="one">कल का %1$d काम बाकी है</item>
-        <item quantity="other">कल के %1$d काम बाकी हैं</item>
+        <item quantity="one">कल का %1$d टास्क बाकी है</item>
+        <item quantity="other">कल के %1$d टास्क बाकी हैं</item>
     </plurals>
     <plurals name="morning_summary_move_question">
         <item quantity="one">इसे आज पर ले जाएँ?</item>
         <item quantity="other">इन्हें आज पर ले जाएँ?</item>
     </plurals>
     <plurals name="morning_summary_stayed_move">
-        <item quantity="one">कल का %1$d काम बाकी है। इसे आज पर ले जाएँ?</item>
-        <item quantity="other">कल के %1$d काम बाकी हैं। इन्हें आज पर ले जाएँ?</item>
+        <item quantity="one">कल का %1$d टास्क बाकी है। इसे आज पर ले जाएँ?</item>
+        <item quantity="other">कल के %1$d टास्क बाकी हैं। इन्हें आज पर ले जाएँ?</item>
     </plurals>
     <string name="morning_summary_move_one">आज पर ले जाएँ</string>
     <string name="morning_summary_move_all">सभी %1$d ले जाएँ</string>
     <string name="morning_summary_open_today">आज का दिन खोलें</string>
+    <string name="morning_summary_open_inbox">इनबॉक्स खोलें</string>
     <string name="morning_summary_moved">आज पर ले जाया गया</string>
     <plurals name="morning_summary_moved_count">
-        <item quantity="one">%1$d काम अब आज की सूची में है</item>
-        <item quantity="other">%1$d काम अब आज की सूची में हैं</item>
+        <item quantity="one">%1$d टास्क अब आज की सूची में है</item>
+        <item quantity="other">%1$d टास्क अब आज की सूची में हैं</item>
     </plurals>
     <plurals name="morning_summary_not_moved_count">
-        <item quantity="one">%1$d काम नहीं ले जाया जा सका। आज का दिन खोलकर फिर कोशिश करें।</item>
-        <item quantity="other">%1$d काम नहीं ले जाए जा सके। आज का दिन खोलकर फिर कोशिश करें।</item>
+        <item quantity="one">%1$d टास्क नहीं ले जाया जा सका। आज का दिन खोलकर फिर कोशिश करें।</item>
+        <item quantity="other">%1$d टास्क नहीं ले जाए जा सके। आज का दिन खोलकर फिर कोशिश करें।</item>
     </plurals>
     <string name="morning_summary_undo">पहले जैसा करें</string>
     <string name="morning_summary_nothing_left">ले जाने को कुछ नहीं बचा</string>
-    <string name="morning_summary_nothing_left_body">ये काम पूरे हो चुके हैं या इनकी तारीख बदल गई है।</string>
-    <string name="morning_summary_failed">काम नहीं ले जाए जा सके</string>
+    <string name="morning_summary_nothing_left_body">ये टास्क पूरे हो चुके हैं या इनकी तारीख बदल गई है।</string>
+    <string name="morning_summary_failed">टास्क नहीं ले जाए जा सके</string>
     <string name="morning_summary_undo_failed">पहले जैसा नहीं हो सका</string>
     <string name="morning_summary_failed_body">कुछ नहीं बदला। फिर कोशिश करें।</string>
-    <string name="morning_summary_undo_gone_body">तब से ये काम बदल गए हैं। देखने के लिए आज का दिन खोलें।</string>
+    <string name="morning_summary_undo_gone_body">तब से ये टास्क बदल गए हैं। देखने के लिए आज का दिन खोलें।</string>
     <string name="morning_summary_no_room">मुफ़्त रिमाइंडर काफ़ी नहीं हैं</string>
-    <string name="morning_summary_no_room_body">कुछ नहीं ले जाया गया। कम काम ले जाने के लिए ऐप खोलें।</string>
-    <string name="morning_summary_choose_in_app">ऐप खोलकर चुनें कि कौन से काम ले जाने हैं।</string>
+    <string name="morning_summary_no_room_body">कुछ नहीं ले जाया गया। कम टास्क ले जाने के लिए ऐप खोलें।</string>
+    <string name="morning_summary_choose_in_app">ऐप खोलकर चुनें कि कौन से टास्क ले जाने हैं।</string>
 
     <!-- ACTION_PROCESS_TEXT selection-toolbar menu labels (must stay short) -->
     <string name="process_text_create_ai">टेक्स्ट से चेकलिस्ट</string>

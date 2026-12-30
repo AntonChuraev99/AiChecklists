@@ -13,6 +13,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskO
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSnackbar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.nearestHours
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
@@ -23,6 +24,7 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 import aichecklists.core.designsystem.generated.resources.desk_msg_item_gone
+import aichecklists.core.designsystem.generated.resources.due_date_year
 
 // Words and numbers the desk renders. Pure mapping from contract values to `core/designsystem`
 // strings — no decisions about WHAT to show live here (that is the ViewModel's job).
@@ -87,20 +89,38 @@ internal fun DeskHeadline.text(): String = when (this) {
     DeskHeadline.NothingPlanned -> stringResource(Res.string.desk_headline_nothing)
 }
 
-/** "Thu, Nov 27" — order of the date parts comes from the translation (`due_date`). */
+/** The year [date] has to say when seen on [today]: null for the current one. */
+internal fun yearToShow(date: LocalDate, today: LocalDate): Int? = date.year.takeIf { it != today.year }
+
+/** "Thu, Nov 27" — order of the date parts comes from the translation (`due_date`). [today] as in [deskShortDate]. */
 @Composable
-internal fun deskHeaderDate(epochDay: Long): String {
+internal fun deskHeaderDate(epochDay: Long, today: Long): String {
     val date = LocalDate.fromEpochDays(epochDay.toInt())
     return stringResource(
         Res.string.desk_header_date,
         stringResource(weekdayAbbrRes(date.dayOfWeek.isoDayNumber)),
-        deskShortDate(date),
+        deskShortDate(date, today),
     )
 }
 
-/** "Nov 25" / "25 нояб." */
+/** "Nov 25" / "25 нояб."; "Nov 25, 2027" when the year is not the one of [today] (an epoch day). */
 @Composable
-internal fun deskShortDate(date: LocalDate): String = stringResource(
+internal fun deskShortDate(date: LocalDate, today: Long): String {
+    val day = deskMonthDay(date)
+    val year = yearToShow(date, LocalDate.fromEpochDays(today.toInt()))
+    return if (year == null) day else stringResource(Res.string.due_date_year, day, year.toString())
+}
+
+/** "Dec, 2028" for a narrow box that cannot hold the whole date of another year; null in the current one. */
+@Composable
+internal fun deskMonthYear(date: LocalDate, today: Long): String? {
+    val year = yearToShow(date, LocalDate.fromEpochDays(today.toInt())) ?: return null
+    return stringResource(Res.string.due_date_year, stringResource(monthAbbrRes(date.month.number)), year.toString())
+}
+
+/** "Nov 25" without a year: the ends of a week range, which its neighbours place in time. */
+@Composable
+private fun deskMonthDay(date: LocalDate): String = stringResource(
     Res.string.due_date,
     stringResource(monthAbbrRes(date.month.number)),
     date.day.toString(),
@@ -111,7 +131,7 @@ internal fun deskShortDate(date: LocalDate): String = stringResource(
 internal fun deskDateRange(from: LocalDate, to: LocalDate): String = if (from.month == to.month) {
     stringResource(Res.string.desk_range_same_month, stringResource(monthAbbrRes(from.month.number)), from.day, to.day)
 } else {
-    stringResource(Res.string.desk_range_two_months, deskShortDate(from), deskShortDate(to))
+    stringResource(Res.string.desk_range_two_months, deskMonthDay(from), deskMonthDay(to))
 }
 
 internal fun epochDayOfMillis(millis: Long, timeZone: TimeZone): Long =
@@ -162,7 +182,7 @@ internal fun deskReminderWhen(dueAtMillis: Long, nowMillis: Long, timeZone: Time
         dueDay == today && minutes < MINUTES_PER_HOUR ->
             pluralStringResource(Res.plurals.desk_reminder_in_min, minutes, minutes)
         dueDay == today -> {
-            val hours = minutes / MINUTES_PER_HOUR
+            val hours = nearestHours(minutes)
             pluralStringResource(Res.plurals.desk_reminder_in_hours, hours, hours)
         }
         dueDay == today + 1 -> stringResource(Res.string.desk_reminder_tomorrow)
@@ -170,7 +190,7 @@ internal fun deskReminderWhen(dueAtMillis: Long, nowMillis: Long, timeZone: Time
             val date = LocalDate.fromEpochDays(dueDay.toInt())
             stringResource(weekdayAbbrRes(date.dayOfWeek.isoDayNumber))
         }
-        else -> deskShortDate(LocalDate.fromEpochDays(dueDay.toInt()))
+        else -> deskShortDate(LocalDate.fromEpochDays(dueDay.toInt()), today)
     }
 }
 
@@ -181,7 +201,7 @@ internal fun deskOverdueMeta(dueAtMillis: Long, today: Long, timeZone: TimeZone)
     return if (dueDay == today - 1) {
         stringResource(Res.string.desk_today_yesterday)
     } else {
-        deskShortDate(LocalDate.fromEpochDays(dueDay.toInt()))
+        deskShortDate(LocalDate.fromEpochDays(dueDay.toInt()), today)
     }
 }
 

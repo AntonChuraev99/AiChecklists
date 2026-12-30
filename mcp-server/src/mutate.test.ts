@@ -133,6 +133,32 @@ describe("toggleItem", () => {
     const out = toggleItem(c, id, true, T0)!; // same now
     expect(out.updatedAt).toBe(c.updatedAt + 1);
   });
+
+  it("keeps the app's completedAt in step: a repeating task is done for that day only", () => {
+    const c = createEmptyChecklist("T", ["milk", "tablets"], T0);
+    const [milk, tablets] = template(c).map((t) => t.id) as [string, string];
+    const fill = defaultFill(c)!;
+    fill.itemsJson = JSON.stringify(
+      JSON.parse(fill.itemsJson).map((i: Record<string, unknown>) =>
+        i["templateItemId"] === tablets ? { ...i, repeatRule: { type: "daily" }, repeatNextAt: T0 } : i,
+      ),
+    );
+    const at = (l: ChecklistSyncData, id: string) =>
+      JSON.parse(defaultFill(l)!.itemsJson).find((i: Record<string, unknown>) => i["templateItemId"] === id).completedAt;
+
+    expect(at(toggleItem(c, milk, true, T0 + 1)!, milk)).toBeUndefined(); // nothing to come back
+    const tabletsDone = toggleItem(c, tablets, true, T0 + 1)!;
+    expect(at(tabletsDone, tablets)).toBe(T0 + 1);
+    expect(at(toggleItem(tabletsDone, tablets, false, T0 + 2)!, tablets)).toBeUndefined();
+    expect(at(toggleItem(tabletsDone, tablets, true, T0 + 2)!, tablets)).toBe(T0 + 2); // the next day's tick
+    const muchLater = T0 + 60 * 86_400_000; // however old the last tick is
+    expect(at(toggleItem(tabletsDone, tablets, true, muchLater)!, tablets)).toBe(muchLater);
+    const byAi = applyFilledItems(toggleItem(tabletsDone, tablets, false, T0 + 2)!, [{ index: 2, text: "tablets", checked: true, note: null }], T0 + 3);
+    expect(at(byAi, tablets)).toBe(T0 + 3);
+    // Still ticked from an earlier day: the AI's tick is for today, like the one of toggleItem.
+    const again = applyFilledItems(tabletsDone, [{ index: 2, text: "tablets", checked: true, note: null }], muchLater);
+    expect(at(again, tablets)).toBe(muchLater);
+  });
 });
 
 describe("addItem", () => {

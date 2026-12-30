@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.antonchuraev.homesearchchecklist.core.common.api.Intent
 import com.antonchuraev.homesearchchecklist.core.common.api.State
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.AnalyzeResult
@@ -52,6 +53,23 @@ data class AnalyzeScreenState(
      * null — ends the hint without every writer having to remember to clear a flag. Read [errorIsHint].
      */
     val hintError: String? = null,
+    // ── Choosing the source ──
+    /**
+     * The list of sources is open over an input that was already given. That input stays in its own
+     * fields until something new is chosen. Read [shownInput], not this flag.
+     */
+    val isChoosingSource: Boolean = false,
+    /** The chosen photo at screen size; null while it loads and for every other source. */
+    val photoPreview: ImageBitmap? = null,
+    /** The photo cannot be drawn: the page names the file instead. */
+    val photoPreviewFailed: Boolean = false,
+    /** Source of the running job on screen when it is not this form's own ([AnalyzeJobIntent.OnRunningJobClick]). */
+    val jobInputType: InputDataType? = null,
+    // ── Credits ──
+    /** False until the wallet has been read once: a default 0 is not a balance. */
+    val isBalanceKnown: Boolean = true,
+    /** Web visitor without a Google account: there the credits come with signing in. Never on a phone. */
+    val isWebGuest: Boolean = false,
 ) : State {
     /** True when [error] is a hint: the dialog shows it without the "Error" title. */
     val errorIsHint: Boolean
@@ -59,10 +77,50 @@ data class AnalyzeScreenState(
 
     /**
      * Credit gate of the Analyze button (all users, premium included, need the credits). Unknown cost
-     * (not fetched yet / fetch failed) is NOT gated — the server stays the gate (402).
+     * (not fetched yet / fetch failed) and an unread wallet are NOT gated — the server stays the gate (402).
      */
     val hasEnoughCredits: Boolean
-        get() = aiActionCost?.let { cost -> aiCredits - creditsReservedByRunningJobs >= cost } ?: true
+        get() = !isBalanceKnown || aiActionCost?.let { cost -> aiCredits - creditsReservedByRunningJobs >= cost } ?: true
+
+    /** What the wallet still has for a new list: running jobs hold their price. */
+    val spendableCredits: Int
+        get() = (aiCredits - creditsReservedByRunningJobs).coerceAtLeast(0)
+
+    /** What the form offers instead of "Make a list" when the credits are short; null = they are not. */
+    val creditsWayOut: CreditsWayOut?
+        get() = when {
+            hasEnoughCredits -> null
+            isPremium -> CreditsWayOut.DailyRefill
+            isWebGuest -> CreditsWayOut.SignIn
+            else -> CreditsWayOut.GetMore
+        }
+
+    /**
+     * The input on the page, or null = the list of sources. A file source without a file is not an
+     * input: the picker was closed, or the file has to be picked again.
+     */
+    val shownInput: InputDataType?
+        get() = selectedInputType.takeUnless { type ->
+            isChoosingSource || (type != null && type.isPickedFile() && selectedFilePath == null)
+        }
+}
+
+/** Photo, PDF and text file come from a system picker and share the file fields of the state. */
+internal fun InputDataType.isPickedFile(): Boolean = when (this) {
+    InputDataType.PHOTO, InputDataType.PDF, InputDataType.TEXT_FILE -> true
+    InputDataType.WEB_LINK, InputDataType.RAW_TEXT, InputDataType.VOICE -> false
+}
+
+/** The way on for someone whose credits do not cover a new list. */
+enum class CreditsWayOut {
+    /** Free: the paywall ([AnalyzeJobIntent.OnUpgradeClick]). */
+    GetMore,
+
+    /** Premium: nothing to buy, the credits come back by themselves. */
+    DailyRefill,
+
+    /** Web guest: signing in brings the first credits. */
+    SignIn,
 }
 
 sealed interface AnalyzeScreenIntent : Intent {
@@ -77,6 +135,18 @@ sealed interface AnalyzeScreenIntent : Intent {
 
     // File selection (photo, PDF, text file)
     data class OnFileSelected(val filePath: String, val fileName: String) : AnalyzeScreenIntent
+
+    /** A photo picked from the list of sources: the source and its file arrive together. */
+    data class OnPhotoPicked(val filePath: String, val fileName: String) : AnalyzeScreenIntent
+
+    /** A file picked from the one "File" row; [documentTypeOf] decides what it is. */
+    data class OnDocumentPicked(val filePath: String, val fileName: String, val mimeType: String?) : AnalyzeScreenIntent
+
+    /** A picker opened from the list was closed. [types]: what it could have brought. */
+    data class OnPickerCancelled(val types: Set<InputDataType>) : AnalyzeScreenIntent
+
+    /** "Choose something else": back to the list, what was given is kept. */
+    data object OnChooseOtherClick : AnalyzeScreenIntent
 
     // Voice recording
     data object OnStartRecording : AnalyzeScreenIntent

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -74,22 +72,7 @@ fun NextTaskCardCompact(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f).padding(vertical = 8.dp),
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Notifications,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = timeText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                TimeLine(timeText)
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLarge,
@@ -123,22 +106,19 @@ fun NextTaskCardCompact(
 }
 
 /**
- * The next timed task as the hero of "My day": where it lives, how soon, the task itself, "Done",
- * "1 hour later" and a large time.
+ * The next timed task as the hero of "My day": when and how soon, the task itself, "Done" and
+ * "Move to 09:40". An overdue task says so in [timeText]; the colour does not change.
  *
- * The time shares the button line only while it fits there; on a narrow phone, a large font or a
- * long language it takes its own line above the buttons. An overdue task says so in [relativeText];
- * the colour does not change.
+ * @param laterTime the time [onLater] moves the task to: the button promises the result, not a shift.
  */
 @Composable
 fun NextTaskCardFull(
     title: String,
-    projectName: String,
-    relativeText: String,
     timeText: String,
     containerColor: Color,
     onClick: () -> Unit,
     onDone: () -> Unit,
+    laterTime: String,
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -152,59 +132,27 @@ fun NextTaskCardFull(
         color = containerColor,
         contentColor = GistiColors.onSolid,
     ) {
-        Column(Modifier.padding(start = 20.dp, top = 18.dp, end = 18.dp, bottom = 18.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text(
-                    text = projectName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                // Not weighted: "how soon" keeps its words, a long list name gives way.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Notifications,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Text(
-                        text = relativeText,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 1,
-                    )
-                }
-            }
+        Column(Modifier.padding(20.dp)) {
+            TimeLine(timeText)
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.headlineLarge,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
             )
-            ActionsWithTime(
-                time = {
-                    Text(
-                        text = timeText,
-                        style = MaterialTheme.typography.headlineLarge,
-                        maxLines = 1,
-                    )
-                },
-                actions = { NextTaskActions(containerColor, onDone, onLater) },
-            )
+            NextTaskActions(containerColor, laterTime, onDone, onLater)
         }
     }
 }
 
+/** "17:00, in 40 minutes". */
+@Composable
+private fun TimeLine(text: String) = Text(text = text, style = MaterialTheme.typography.labelLarge)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NextTaskActions(containerColor: Color, onDone: () -> Unit, onLater: () -> Unit) {
+private fun NextTaskActions(containerColor: Color, laterTime: String, onDone: () -> Unit, onLater: () -> Unit) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -235,63 +183,15 @@ private fun NextTaskActions(containerColor: Color, onDone: () -> Unit, onLater: 
             onClick = onLater,
             modifier = Modifier.testTag("next_task_later").semantics { role = Role.Button },
             shape = AppShapeTokens.Pill,
-            color = GistiColors.onSolid.copy(alpha = LaterFillAlpha),
+            color = Color.Transparent,
             contentColor = GistiColors.onSolid,
         ) {
             Box(
                 contentAlignment = Alignment.Center,
-                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 8.dp),
             ) {
-                Text(stringResource(Res.string.next_task_later), style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(Res.string.next_task_later, laterTime), style = MaterialTheme.typography.labelLarge)
             }
         }
     }
 }
-
-/**
- * Buttons at the start and the time at the end of one line, or the time above the buttons when the
- * two do not fit. Decided in measure from the real widths, so it covers the font scale, the screen
- * width and the language with one rule.
- */
-@Composable
-private fun ActionsWithTime(
-    time: @Composable () -> Unit,
-    actions: @Composable () -> Unit,
-) {
-    // Boxes, so each slot is exactly one measurable. Time first: it is also read first.
-    Layout(
-        content = {
-            Box { time() }
-            Box { actions() }
-        },
-        modifier = Modifier.fillMaxWidth(),
-    ) { (timeSlot, actionSlot), constraints ->
-        val gap = 12.dp.roundToPx()
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val sideBySide = timeSlot.maxIntrinsicWidth(loose.maxHeight) + gap +
-            actionSlot.maxIntrinsicWidth(loose.maxHeight) <= loose.maxWidth
-        val timePlaceable = timeSlot.measure(loose)
-        val actionPlaceable = actionSlot.measure(
-            if (sideBySide) loose.copy(maxWidth = loose.maxWidth - timePlaceable.width - gap) else loose,
-        )
-        val width = constraints.maxWidth
-        if (sideBySide) {
-            val height = maxOf(timePlaceable.height, actionPlaceable.height)
-            layout(width, height) {
-                actionPlaceable.placeRelative(0, (height - actionPlaceable.height) / 2)
-                timePlaceable.placeRelative(
-                    width - timePlaceable.width,
-                    (height - timePlaceable.height) / 2,
-                )
-            }
-        } else {
-            layout(width, timePlaceable.height + gap + actionPlaceable.height) {
-                timePlaceable.placeRelative(0, 0)
-                actionPlaceable.placeRelative(0, timePlaceable.height + gap)
-            }
-        }
-    }
-}
-
-/** White at 18% over a deep fill keeps the white label above 4.5:1 on every solid. */
-private const val LaterFillAlpha = 0.18f

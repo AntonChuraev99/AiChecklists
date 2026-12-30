@@ -2,6 +2,7 @@ package com.antonchuraev.homesearchchecklist
 
 import android.content.Intent
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -41,27 +42,28 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsUtm
 import com.antonchuraev.homesearchchecklist.core.common.api.AppContextHolder
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.core.common.api.PushTokenRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
-import com.antonchuraev.homesearchchecklist.core.navigation.api.AddToChecklistPurpose
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.deeplink.GalleryDeepLink
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisReadySignal
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.DeliveryClaimant
-import com.antonchuraev.homesearchchecklist.feature.analyze.platform.AnalysisNotificationIntents
-import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.navigateToReadyDestination
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.ReadyDestination
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.telegram.PendingTelegramLink
 import com.antonchuraev.homesearchchecklist.telegram.TelegramConfig
+import com.antonchuraev.homesearchchecklist.launch.LaunchArrivals
 import com.antonchuraev.homesearchchecklist.layoutdebug.LayoutDebugRoot
-import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.push.PushAnalytics
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeLaunchSession
 import com.antonchuraev.homesearchchecklist.retention.MorningSummary
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunch
+import com.antonchuraev.homesearchchecklist.core.navigation.api.ShellLaunchRequests
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetStateManager
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetIntents
@@ -73,6 +75,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -90,90 +93,43 @@ class MainActivity : ComponentActivity() {
     private val pendingGalleryDeepLink: PendingGalleryDeepLink by inject()
     private val pendingTelegramLink: PendingTelegramLink by inject()
     private val homeLaunchSession: HomeLaunchSession by inject()
+    private val completeOnboarding: CompleteOnboardingUseCase by inject()
+    private val shellLaunches: ShellLaunchRequests by inject()
     private val debugMenuDetector = if (AppBuildConfig.isDebug) {
         DebugMenuDetector { appNavigator.navigateToDebugMenu() }
     } else {
         null
     }
 
-    var pendingChecklistId: Long? = null
-        private set
-
-    fun consumePendingChecklistId(): Long? {
-        val id = pendingChecklistId
-        pendingChecklistId = null
-        return id
-    }
-
-    /**
-     * Pending ACTION_PROCESS_TEXT request captured on cold start (before the NavController is
-     * ready). Consumed in the setContent LaunchedEffect once navigation can run.
-     */
-    private var pendingProcessText: ProcessTextRequest? = null
-
-    private data class ProcessTextRequest(val text: String, val mode: ProcessTextMode)
-
     /** A launcher widget tap that opens a screen or a list: cold and warm starts both go through it. */
     private val widgetTap = DeskWidgetTap()
 
-    /**
-     * Job id from a "your checklist is ready" notification tap on cold start, consumed once navigation
-     * can run (same as [pendingChecklistId]).
-     */
-    private var pendingAnalysisJobId: String? = null
+    /** A notification or a text from another app: cold and warm starts both go through it. */
+    private val arrivals by lazy {
+        LaunchArrivals(
+            navigator = appNavigator,
+            analytics = analyticsTracker,
+            logger = logger,
+            completeOnboarding = { completeOnboarding() },
+            claimAnalysis = ::claimAnalysisResult,
+        )
+    }
 
-    /**
-     * Notification tap → claim the delivery, navigate only on a win. A null from `onOpen` means the
-     * outcome was already delivered in-app (row 26): the app simply opens where it was. Idempotent, so
-     * a config-change recreate re-delivering the launch intent cannot navigate twice.
-     */
-    private suspend fun openAnalysisResult(jobId: String) {
+    /** Null = the outcome was already delivered in-app (row 26), or it cannot be claimed (logged). */
+    private suspend fun claimAnalysisResult(jobId: String): ReadyDestination? {
         val signal: AnalysisReadySignal? = GlobalContext.getOrNull()?.getOrNull()
         if (signal == null) {
             logger.error(ANALYSIS_TAG, "no AnalysisReadySignal bound — notification tap for $jobId ignored", IllegalStateException("missing binding"))
-            return
+            return null
         }
         val destination = runCatching { signal.onOpen(jobId, DeliveryClaimant.NOTIFICATION) }
             .getOrElse { e ->
                 if (e is CancellationException) throw e
                 logger.error(ANALYSIS_TAG, "onOpen($jobId) from notification failed: ${e.message}", e)
-                return
+                return null
             }
-        if (destination == null) {
-            logger.info(ANALYSIS_TAG, "notification tap for $jobId: already delivered — no navigation")
-            return
-        }
-        appNavigator.navigateToReadyDestination(destination)
-    }
-
-    private fun extractProcessTextRequest(intent: Intent?): ProcessTextRequest? {
-        if (intent?.action != ProcessTextContract.ACTION_PROCESS_TEXT) return null
-        val text = intent.getStringExtra(ProcessTextContract.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
-            ?: return null
-        val mode = intent.getStringExtra(ProcessTextContract.EXTRA_MODE)
-            ?.let { name -> ProcessTextMode.entries.firstOrNull { it.name == name } }
-            ?: ProcessTextMode.CREATE_AI
-        return ProcessTextRequest(text, mode)
-    }
-
-    private fun routeProcessText(request: ProcessTextRequest) {
-        analyticsTracker.event(
-            "process_text_entry",
-            mapOf("mode" to request.mode.name.lowercase())
-        )
-        when (request.mode) {
-            ProcessTextMode.CREATE_AI ->
-                appNavigator.navigateToAnalyzeScreen(initialText = request.text, fillDefault = false)
-            ProcessTextMode.FILL_AI ->
-                appNavigator.navigateToAddToChecklistPicker(
-                    text = request.text,
-                    purpose = AddToChecklistPurpose.FILL_AI,
-                )
-            ProcessTextMode.NEW_CHECKLIST ->
-                appNavigator.navigateToCreateChecklistScreen(initialText = request.text)
-            ProcessTextMode.ADD_TO_EXISTING ->
-                appNavigator.navigateToAddToChecklistPicker(request.text)
-        }
+        if (destination == null) logger.info(ANALYSIS_TAG, "notification tap for $jobId: already delivered — no navigation")
+        return destination
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -190,6 +146,19 @@ class MainActivity : ComponentActivity() {
         )
         super.onCreate(savedInstanceState)
 
+        // Android 12+ by default takes the splash icon away before it reveals the window, so the
+        // cloud would blink on its way to the same cloud of SplashScreen.kt. A short dissolve of
+        // the whole splash view keeps it still, and only the words below it fade in.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            splashScreen.setOnExitAnimationListener { view ->
+                view.animate()
+                    .alpha(0f)
+                    .setDuration(SPLASH_DISSOLVE_MS)
+                    .withEndAction { view.remove() }
+                    .start()
+            }
+        }
+
         // Desk launcher widgets follow in-app edits. Started from the
         // first foreground only (idempotent per process), never from a background wake.
         startDeskWidgetSync()
@@ -204,24 +173,13 @@ class MainActivity : ComponentActivity() {
             fillId = DeskWidgetIntents.fillIdOf(intent),
         )
 
-        // Check for deep link in launch intent (cold start from notification)
-        extractDeepLinkChecklistId(intent)?.let { id ->
-            pendingChecklistId = id
-        }
-        // Cold start from an analysis-ready notification. No savedInstanceState guard needed: onOpen
-        // claims the delivery once, a re-delivered intent gets null and does nothing.
-        pendingAnalysisJobId = AnalysisNotificationIntents.jobIdFrom(intent)
+        // Launch from a notification or from the selection toolbar of another app.
+        arrivals.onCreate(intent, savedInstanceState)
         // Cold-start push tap: emit push_opened once. Guarded on savedInstanceState == null so a
         // config-change recreate (which re-delivers the same launch intent) never double-counts.
         if (savedInstanceState == null) {
             noteLaunchSource(intent)
             emitPushOpenedIfPresent(intent)
-        }
-
-        // Check for an ACTION_PROCESS_TEXT request (cold start from the selection toolbar).
-        // Navigation can't run until the NavController is ready, so stash and consume below.
-        extractProcessTextRequest(intent)?.let { request ->
-            pendingProcessText = request
         }
 
         // Cold start from a gallery App Link (app.gisti-ai.com/?g=create&template={slug}). The slug
@@ -251,6 +209,22 @@ class MainActivity : ComponentActivity() {
                 AppThemeMode.Light -> false
                 AppThemeMode.Dark -> true
                 AppThemeMode.System -> systemDark
+            }
+            // The next launch's system splash screen is drawn before the stored theme can be read,
+            // so the system has to be told ahead of time. Collected from the repository, not from
+            // themeMode above, whose initial Light is a placeholder.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                LaunchedEffect(themeRepository) {
+                    themeRepository.themeMode.distinctUntilChanged().collect { mode ->
+                        splashScreen.setSplashScreenTheme(
+                            when (mode) {
+                                AppThemeMode.Light -> R.style.Theme_Gisti_Splash_Light
+                                AppThemeMode.Dark -> R.style.Theme_Gisti_Splash_Dark
+                                AppThemeMode.System -> R.style.Theme_Gisti_Splash_System
+                            }
+                        )
+                    }
+                }
             }
             DisposableEffect(darkTheme) {
                 // The window background paints the cold-start frame and, under edge-to-edge,
@@ -338,27 +312,10 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Consume pending deep link after NavController is ready (cold start from notification)
-            LaunchedEffect(Unit) {
-                consumePendingChecklistId()?.let { id ->
-                    appNavigator.navigateToChecklistDetail(id)
-                    analyticsTracker.event(AnalyticsEvents.Reminder.NOTIFICATION_TAPPED, mapOf(
-                        "checklist_id" to id.toString()
-                    ))
-                }
-
-                // Consume pending ACTION_PROCESS_TEXT request (cold start from selection toolbar)
-                pendingProcessText?.let { request ->
-                    pendingProcessText = null
-                    routeProcessText(request)
-                }
-
-                // Consume a pending analysis-ready notification tap (cold start).
-                pendingAnalysisJobId?.let { jobId ->
-                    pendingAnalysisJobId = null
-                    openAnalysisResult(jobId)
-                }
-            }
+            // Each on its own: they wait for different screens, and none may hold another.
+            LaunchedEffect(Unit) { arrivals.openLists() }
+            LaunchedEffect(Unit) { arrivals.openAnalyses() }
+            LaunchedEffect(Unit) { arrivals.openSharedTexts() }
         }
     }
 
@@ -371,7 +328,7 @@ class MainActivity : ComponentActivity() {
         // follow the global Locale, not LocalConfiguration (Google issue 240191036) — don't stay
         // reverted. The staleness gate keeps a normal resume (no drift) from recomposing the tree.
         //
-        // On Android 33+ the language is persisted via LocaleManager (see persistAppLocale in
+        // On Android 33+ the language is persisted via LocaleManager (see syncWithSystem in
         // App.kt): the OS keeps our process locale correct across the billing round-trip, so by
         // the time we resume the locale is already restored, isAppLocaleOverrideStale() returns
         // false, and this block is a harmless no-op (the visible flash is gone there entirely).
@@ -393,21 +350,41 @@ class MainActivity : ComponentActivity() {
     /** Desk widget tap that opens a screen; `widget_opened` carries the destination instead of a list id. */
     private fun openWidgetDestination(destination: DeskWidgetIntents.Destination) {
         when (destination) {
-            DeskWidgetIntents.Destination.Today -> appNavigator.navigateToToday()
+            DeskWidgetIntents.Destination.Today -> openMyDay()
             DeskWidgetIntents.Destination.Calendar -> appNavigator.navigateToCalendar()
             DeskWidgetIntents.Destination.CapturePhoto -> openCapture(AnalyzeInputKind.PHOTO)
             DeskWidgetIntents.Destination.CapturePdf -> openCapture(AnalyzeInputKind.PDF)
             DeskWidgetIntents.Destination.CaptureLink -> openCapture(AnalyzeInputKind.WEB_LINK)
             // Not a widget tap: no widget_opened. A button of a notification does not dismiss it by itself.
             DeskWidgetIntents.Destination.MorningSummary -> {
-                androidx.core.app.NotificationManagerCompat.from(this).cancel(MorningSummary.NOTIFICATION_ID)
-                appNavigator.navigateToToday()
+                dismissMorningSummary()
+                openMyDay()
                 return
             }
+            DeskWidgetIntents.Destination.MorningSummaryInbox -> {
+                dismissMorningSummary()
+                openInbox()
+                return
+            }
+            DeskWidgetIntents.Destination.Inbox -> openInbox()
         }
         runCatching {
             analyticsTracker.event(AnalyticsEvents.Widget.OPENED, mapOf(WIDGET_PARAM_DESTINATION to destination.name))
         }.onFailure { logger.warning(WIDGET_TAG, "widget_opened report failed: ${it.message}") }
+    }
+
+    private fun dismissMorningSummary() {
+        androidx.core.app.NotificationManagerCompat.from(this).cancel(MorningSummary.NOTIFICATION_ID)
+    }
+
+    /** The shell opens it: which screen holds the Inbox depends on the layout, and on a cold start it is not up yet. */
+    private fun openInbox() {
+        shellLaunches.request(ShellLaunch.OpenInbox(fromOutside = true))
+    }
+
+    /** As [openInbox]: "My day" of the Calendar tab, or the Today screen of the classic layout. */
+    private fun openMyDay() {
+        shellLaunches.request(ShellLaunch.OpenMyDay)
     }
 
     /** When this cannot be found out, the list's own screen tells what is wrong. */
@@ -459,6 +436,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         widgetTap.toSave()?.let { outState.putString(STATE_WIDGET_TAP, it) }
+        arrivals.save(outState)
     }
 
     override fun onStop() {
@@ -522,6 +500,7 @@ class MainActivity : ComponentActivity() {
         const val RETENTION_TAG = "Retention"
         const val PUSH_TAG = "PushToken"
         const val ANALYSIS_TAG = "AnalysisJob"
+        const val SPLASH_DISSOLVE_MS = 150L
         const val WIDGET_TAG = "Widget"
         const val STATE_WIDGET_TAP = "desk_widget_tap"
         const val WIDGET_PARAM_DESTINATION = "destination"
@@ -534,29 +513,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         noteLaunchSource(intent)
-        // A push deep-link reuses ACTION_OPEN_CHECKLIST for navigation, so distinguish it from a
-        // LOCAL reminder tap — otherwise one push tap would inflate reminder_notification_tapped too.
-        val isPush = PushAnalytics.isPushIntent(intent)
-        // Warm start — NavController is already ready
-        extractDeepLinkChecklistId(intent)?.let { id ->
-            appNavigator.navigateToChecklistDetail(id)
-            if (!isPush) {
-                analyticsTracker.event(AnalyticsEvents.Reminder.NOTIFICATION_TAPPED, mapOf(
-                    "checklist_id" to id.toString()
-                ))
-            }
-        }
-        // Warm start from an analysis-ready notification — its own action, never ACTION_OPEN_CHECKLIST,
-        // so it is not counted as reminder_notification_tapped above.
-        AnalysisNotificationIntents.jobIdFrom(intent)?.let { jobId ->
-            lifecycleScope.launch { openAnalysisResult(jobId) }
-        }
+        // Warm start from a notification or from the selection toolbar of another app.
+        arrivals.onNewIntent(intent)
         // Warm start from a launcher widget: a screen or a list.
         widgetTap.onNewIntent(DeskWidgetIntents.destinationOf(intent), DeskWidgetIntents.checklistIdOf(intent), DeskWidgetIntents.fillIdOf(intent))
-        // Warm start from the ACTION_PROCESS_TEXT selection toolbar — navigate immediately.
-        extractProcessTextRequest(intent)?.let { request ->
-            routeProcessText(request)
-        }
         // Warm start from a gallery App Link — submit the slug; App.kt's collector re-fires on the
         // distinct value and invokes the create-from-template UseCase.
         submitGalleryDeepLinkIfPresent(intent)
@@ -577,12 +537,6 @@ class MainActivity : ComponentActivity() {
         analyticsTracker.event(AnalyticsEvents.Push.OPENED, PushAnalytics.paramsFromIntent(intent))
     }
 
-    private fun extractDeepLinkChecklistId(intent: Intent?): Long? {
-        if (intent?.action != ReminderReceiver.ACTION_OPEN_CHECKLIST) return null
-        val id = intent.getLongExtra(ReminderReceiver.EXTRA_NAVIGATE_CHECKLIST_ID, -1L)
-        return if (id != -1L) id else null
-    }
-
     /**
      * App Links entry for the SEO-gallery deep-link
      * `https://app.gisti-ai.com/?g=create&template={slug}`. The manifest claims the whole
@@ -599,7 +553,9 @@ class MainActivity : ComponentActivity() {
      * `getQueryParameter` percent-decodes and never throws on a malformed query.
      */
     private fun submitGalleryDeepLinkIfPresent(intent: Intent?) {
-        val uri = intent?.data ?: return
+        // Reopened from Recents: the same link again would create a second copy of the list.
+        if (intent == null || intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val uri = intent.data ?: return
         if (uri.getQueryParameter("g") != "create") return
         val slug = uri.getQueryParameter("template")?.takeIf { it.isNotBlank() } ?: return
         pendingGalleryDeepLink.submit(

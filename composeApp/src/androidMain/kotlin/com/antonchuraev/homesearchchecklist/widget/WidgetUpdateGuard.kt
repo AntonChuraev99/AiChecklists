@@ -4,7 +4,9 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast // review-rules:allow-toast-no-compose-surface
+import androidx.glance.appwidget.updateAll
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.widget.desk.updateAllDeskWidgets
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -57,6 +59,16 @@ internal suspend fun runWidgetUpdateGuarded(
     }
     return false
 }
+
+/**
+ * Draws the placed launcher widgets of both families anew after a change made outside the app's screens. Nothing is on
+ * the screen to say that it has failed: that is logged, and the system's own update comes within half an hour.
+ */
+internal suspend fun refreshLauncherWidgets(context: Context, logger: AppLogger?): Boolean =
+    runWidgetUpdateGuarded("LauncherWidgets", logger, onDegraded = {}) {
+        ChecklistWidget().updateAll(context)
+        updateAllDeskWidgets(context)
+    }
 
 /**
  * Posts a text toast from any thread.

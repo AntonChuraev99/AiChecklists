@@ -164,7 +164,10 @@ class RecordingToolCallDispatcher(
     private val outcome: DispatchOutcome,
     private val undoOutcome: DispatchOutcome = DispatchOutcome.Success("chat_undo_removed", listOf("item")),
     private val moveOutcome: DispatchOutcome = DispatchOutcome.Success("chat_dispatch_added_to", listOf("item", "list")),
+    private val unknownList: Boolean = false,
 ) : ToolCallDispatcher {
+    override suspend fun namesUnknownList(toolCall: ToolCall): Boolean = unknownList
+
     val dispatched = mutableListOf<ToolCall>()
 
     /** Every [undo] call, in order. */
@@ -202,8 +205,15 @@ class FakeClassifierApi(
     private val result: RemoteClassificationResult = RemoteClassificationResult.ServiceError,
 ) : ChatClassifierApiService {
     var callCount = 0
-    override suspend fun classify(userId: String, text: String, locale: ChatLocale): RemoteClassificationResult {
+    var lastListNames: List<String>? = null
+    override suspend fun classify(
+        userId: String,
+        text: String,
+        locale: ChatLocale,
+        listNames: List<String>?,
+    ): RemoteClassificationResult {
         callCount++
+        lastListNames = listNames
         return result
     }
 }
@@ -471,14 +481,19 @@ private class ParkedLayer1RoutingRepository(
     private val userDataRepository: UserDataRepository,
 ) : com.antonchuraev.homesearchchecklist.feature.aichat.api.repository.AiChatRepository {
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+    override suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean,
+        listNames: List<String>?,
+    ): IntentClassification {
         val layer1 = router.route(input, locale)
         if (!skipLayer1 && layer1.confidence >= LAYER_1_CONFIDENCE_THRESHOLD) return layer1
 
         val userId = userDataRepository.getUserData().userId
         if (userId.isBlank()) return layer1
 
-        return when (val remote = classifierApi.classify(userId, input, locale)) {
+        return when (val remote = classifierApi.classify(userId, input, locale, listNames)) {
             is RemoteClassificationResult.Success -> IntentClassification(
                 intent = remote.intent,
                 confidence = remote.confidence,

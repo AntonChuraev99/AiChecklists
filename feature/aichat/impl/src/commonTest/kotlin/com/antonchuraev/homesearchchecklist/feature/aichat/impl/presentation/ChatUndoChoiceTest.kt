@@ -77,7 +77,12 @@ internal class ScriptedAiChatRepository(
     var classifyCallCount = 0
     var agentStepCallCount = 0
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+    override suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean,
+        listNames: List<String>?,
+    ): IntentClassification {
         classifyCallCount++
         return classification
     }

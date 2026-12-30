@@ -3,6 +3,8 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.hints
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.home_hint_add
 import aichecklists.core.designsystem.generated.resources.home_hint_add_action
+import aichecklists.core.designsystem.generated.resources.home_hint_cloud
+import aichecklists.core.designsystem.generated.resources.home_hint_cloud_action
 import aichecklists.core.designsystem.generated.resources.home_hint_dismiss_a11y
 import aichecklists.core.designsystem.generated.resources.home_hint_phone
 import aichecklists.core.designsystem.generated.resources.home_hint_phone_action
@@ -150,6 +152,7 @@ private fun HomeHintUi.text(): String = stringResource(
         HomeHintId.Switch -> if (view == HomeView.Desk) Res.string.home_hint_switch_to_list else Res.string.home_hint_switch_to_widgets
         HomeHintId.Add -> Res.string.home_hint_add
         HomeHintId.Phone -> Res.string.home_hint_phone
+        HomeHintId.Cloud -> Res.string.home_hint_cloud
     },
 )
 
@@ -159,6 +162,7 @@ private fun HomeHintUi.action(): String = stringResource(
         HomeHintId.Switch -> Res.string.home_hint_switch_action
         HomeHintId.Add -> Res.string.home_hint_add_action
         HomeHintId.Phone -> Res.string.home_hint_phone_action
+        HomeHintId.Cloud -> Res.string.home_hint_cloud_action
     },
 )
 

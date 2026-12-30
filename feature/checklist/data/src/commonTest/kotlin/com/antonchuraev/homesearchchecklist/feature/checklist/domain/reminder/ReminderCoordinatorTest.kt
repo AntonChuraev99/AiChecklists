@@ -30,6 +30,20 @@ import kotlinx.datetime.TimeZone
  */
 class ReminderCoordinatorTest {
 
+    /** A task that already rang, moved to start on the 1st of January, has rung by the new schedule not once. */
+    @Test
+    fun setItemReminder_aStartPutOff_beginsTheCountAnew_aNewHourKeepsIt() = runTest {
+        val rang = ChecklistFillItem(text = "Water", checked = false).withRepeatRule(daily, 9 * 60, today0900).withRepeatAdvanced(today0900, 5)
+        val fill = ChecklistFill(id = 70L, checklistId = 7L, name = "", items = listOf(rang))
+        suspend fun countFrom(startIso: String?) = coordinator.setItemReminder(
+            7L, fill, rang, reminderAt = null, repeatRule = daily, repeatTimeOfDayMinutes = 10 * 60, fullScreen = false,
+            repeatStartAt = startIso?.let(::millis),
+        ).repeatOccurrenceCount
+        assertEquals(0, countFrom("2027-01-01T10:00:00Z"))
+        assertEquals(5, countFrom("2026-12-11T10:00:00Z"))
+        assertEquals(5, countFrom(null))
+    }
+
     private val log = mutableListOf<String>()
     private val repository = RecordingRepository(log)
     private val scheduler = RecordingScheduler(log)
@@ -42,22 +56,152 @@ class ReminderCoordinatorTest {
     private val tomorrow0700 = Instant.parse("2026-12-12T07:00:00Z").toEpochMilliseconds()
     private val daily = ReminderRepeatRule(type = RepeatType.DAILY)
 
+    // ── A series switched off and on again ─────────────────────────────────
+
+    /** Today is the 11th; none of the three may move to it. */
+    @Test
+    fun putItemSeriesBack_keepsTheDayOfTheRule_andArmsIt() = runTest {
+        val cases = mapOf(
+            ReminderRepeatRule(type = RepeatType.MONTHLY) to "2027-01-01T09:00:00Z",
+            ReminderRepeatRule(type = RepeatType.YEARLY) to "2027-05-20T09:00:00Z",
+            ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 2) to "2026-12-22T09:00:00Z",
+        )
+        for ((rule, nextIso) in cases) {
+            val off = ChecklistFillItem(text = "Pay the rent", checked = false)
+            val series = off.withRepeatRule(rule, 9 * 60, millis(nextIso))
+                .withRepeatAdvanced(nextAt = millis(nextIso), newCount = 4)
+                .withReminderAt(tomorrow0700)
+                .withReminderFullScreen(true)
+            log.clear()
+            val written = coordinator.putItemSeriesBack(7L, ChecklistFill(id = 70L, checklistId = 7L, name = "", items = listOf(off)), off, series)
+
+            assertEquals(series, written, "$rule")
+            assertEquals(
+                listOf("alarm.scheduleItemReminder(7,70,${off.id},$tomorrow0700)", "alarm.scheduleItemRepeat(7,70,${off.id},${millis(nextIso)})"),
+                log.filter { it.startsWith("alarm.schedule") },
+                "$rule",
+            )
+        }
+    }
+
+    @Test
+    fun putItemSeriesBack_passedOccurrence_goesOnByTheRule() = runTest {
+        val off = ChecklistFillItem(text = "Pay the rent", checked = false)
+        val passed = Instant.parse("2026-12-11T07:30:00Z").toEpochMilliseconds()
+        val series = off.withRepeatRule(ReminderRepeatRule(type = RepeatType.MONTHLY), 9 * 60, passed)
+        val written = coordinator.putItemSeriesBack(7L, ChecklistFill(id = 70L, checklistId = 7L, name = "", items = listOf(off)), off, series)
+        assertEquals(millis("2027-01-11T07:30:00Z"), written.repeatNextAt)
+        assertEquals("alarm.scheduleItemRepeat(7,70,${off.id},${written.repeatNextAt})", log.last())
+    }
+
     // ── firstRepeatTriggerAt ───────────────────────────────────────────────
 
     @Test
     fun firstRepeatTrigger_timeStillAhead_isToday() {
-        assertEquals(today0900, firstRepeatTriggerAt(9 * 60, now, TimeZone.UTC))
+        assertEquals(today0900, firstRepeatTriggerAt(daily, 9 * 60, now, TimeZone.UTC))
     }
 
     @Test
     fun firstRepeatTrigger_timeAlreadyPast_isTomorrow() {
-        assertEquals(tomorrow0700, firstRepeatTriggerAt(7 * 60, now, TimeZone.UTC))
+        assertEquals(tomorrow0700, firstRepeatTriggerAt(daily, 7 * 60, now, TimeZone.UTC))
     }
 
     @Test
     fun firstRepeatTrigger_exactlyNow_isTomorrow_neverAPastAlarm() {
         val tomorrow0800 = Instant.parse("2026-12-12T08:00:00Z").toEpochMilliseconds()
-        assertEquals(tomorrow0800, firstRepeatTriggerAt(8 * 60, now, TimeZone.UTC))
+        assertEquals(tomorrow0800, firstRepeatTriggerAt(daily, 8 * 60, now, TimeZone.UTC))
+    }
+
+    // ── First occurrence of a rule with week days (2026-12-11 is a Friday) ──
+
+    private val weekdays = ReminderRepeatRule(type = RepeatType.WEEKLY, weekDays = setOf(1, 2, 3, 4, 5))
+    private val monThu = ReminderRepeatRule(type = RepeatType.WEEKLY, weekDays = setOf(1, 4))
+
+    private fun millis(iso: String): Long = Instant.parse(iso).toEpochMilliseconds()
+
+    private suspend fun firstOccurrence(
+        rule: ReminderRepeatRule,
+        nowIso: String,
+        minutes: Int = 9 * 60,
+        zone: TimeZone = TimeZone.UTC,
+    ): Long = ReminderCoordinator(repository, scheduler, now = { Instant.parse(nowIso) }, timeZone = { zone })
+        .setChecklistRepeat(7L, rule, minutes)
+
+    @Test
+    fun firstOccurrence_weekdays_fridayEvening_isMonday() = runTest {
+        assertEquals(millis("2026-12-14T09:00:00Z"), firstOccurrence(weekdays, "2026-12-11T20:00:00Z"))
+        assertEquals("alarm.scheduleRepeat(7,${millis("2026-12-14T09:00:00Z")})", log.last())
+    }
+
+    @Test
+    fun firstOccurrence_monThu_onFriday_isMonday() = runTest {
+        assertEquals(millis("2026-12-14T09:00:00Z"), firstOccurrence(monThu, "2026-12-11T20:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_weekdays_saturdayMorning_isMonday_thoughTheTimeIsStillAhead() = runTest {
+        assertEquals(millis("2026-12-14T09:00:00Z"), firstOccurrence(weekdays, "2026-12-12T07:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_matchingDayWithTimeAhead_isToday() = runTest {
+        assertEquals(today0900, firstOccurrence(weekdays, "2026-12-11T08:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_exactlyNowOnAMatchingDay_isTheNextMatchingDay() = runTest {
+        // Monday 09:00 sharp: Monday's slot is not "ahead", the next one is Thursday.
+        assertEquals(millis("2026-12-17T09:00:00Z"), firstOccurrence(monThu, "2026-12-14T09:00:00Z"))
+    }
+
+    @Test
+    fun firstOccurrence_theDayIsTheUsersDay_notTheUtcOne() = runTest {
+        // Friday 20:00 UTC is already Saturday 05:00 in Tokyo: the next weekday there is Monday.
+        assertEquals(
+            millis("2026-12-14T00:00:00Z"),
+            firstOccurrence(weekdays, "2026-12-11T20:00:00Z", zone = TimeZone.of("Asia/Tokyo")),
+        )
+        // Saturday 02:00 UTC is still Friday 18:00 in Los Angeles: 20:00 today is a weekday slot.
+        assertEquals(
+            millis("2026-12-12T04:00:00Z"),
+            firstOccurrence(
+                weekdays,
+                "2026-12-12T02:00:00Z",
+                minutes = 20 * 60,
+                zone = TimeZone.of("America/Los_Angeles"),
+            ),
+        )
+    }
+
+    @Test
+    fun firstOccurrence_everyOtherWeek_startsOnTheNearestChosenDay() = runTest {
+        // The interval counts from the first occurrence, as it does for "every 3 days".
+        assertEquals(
+            millis("2026-12-14T09:00:00Z"),
+            firstOccurrence(monThu.copy(interval = 2), "2026-12-11T20:00:00Z"),
+        )
+    }
+
+    @Test
+    fun firstOccurrence_weeklyWithoutDays_staysTodayOrTomorrow() = runTest {
+        val weekly = ReminderRepeatRule(type = RepeatType.WEEKLY)
+        assertEquals(millis("2026-12-12T09:00:00Z"), firstOccurrence(weekly, "2026-12-11T20:00:00Z"))
+    }
+
+    @Test
+    fun itemRepeat_weekdays_fridayEvening_isWrittenAndArmedForMonday() = runTest {
+        val task = ChecklistFillItem(text = "Stand-up", checked = false)
+        val monday = millis("2026-12-14T09:00:00Z")
+
+        val written = ReminderCoordinator(
+            repository, scheduler, now = { Instant.parse("2026-12-11T20:00:00Z") }, timeZone = { TimeZone.UTC },
+        ).setItemReminder(
+            7L, fillOf(task), task,
+            reminderAt = null, repeatRule = weekdays, repeatTimeOfDayMinutes = 9 * 60, fullScreen = false,
+        )
+
+        assertEquals(monday, written.repeatNextAt)
+        assertEquals("alarm.scheduleItemRepeat(7,70,${task.id},$monday)", log.last())
     }
 
     // ── Checklist level ────────────────────────────────────────────────────
@@ -336,6 +480,47 @@ class ReminderCoordinatorTest {
         assertEquals(false, repository.lastFill!!.items.single().alarmEnabled)
         assertFalse(log.any { it.startsWith("alarm.schedule") })
     }
+
+    // ── Item: move the one-time date ───────────────────────────────────────
+
+    @Test
+    fun movingTheDate_leavesTheRepeatAndItsAlarmAlone() = runTest {
+        val task = dated().withReminderAt(1_000L)
+        val other = ChecklistFillItem(text = "Other", checked = true)
+
+        val written = coordinator.moveItemDate(7L, fillOf(task, other), task.id, oneShotAhead)
+
+        assertEquals(dated().copyDatesTo(task), written)
+        assertEquals(listOf(written, other), repository.lastFill!!.items)
+        assertEquals(
+            listOf(
+                "alarm.cancelItemReminder(7,70,${task.id})",
+                "repo.updateFill(70)",
+                "alarm.scheduleItemReminder(7,70,${task.id},$oneShotAhead)",
+            ),
+            log,
+        )
+    }
+
+    @Test
+    fun movingBackToAPastDate_orToNone_armsNothing() = runTest {
+        val task = dated()
+
+        assertEquals(1_000L, coordinator.moveItemDate(7L, fillOf(task), task.id, 1_000L)?.reminderAt)
+        assertNull(coordinator.moveItemDate(7L, fillOf(task), task.id, null)?.reminderAt)
+
+        assertFalse(log.any { it.startsWith("alarm.schedule") })
+    }
+
+    @Test
+    fun movingTheDateOfAMissingTask_writesNothing() = runTest {
+        assertNull(coordinator.moveItemDate(7L, fillOf(dated()), "gone", oneShotAhead))
+        assertEquals(emptyList(), log)
+    }
+
+    /** [task] with the date and the repeat of the receiver. */
+    private fun ChecklistFillItem.copyDatesTo(task: ChecklistFillItem) =
+        task.withRepeatRule(repeatRule!!, repeatTimeOfDayMinutes!!, repeatNextAt!!).withReminderAt(reminderAt)
 
     @Test
     fun disarmItemIfActive_skipsTaskWithoutReminder() {

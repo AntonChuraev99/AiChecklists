@@ -2,8 +2,6 @@ package com.antonchuraev.homesearchchecklist.navigation
 
 import com.antonchuraev.homesearchchecklist.activation.formatReminderClock
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledge
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
-import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.SyncState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
@@ -16,11 +14,6 @@ internal data class OverviewState(
     val plan: OverviewPlan,
     val morning: OverviewMorning?,
     val widgets: Boolean,
-    /** Null while nothing keeps the call's speech speed, see [VoiceSpeedSetting]. */
-    val voiceSlower: Boolean?,
-    val language: AppLanguage?,
-    val theme: AppThemeMode?,
-    val dynamicColor: Boolean,
     val telegramConnected: Boolean,
     val versionName: String,
 )
@@ -29,7 +22,7 @@ internal data class OverviewAccount(val email: String, val displayName: String?)
 
 internal data class OverviewMorning(val onMinutes: Int?, val chosenMinutes: Int)
 
-/** The line over the title. */
+/** Said in the account sheet; [Failed] also gets a row of its own on the page. */
 internal enum class OverviewSync { SignedOut, Synced, Syncing, Failed }
 
 /** Null = signed in, but sync has not started: nothing true can be said yet. */

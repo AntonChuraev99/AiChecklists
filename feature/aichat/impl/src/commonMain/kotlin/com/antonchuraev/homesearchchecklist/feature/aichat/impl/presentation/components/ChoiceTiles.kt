@@ -1,6 +1,10 @@
 package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.components
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.items_count
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -30,12 +34,17 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMark
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectMarkInline
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppChatColors
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatChoice
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceAction
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceOption
+import org.jetbrains.compose.resources.pluralStringResource
 
 /**
  * A choice that asks the user something ("Which list?", the assistant's own answer options), as
@@ -146,6 +155,83 @@ private fun ChoiceTile(
             }
         }
     }
+}
+
+/**
+ * The lists to choose from, one white group: the mark, the name, how many items. Two lists of the same name
+ * are told apart by the date under it. Tap = the answer runs at once: that row shows progress, the others
+ * fade and stop taking taps.
+ */
+@Composable
+internal fun ListOptionGroup(
+    options: List<ChoiceOption>,
+    executingId: String?,
+    executingLabel: String,
+    onSelect: (String) -> Unit,
+) {
+    // Large text: beside the count a name would break inside its words.
+    val countBelow = LocalDensity.current.fontScale >= 1.5f
+    Column {
+        options.forEachIndexed { index, option ->
+            val isRunning = executingId == option.id
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .groupSegment(groupPositionOf(index, options.size), AppChatColors.raised())
+                    .clickable(enabled = executingId == null, role = Role.Button) { onSelect(option.id) }
+                    .testTag("chat_choice_tile_${option.id}")
+                    .heightIn(min = 56.dp)
+                    .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingSm)
+                    .alpha(if (executingId == null || isRunning) 1f else 0.38f),
+            ) {
+                Box(modifier = Modifier.size(ProjectMarkDefaults.TabSize), contentAlignment = Alignment.Center) {
+                    if (isRunning) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    } else {
+                        ProjectMark(
+                            colorIndex = option.colorIndex,
+                            emoji = option.emoji,
+                            autoKey = option.seedId ?: index.toLong(),
+                            size = ProjectMarkDefaults.TabSize,
+                            plainWhenUnset = true,
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (isRunning) executingLabel else option.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    option.detail?.takeIf { !isRunning }?.let { OptionCaption(it) }
+                    if (countBelow && !isRunning) option.countText()?.let { OptionCaption(it) }
+                }
+                if (!countBelow && !isRunning) option.countText()?.let { OptionCaption(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChoiceOption.countText(): String? =
+    itemCount?.let { pluralStringResource(Res.plurals.items_count, it, it) } ?: meta
+
+@Composable
+private fun OptionCaption(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+    )
 }
 
 private val TileGap = 8.dp

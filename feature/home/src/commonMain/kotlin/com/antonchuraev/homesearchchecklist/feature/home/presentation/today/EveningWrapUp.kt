@@ -27,12 +27,18 @@ data class EveningState(
     val wrapUp: WrapUpState? = null,
     /** Non-null while "Good night" is open. */
     val night: NightState? = null,
+    /** False = not read yet: [leftCount] says nothing. */
+    val loaded: Boolean = false,
 )
 
 @Immutable
 data class WrapUpState(val tasks: List<EveningTask>, val saving: Boolean = false, val failed: Boolean = false)
 
-/** @property tomorrow the first timed task of tomorrow. */
+/**
+ * @property tomorrow the first timed task of tomorrow.
+ * @property asksSummary the switch is offered while [summary] is off. False on a day that has had its question about
+ *   tomorrow, and after "No need": the night only tells then.
+ */
 @Immutable
 data class NightState(
     val doneToday: Int = 0,
@@ -41,6 +47,7 @@ data class NightState(
     val dropped: Int = 0,
     val undo: NightUndo = NightUndo.None,
     val summary: NightSummary? = null,
+    val asksSummary: Boolean = true,
 )
 
 /** [Available] while the choices just applied can be taken back. */

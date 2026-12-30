@@ -113,6 +113,8 @@ interface ChecklistRepository {
      * rows are matched by the stable `templateItemId` link, falling back to text only for legacy
      * fill rows without a link (so a same-text sibling whose fill row was NOT checked is preserved).
      *
+     * A done repeating task that comes back stays (`ChecklistFillItem.isDoneForGood`).
+     *
      * Backs both the detail-screen "delete completed items" overflow action and the chat
      * `clear_completed_items` tool. Default no-op returning 0 so the many inline test fakes need not
      * override it; the real [com.antonchuraev.homesearchchecklist.feature.checklist.data.repository.ChecklistRepositoryImpl]
@@ -235,7 +237,8 @@ interface ChecklistRepository {
      *
      * Checklist-level: [Checklist.reminderAt] or [Checklist.repeatNextAt] in range.
      * Per-item: [ChecklistFillItem.reminderAt] or [ChecklistFillItem.repeatNextAt] in range;
-     * checked items are left out.
+     * a checked item is left out, except for the later days on which its repeat will have opened it
+     * again (`ChecklistFillItem.nextRoundAt`): "nothing tomorrow" would be wrong.
      *
      * Emits a new list whenever the underlying checklists **or fills** change — including while a
      * screen stays subscribed. The Today and Calendar tabs capture tasks into a list they are already
@@ -253,9 +256,8 @@ interface ChecklistRepository {
      * [observeRemindersInRange] plus the tasks that are already done (`isDone = true`), for a calendar
      * that keeps them on their day.
      *
-     * A done one-shot is on its own date. A done REPEATING task gives one entry, the occurrence it was
-     * ticked at: its series stands still until it is unticked, so later days would promise something
-     * that will not ring.
+     * A done one-shot is on its own date. A done REPEATING task is done on the day it was ticked, and
+     * its later occurrences are undone: it comes back on them.
      *
      * The default body exists only for test doubles and has no done tasks.
      */
@@ -339,6 +341,17 @@ interface ChecklistRepository {
         if (changed != item) updateFillLocalOnlyFromAlarm(fill.copy(items = fill.items.map { if (it.id == itemId) changed else it }))
         return changed
     }
+
+    /**
+     * Opens the done repeating tasks whose next day has come (`ChecklistFillItem.reopenedIfDue`), in all fills of the
+     * live lists. LOCAL ONLY like [updateFillLocalOnlyFromAlarm]: every device comes to the same result from the same
+     * row, so there is nothing to send, and nothing of another device to overwrite. Safe to call at any time.
+     *
+     * @return whether a task was opened.
+     *
+     * The default body exists ONLY for test doubles and opens nothing.
+     */
+    suspend fun reopenDoneRepeats(nowMillis: Long): Boolean = false
 
     suspend fun deleteFill(fill: ChecklistFill)
 

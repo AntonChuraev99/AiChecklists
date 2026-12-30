@@ -12,10 +12,12 @@ package com.antonchuraev.homesearchchecklist.feature.paywall.domain.model
  * @param credits  AI credit balance. Server truth, mirrored into DataStore by the Firestore listener.
  * @param isPremium Resolved by [com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.isPremiumUser]
  *   — RevenueCat entitlement OR the Firestore flag, never one of the two alone.
+ * @param isBalanceKnown false until the wallet has been read once: a default 0 is not a balance.
  */
 data class CreditsBadge(
     val credits: Int,
     val isPremium: Boolean,
+    val isBalanceKnown: Boolean = true,
 ) {
     companion object {
         /**

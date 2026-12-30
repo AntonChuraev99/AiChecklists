@@ -30,11 +30,11 @@ class DeskDatastoreImplsTest {
 
     @Test
     fun resolve_storedValueWins_andIsNotRewritten() = runTest {
-        val store = InMemoryStore().apply { put(stringPreferencesKey(KEY_HOME_VIEW), HOME_VIEW_INBOX) }
+        val store = InMemoryStore().apply { put(stringPreferencesKey(KEY_HOME_VIEW), HOME_VIEW_DESK) }
         val repo = HomeViewPrefsRepositoryImpl(ds(store, testScheduler), Logger())
-        // Onboarding not passed would mean "desk" for a new install — the stored choice still wins.
+        // The default is the list for everyone — the stored desk still wins.
         val result = repo.resolveHomeView(isOnboardingPassed = false)
-        assertEquals(HOME_VIEW_INBOX, result.view)
+        assertEquals(HOME_VIEW_DESK, result.view)
         assertEquals(HomeViewResolveReason.Stored, result.reason)
     }
 
@@ -50,10 +50,10 @@ class DeskDatastoreImplsTest {
     }
 
     @Test
-    fun resolve_absentAndNotPassed_isANewInstall_desk() = runTest {
+    fun resolve_absentAndNotPassed_isANewInstall_inbox() = runTest {
         val repo = HomeViewPrefsRepositoryImpl(ds(InMemoryStore(), testScheduler), Logger())
         val result = repo.resolveHomeView(isOnboardingPassed = false)
-        assertEquals(HOME_VIEW_DESK, result.view)
+        assertEquals(HOME_VIEW_INBOX, result.view)
         assertEquals(HomeViewResolveReason.NewInstall, result.reason)
         assertTrue(result.persisted)
     }
@@ -63,7 +63,7 @@ class DeskDatastoreImplsTest {
         val logger = Logger()
         val repo = HomeViewPrefsRepositoryImpl(AppDatastore(ReadOnlyStore(), StandardTestDispatcher(testScheduler)), logger)
         val result = repo.resolveHomeView(isOnboardingPassed = false)
-        assertEquals(HOME_VIEW_DESK, result.view)
+        assertEquals(HOME_VIEW_INBOX, result.view)
         assertFalse(result.persisted)
         assertEquals(1, logger.errors)
     }

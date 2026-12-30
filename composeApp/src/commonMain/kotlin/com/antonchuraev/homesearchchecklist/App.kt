@@ -14,10 +14,21 @@ import androidx.navigation3.ui.NavDisplay
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthRepository
 import com.antonchuraev.homesearchchecklist.core.auth.api.GoogleAuthState
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.LocalLateReminderSettings
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateChecklistFromGalleryTemplateUseCase
 import com.antonchuraev.homesearchchecklist.feature.create.domain.usecase.CreateWeeklyChecklistUseCase
+import com.antonchuraev.homesearchchecklist.deeplink.GalleryLists
 import com.antonchuraev.homesearchchecklist.deeplink.PendingGalleryDeepLink
 import com.antonchuraev.homesearchchecklist.deeplink.handleGalleryDeepLink
+import com.antonchuraev.homesearchchecklist.deeplink.openListsFromGalleryLinks
+import com.antonchuraev.homesearchchecklist.deeplink.openPaywallsFromGalleryLinks
+import com.antonchuraev.homesearchchecklist.core.common.api.onboardingCompletedByLink
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAskHost
+import com.antonchuraev.homesearchchecklist.feature.user.domain.usecase.CompleteOnboardingUseCase
 import com.antonchuraev.homesearchchecklist.csat.CsatBottomSheet
 import com.antonchuraev.homesearchchecklist.csat.CsatIntent
 import com.antonchuraev.homesearchchecklist.csat.CsatViewModel
@@ -26,11 +37,14 @@ import com.antonchuraev.homesearchchecklist.aichat.ReminderPermissionHost
 import com.antonchuraev.homesearchchecklist.appupdate.AppUpdateLauncher
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SessionCoordinator
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.session.SignInOutcome
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguageSync
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppThemeMode
+import com.antonchuraev.homesearchchecklist.core.datastore.api.CaptureHandoffRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ThemeRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeOffer
 import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
+import com.antonchuraev.homesearchchecklist.navigation.onboardingPathSlots
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -39,10 +53,8 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBott
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppLocaleEnvironment
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.customAppLocale
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.persistAppLocale
 import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
-import com.antonchuraev.homesearchchecklist.settings.presentation.SettingsScreen
 import com.antonchuraev.homesearchchecklist.feature.updatefeed.presentation.components.WidgetInstructionOverlay
 import com.antonchuraev.homesearchchecklist.navigation.AdaptiveNavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.DrawerDestination
@@ -63,6 +75,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskE
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileBinding
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskWidgetPinner
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeView
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeTabRoute
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintJournal
@@ -70,9 +83,12 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.Home
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskSyncEventRelay
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsRoute
 import com.antonchuraev.homesearchchecklist.navigation.OverviewScreen
+import com.antonchuraev.homesearchchecklist.navigation.SettingsEntry
 import com.antonchuraev.homesearchchecklist.navigation.V2ChatDockOverlay
 import com.antonchuraev.homesearchchecklist.navigation.chatDockKeepExpanded
 import com.antonchuraev.homesearchchecklist.navigation.rememberShellHostedNav
+import com.antonchuraev.homesearchchecklist.navigation.showCalendarTab
+import com.antonchuraev.homesearchchecklist.navigation.trimToInboxRoot
 import com.antonchuraev.homesearchchecklist.navigation.V2Destination
 import com.antonchuraev.homesearchchecklist.navigation.V2NavigationShell
 import com.antonchuraev.homesearchchecklist.navigation.V2ShellMetrics
@@ -317,6 +333,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.ReminderTarget
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.NotificationsBannerSession
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.antonchuraev.homesearchchecklist.activation.WidgetPromoSheet
 import com.antonchuraev.homesearchchecklist.feature.onboarding.isWidgetSupported
 import kotlinx.datetime.plus
@@ -334,10 +351,12 @@ import aichecklists.core.designsystem.generated.resources.voice_call_snackbar_ca
 import org.jetbrains.compose.resources.getString
 import org.koin.core.qualifier.named
 import org.koin.compose.KoinContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.map
 import org.koin.compose.koinInject
 import com.antonchuraev.homesearchchecklist.navigation.handOverToChat
 import aichecklists.core.designsystem.generated.resources.desk_msg_pinned
+import aichecklists.core.designsystem.generated.resources.onboarding_signed_in_lists
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.context.GlobalContext
 
@@ -390,23 +409,30 @@ fun App() {
         }
 
         val languageRepository: LanguageRepository = remember { koin.get<LanguageRepository>() }
+        val languageSync: AppLanguageSync = remember { koin.get<AppLanguageSync>() }
         // Collect the language DIRECTLY — do NOT use collectAsStateWithLifecycle(initialValue = …).
         // An initialValue placeholder caused an infinite Activity-recreate loop on Android 33+:
         // each (re)composition first sees the placeholder (System → empty LocaleList) and only then
-        // the real value (e.g. English → [en]). Because persistAppLocale() → setApplicationLocales()
+        // the real value (e.g. English → [en]). Because syncWithSystem() → setApplicationLocales()
         // RECREATES the Activity, the placeholder and the real value kept flipping the system locale
         // [] ↔ [en], each flip triggering another recreate → it never settled. A raw Flow collect
-        // emits the real DataStore value first, so persistAppLocale converges after at most one
-        // (migration) recreate; distinctUntilChanged drops duplicate emissions within a session.
+        // emits the real value first — the person's latest choice, made here or in the system settings —
+        // and syncWithSystem writes to the system only a choice made HERE, so it converges after at most one
+        // recreate; distinctUntilChanged drops duplicate emissions within a session.
         LaunchedEffect(Unit) {
             languageRepository.language.distinctUntilChanged().collect { lang ->
+                // Android 33+: the system per-app language follows a choice made in the app, and the other way
+                // round (no-op elsewhere). First: what "System" means below is read from the system.
+                runCatching { languageSync.syncWithSystem() }.onFailure { e ->
+                    if (e is CancellationException) throw e
+                    logger.error("Language", "syncing the app language with the system failed: ${e.message}", e)
+                }
                 customAppLocale = lang.tag    // drives Compose string resources immediately (all platforms)
-                persistAppLocale(lang.tag)    // Android 33+: durable system per-app locale (no-op elsewhere)
             }
         }
         // Two complementary layers protect the chosen language against the Google Play
         // Billing sheet resetting the process-global Locale.getDefault():
-        //  • Android 33+ — persistAppLocale() hands the locale to the OS, which keeps our
+        //  • Android 33+ — syncWithSystem() hands the locale to the OS, which keeps our
         //    process locale correct across the whole billing round-trip → no flash at all.
         //  • Android <33 — no system per-app-locale API, so MainActivity.onResume re-asserts
         //    synchronously before the next frame. That kills the "stuck in device language
@@ -519,6 +545,9 @@ fun App() {
         AppTheme(darkTheme = darkTheme, dynamicColor = dynamicColor) {
             AppLocaleEnvironment {
             val snackbarHostState = remember { SnackbarHostState() }
+            // Created here, before onboarding can end: that is how it knows the first launch.
+            val exactAlarmAsk: ExactAlarmAsk = koinInject()
+            val fullScreenAsk: FullScreenAsk = koinInject()
             val feedbackThanksMessage = stringResource(Res.string.feedback_thanks_message)
             LaunchedEffect(csatState.showFeedbackThanks) {
                 if (csatState.showFeedbackThanks) {
@@ -548,24 +577,71 @@ fun App() {
             // (a LaunchedEffect body is not) — see GalleryDeepLinkFunnelTest.
             val pendingGalleryDeepLink: PendingGalleryDeepLink = koinInject()
             val createFromGalleryUseCase: CreateChecklistFromGalleryTemplateUseCase = koinInject()
+            val galleryLists: GalleryLists = koinInject()
             val analyticsTracker: AnalyticsTracker = koinInject()
+            val completeOnboardingUseCase: CompleteOnboardingUseCase = koinInject()
             val galleryNotFoundMessage = stringResource(Res.string.gallery_deeplink_not_found)
             val galleryErrorMessage = stringResource(Res.string.gallery_deeplink_error)
+            // Every Activity instance collects these holders, the stopped ones too: an arrival waits for a
+            // visible one, and ArrivalGate gives it to one of them.
+            val arrivalLifecycle = LocalLifecycleOwner.current.lifecycle
+            val awaitVisible: suspend () -> Unit = {
+                arrivalLifecycle.currentStateFlow.first { it.isAtLeast(Lifecycle.State.STARTED) }
+            }
             LaunchedEffect(Unit) {
-                pendingGalleryDeepLink.pending.collect { link ->
-                    if (link == null || link.slug.isBlank()) return@collect
+                pendingGalleryDeepLink.handleEach(awaitVisible) { link ->
                     handleGalleryDeepLink(
                         link = link,
                         pending = pendingGalleryDeepLink,
                         analyticsTracker = analyticsTracker,
-                        createFromGallery = { slug -> createFromGalleryUseCase(slug) },
-                        onCreated = { checklistId ->
-                            navigator.navigateToChecklistDetail(checklistId, clearBackStack = true)
+                        createFromGallery = { slug ->
+                            createFromGalleryUseCase(slug) { checklistId ->
+                                persisted(checklistId)
+                                galleryLists.remember(slug, checklistId)
+                            }
                         },
-                        showNotFoundMessage = { snackbarHostState.showSnackbar(galleryNotFoundMessage) },
-                        showErrorMessage = { snackbarHostState.showSnackbar(galleryErrorMessage) },
+                        findExisting = galleryLists::find,
+                        isLimitReached = galleryLists::isFreeLimitReached,
+                        onLimitReached = pendingGalleryDeepLink::offerPaywall,
+                        // Only recorded: the splash still replaces the stack after this.
+                        onCreated = pendingGalleryDeepLink::offerList,
+                        // Not awaited: the splash waits for the link to be consumed, not for a snackbar.
+                        showNotFoundMessage = { launch { snackbarHostState.showSnackbar(galleryNotFoundMessage) } },
+                        showErrorMessage = { launch { snackbarHostState.showSnackbar(galleryErrorMessage) } },
                     )
                 }
+            }
+            LaunchedEffect(Unit) {
+                openListsFromGalleryLinks(
+                    pending = pendingGalleryDeepLink,
+                    awaitScreen = {
+                        awaitVisible()
+                        navigator.awaitShellOrOnboarding()
+                    },
+                    leaveOnboarding = {
+                        navigator.leaveOnboarding(
+                            report = analyticsTracker::onboardingCompletedByLink,
+                            complete = { completeOnboardingUseCase() },
+                            logger = logger,
+                        )
+                    },
+                    openList = { navigator.navigateToChecklistDetail(it, clearBackStack = true) },
+                )
+            }
+            LaunchedEffect(Unit) {
+                openPaywallsFromGalleryLinks(
+                    pending = pendingGalleryDeepLink,
+                    awaitScreen = {
+                        awaitVisible()
+                        navigator.awaitShellOrOnboarding()
+                    },
+                    openPaywall = {
+                        // A second tap on a link over the open paywall must not stack another one.
+                        if (navigator.backStack.lastOrNull() !is AppNavRoute.Paywall) {
+                            navigator.navigateToPaywall(source = "gallery_link_limit")
+                        }
+                    },
+                )
             }
 
             // ── Telegram screen + bot sign-in link (app.gisti-ai.com/?tg_link=<token>) ──────
@@ -597,8 +673,7 @@ fun App() {
             val telegramLinkRepository: TelegramLinkRepository = koinInject()
             LaunchedEffect(Unit) {
                 val telegramAuthPhase = telegramAuthPhaseFlow(googleAuthRepository, userDataRepository)
-                pendingTelegramLink.pending.collect { token ->
-                    if (token.isNullOrBlank()) return@collect
+                pendingTelegramLink.handleEach(awaitVisible) { token ->
                     handleTelegramLinkClaim(
                         token = token,
                         pending = pendingTelegramLink,
@@ -613,12 +688,15 @@ fun App() {
                         openTelegramScreen = {
                             openTelegramScreen(AnalyticsEvents.Telegram.SCREEN_SOURCE_DEEP_LINK)
                         },
+                        // Not awaited: the next token must not wait for this snackbar to go.
                         showSnackbar = { message ->
-                            val withDuration = resolveTelegramSnackbar(message)
-                            snackbarHostState.showSnackbar(
-                                message = withDuration.text,
-                                duration = withDuration.duration,
-                            )
+                            launch {
+                                val withDuration = resolveTelegramSnackbar(message)
+                                snackbarHostState.showSnackbar(
+                                    message = withDuration.text,
+                                    duration = withDuration.duration,
+                                )
+                            }
                         },
                     )
                 }
@@ -1469,6 +1547,9 @@ fun App() {
             // and a second tap on the same tab would emit the same value and do nothing.
             var v2InboxHomeSignal by remember { mutableIntStateOf(0) }
 
+            // The Calendar tab must show its "My day" page, whichever one it was left on. The screen spends it.
+            var openMyDayPage by remember { mutableStateOf(false) }
+
             // The v2 Ask pill's mic: open the chat dock ALREADY RECORDING. Pass it to
             // V2NavigationShell as `onOpenChatVoice`.
             //
@@ -1537,6 +1618,23 @@ fun App() {
                 chatSheetContextId = null
                 chatSheetContextLabel = null
                 v2CreateDockOpen = false
+                v2ChatDockOpen = true
+            }
+
+            // A quick action asked for on a screen of the v2 shell, with the chat not open yet. [onQuickAction]
+            // only fills or sends the message: the chat itself opens here, over that screen.
+            // [topic] finishes the sentence of "Create with AI".
+            val openChatForAction: (GistiQuickAction, String, String?) -> Unit = { action, source, topic ->
+                onQuickAction(action)
+                if (action == GistiQuickAction.CREATE_WITH_AI && !topic.isNullOrBlank()) {
+                    chatViewModel.sendIntent(ChatScreenIntent.OnPrefillInput(quickCreateWithAiPrefill + topic))
+                }
+                analyticsTracker.event(
+                    AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
+                    mapOf(AnalyticsParams.SOURCE to source),
+                )
+                v2CreateDockOpen = false
+                v2ChatRaiseKeyboard = action.leavesSentenceOpen()
                 v2ChatDockOpen = true
             }
 
@@ -1696,6 +1794,36 @@ fun App() {
                 }
             }
 
+            // POP to the Inbox root: the first half of every tab change, and all of "Add task" from a tab
+            // that has no capture dock of its own.
+            val popToInboxRoot: () -> Unit = {
+                // POP to the Inbox root, then push the tab — never a bare push. Every top-level nav
+                // helper in this app is pushLaunchSingleTop, so a bottom bar wired to them would grow
+                // the stack on each tap and Android BACK would walk the tab history instead of
+                // returning home. This is the Main branch's pop-to-existing idiom generalised to all
+                // four tabs, and it keeps each tab exactly one entry deep.
+                navigator.backStack.trimToInboxRoot()
+            }
+
+            // The plate's "Add task" on Projects, Overview and the Home desk. The capture dock lives in the
+            // Inbox screen, so the task is written there, into the Inbox itself.
+            val addTaskToInbox: () -> Unit = {
+                if (navigator.backStack.lastOrNull() !is AppNavRoute.Inbox) {
+                    // Spare the Inbox from the route-change dock closer (see v2DockLaunchRoute).
+                    v2DockLaunchRoute = AppNavRoute.Inbox
+                    // Not the project page the Inbox pager was left on.
+                    v2InboxAnchorChecklistId = null
+                    popToInboxRoot()
+                    v2InboxHomeSignal++
+                }
+                if (homeViewHolder.view.value == HomeView.Desk) {
+                    // Borrows the list for the dock: closing the dock returns to the desk.
+                    homeViewHolder.openTransientCapture(dockAlreadyOpen = v2CreateDockOpen, onOpened = openCapture)
+                } else {
+                    openCapture()
+                }
+            }
+
             val v2OnNavigate: (String) -> Unit = { dest ->
                 // Both docks close on a tab tap. LaunchedEffect(currentTopRoute) already does this for
                 // every route CHANGE, but a rail/drawer tab is reachable while a dock is open (the
@@ -1705,28 +1833,7 @@ fun App() {
                 v2ChatDockOpen = false
                 v2CreateDockOpen = false
 
-                // POP to the Inbox root, then push the tab — never a bare push. Every top-level nav
-                // helper in this app is pushLaunchSingleTop, so a bottom bar wired to them would grow
-                // the stack on each tap and Android BACK would walk the tab history instead of
-                // returning home. This is the Main branch's pop-to-existing idiom generalised to all
-                // four tabs, and it keeps each tab exactly one entry deep.
-                val inboxIdx = navigator.backStack.indexOfFirst { it is AppNavRoute.Inbox }
-                if (inboxIdx < 0) {
-                    // Recovery branch for a stack whose v2 root was displaced. popToRootThenPush now
-                    // collapses to whichever top-level route the stack already has, so the ordinary
-                    // create/deep-link paths keep Inbox — but a stack seeded before that (process
-                    // death restoring an older back stack, navigateToMainScreen(clearBackStack = true))
-                    // can still arrive here. Re-root in place rather than trimming to a foreign [0],
-                    // which would leave "Inbox" selected while Main is on screen.
-                    navigator.backStack[0] = AppNavRoute.Inbox
-                    while (navigator.backStack.size > 1) {
-                        navigator.backStack.removeAt(navigator.backStack.size - 1)
-                    }
-                } else {
-                    while (navigator.backStack.size > inboxIdx + 1) {
-                        navigator.backStack.removeAt(navigator.backStack.size - 1)
-                    }
-                }
+                popToInboxRoot()
                 when (dest) {
                     // The root itself — popping above was most of the job, but the Inbox tab hosts a
                     // PAGER whose page lives inside the screen and survives the pop. Without this
@@ -2191,8 +2298,6 @@ fun App() {
             // renders — fed by the singleton ChatViewModel and the dock's recorder and pickers. The
             // half-height dock below (chatDockContent / chatFullContent) stays for the control arm.
             val v2ChatStartActions = ChatStartActions(
-                onPhoto = { onQuickAction(GistiQuickAction.PHOTO) },
-                onLink = { onQuickAction(GistiQuickAction.LINK) },
                 onRemind = { onQuickAction(GistiQuickAction.REMIND) },
                 onNewList = { navigator.navigateToCreateChecklistScreen() },
                 // The one row that follows the SCREEN: the Inbox is what it sorts.
@@ -2213,8 +2318,7 @@ fun App() {
                     ChatHeader(
                         navigation = ChatHeaderNavigation.Collapse,
                         onNavigationClick = onClose,
-                        creditBalance = chatUiState.creditBalance,
-                        onCreditsClick = { chatViewModel.sendIntent(ChatScreenIntent.OnHelpClick) },
+                        creditBalance = chatUiState.knownCredits,
                         onSettingsClick = { chatViewModel.sendIntent(ChatScreenIntent.OnSettingsClick) },
                         modifier = headerDrag,
                     )
@@ -2226,9 +2330,6 @@ fun App() {
                         isDragCancel = chatSheetDragCancel,
                         onDragCancelChanged = { chatSheetDragCancel = it },
                         onAttachmentSourceSheet = { chatSheetAttachmentSheet = true },
-                        onPhotoClick = {
-                            chatViewModel.sendIntent(ChatScreenIntent.OnPickAttachment(AttachmentSource.Image))
-                        },
                         // ChatContent sends OnVoiceRecordingStarted itself, so this is
                         // startSheetVoicePress without its first line.
                         onVoiceRecordingStarted = {
@@ -2340,8 +2441,15 @@ fun App() {
 
             // Movable (see [rememberShellHostedNav]): every shell branch below renders the SAME NavDisplay,
             // so a size-class change or a rotation keeps the saved state of all screens.
+            val exactAlarmPhase by exactAlarmAsk.phase.collectAsStateWithLifecycle()
+            val fullScreenAskShown by fullScreenAsk.shown.collectAsStateWithLifecycle()
+            val remindersMayBeLate by exactAlarmAsk.mayBeLate.collectAsStateWithLifecycle()
             val renderNav = rememberShellHostedNav { drawerState ->
-            CompositionLocalProvider(LocalReminderDeliveryHost provides reminderDeliveryHost) {
+            CompositionLocalProvider(
+                LocalReminderDeliveryHost provides reminderDeliveryHost,
+                LocalReminderAskShown provides (exactAlarmPhase == ExactAlarmAsk.Phase.Shown || fullScreenAskShown),
+                LocalLateReminderSettings provides (exactAlarmAsk::openSettings).takeIf { remindersMayBeLate },
+            ) {
             NavDisplay(
                 backStack = navigator.backStack,
                 onBack = { navigator.onBack() },
@@ -2353,7 +2461,7 @@ fun App() {
                     }
 
                     entry<AppNavRoute.WelcomeOnboarding> {
-                        WelcomeOnboardingScreen(isCallAvailable = voiceCallAvailable)
+                        WelcomeOnboardingScreen(isCallAvailable = voiceCallAvailable, slots = onboardingPathSlots())
                     }
 
                     entry<AppNavRoute.Main>(
@@ -2392,27 +2500,10 @@ fun App() {
                                 // ChatViewModel + inline dock. See onQuickAction above.
                                 onQuickAction = onQuickAction,
                                 // v2 only: the dock that used to host these six chips is gone, so the
-                                // chips move to their own row and the host must ALSO navigate — plain
-                                // onQuickAction just prefills the singleton chat ViewModel and relies
-                                // on a dock being on screen, so without the navigate every chip would
-                                // be a silent no-op. null in control leaves that arm's tree untouched.
+                                // chips move to their own row and the chat opens over this tab.
+                                // null in control leaves that arm's tree untouched.
                                 onInlineQuickAction = if (navVariant == NavVariant.V2) {
-                                    { action ->
-                                        onQuickAction(action)
-                                        analyticsTracker.event(
-                                            AnalyticsEvents.Nav.CHAT_FAB_TAPPED,
-                                            mapOf(AnalyticsParams.SOURCE to "home_chip"),
-                                        )
-                                        // onQuickAction only prefills / sends into the singleton chat
-                                        // ViewModel — it needs a chat surface on screen or the tap is
-                                        // invisible. That surface is now the shell's dock, opened over
-                                        // this tab, instead of the pushed chat route it used to be.
-                                        // The keyboard only for the chips that leave a sentence to finish.
-                                        v2ChatRaiseKeyboard = action == GistiQuickAction.CREATE_WITH_AI ||
-                                            action == GistiQuickAction.LINK ||
-                                            action == GistiQuickAction.REMIND
-                                        v2ChatDockOpen = true
-                                    }
+                                    { action -> openChatForAction(action, "home_chip", null) }
                                 } else {
                                     null
                                 },
@@ -2468,6 +2559,10 @@ fun App() {
                             // the words they already chose — and still taps Send themselves, which
                             // is what protects the AI-credit budget.
                             onCreateWithAi = { query ->
+                                if (navVariant == NavVariant.V2) {
+                                    openChatForAction(GistiQuickAction.CREATE_WITH_AI, "templates", query)
+                                    return@TemplatesScreen
+                                }
                                 onQuickAction(GistiQuickAction.CREATE_WITH_AI)
                                 if (!query.isNullOrBlank()) {
                                     chatViewModel.sendIntent(
@@ -2518,6 +2613,7 @@ fun App() {
                             // every analysis as source-less.
                             initialInputKind = route.initialInputKind,
                             entrySource = route.entrySource,
+                            onRequestSignIn = handleSignIn,
                         )
                     }
 
@@ -2535,6 +2631,7 @@ fun App() {
                         ChecklistDetailScreen(
                             checklistId = route.checklistId,
                             focusItemId = route.focusItemId,
+                            openReminder = route.openReminder,
                             // Folder drill-down level (null = checklist root). Each folder open
                             // pushes a new ChecklistDetail entry carrying this; forwarded into the
                             // screen (and its keyed ViewModel) here.
@@ -2620,7 +2717,7 @@ fun App() {
                     }
 
                     entry<AppNavRoute.Settings> {
-                        SettingsScreen(
+                        SettingsEntry(
                             onBackClick = { navigator.onBack() },
                             // The user switched shells. Re-root immediately rather than waiting for
                             // a restart: the two shells own DIFFERENT stacks (v2 roots at Inbox, v1
@@ -2719,6 +2816,8 @@ fun App() {
                             captureDockOpen = v2CreateDockOpen,
                             onCaptureDockDismiss = { v2CreateDockOpen = false },
                             onAskGisti = askGistiFromCapture,
+                            openMyDay = openMyDayPage,
+                            onMyDayOpened = { openMyDayPage = false },
                             // The inline add-task row replaced the shell's "+" FAB here. Chat first:
                             // both are bottom docks and leaving the chat mounted would stack two of
                             // them on one screen — the mirror of what onOpenChat does to capture.
@@ -2778,8 +2877,26 @@ fun App() {
                         appSnackbar = snackbarHostState,
                         // Same path as a tap on the Projects tab (pop to the root, push the tab).
                         onOpenProjects = { v2OnNavigate(V2Destination.Projects) },
-                        inbox = { sharedHeader, transientList, captureRequest ->
+                        onOpenChat = openChatFromCloud,
+                        onTop = v2InboxOnTop,
+                        deskCreditsSource = CreditsChipSource.V2_DESK,
+                        inbox = { sharedHeader, backReturnsToDesk, captureRequest ->
+                        val shellLaunches: ShellLaunchRequests = koinInject()
+                        val shellLaunch by shellLaunches.pending.collectAsState()
+                        val captureHandoff: CaptureHandoffRepository = koinInject()
+                        // No credits chip on the list: its room belongs to the project tabs (owner, 2026-12-27).
                         InboxRoute(
+                            handedDraft = (shellLaunch as? ShellLaunch.OpenCapture)?.takeIf { it.text.isNotEmpty() },
+                            // The dock shows the text: only now may the kept copy go.
+                            onHandedDraftShown = { launch ->
+                                shellLaunches.consume(launch)
+                                launch.signedInLists?.let { lists ->
+                                    scope.launch {
+                                        snackbarHostState.showSnackbar(getString(Res.string.onboarding_signed_in_lists, lists))
+                                    }
+                                }
+                                scope.launch { captureHandoff.dropShown(logger) }
+                            },
                             contentBottomPadding = v2FabBandPadding,
                             // Raised by the plate's "+ Add task", cleared on dismiss. Owned by App so the shell can hide its
                             // remaining chrome while the dock is up (see the shell's captureOpen).
@@ -2800,16 +2917,12 @@ fun App() {
                             // so an always-on handler makes BACK dead instead of dismissing the detail
                             // pane. Derived from the SnapshotStateList, so this re-evaluates on push/pop
                             // but recomposes this entry only when the answer flips.
-                            // Not while the list is the desk's transient "N more today" view: BACK
-                            // must return to the desk there (HomeTabRoute handles it).
-                            swallowRootBack = v2InboxOnTop && !transientList,
+                            // Not while the list was reached from the desk ("N more today", "All tasks
+                            // as a list"): BACK must return to the desk there (HomeTabRoute handles it).
+                            swallowRootBack = v2InboxOnTop && !backReturnsToDesk,
                             homeSignal = v2InboxHomeSignal,
-                            // The paywall entry point on the v2 HOME tab. Passed explicitly even
-                            // though InboxRoute defaults to it, so all four tabs read alike here and
-                            // the set of surfaces is visible in one place.
-                            creditsSource = CreditsChipSource.V2_INBOX,
-                            // The Home tab draws one header over the list and the desk, with its own
-                            // chip per view; null = the Inbox draws it and reports the source above.
+                            // The Home tab draws one header over the list and the desk; null = the
+                            // Inbox draws it. No credits chip here: it is on Overview and in the chat.
                             sharedHeader = sharedHeader,
                             // "+ Add for today / tomorrow" on the desk: the dock arrives with that
                             // day's chip on (HomeTabRoute owns the day; null = no desk add flow).
@@ -2895,16 +3008,24 @@ fun App() {
             // the request is made in the frame that navigates to main, before this subtree exists.
             val shellLaunchRequests: ShellLaunchRequests = koinInject()
             val pendingShellLaunch by shellLaunchRequests.pending.collectAsState()
+            val captureHandoff: CaptureHandoffRepository = koinInject()
+            val inboxLists: ChecklistRepository = koinInject()
+            val showSignedIn: (Int) -> Unit = { lists ->
+                scope.launch { snackbarHostState.showSnackbar(getString(Res.string.onboarding_signed_in_lists, lists)) }
+            }
             val v2InboxRootedState = remember(navigator) {
                 derivedStateOf { navigator.backStack.any { it is AppNavRoute.Inbox } }
             }
+            // Derived: the call's own state changes every second.
+            val callOpen = remember(voiceCallState) { derivedStateOf { voiceCallState.value != VoiceCallUiState.Closed } }
             // ReadScope: showShell and currentTopRoute change on a tab switch (PERF note at
             // currentTopRoute). Snapshotted into vals, exactly like the former plain `val` keys.
             ReadScope {
             val launchShowShell = showShell
             val v2InboxRooted = v2InboxRootedState.value
             val launchTopRoute = currentTopRoute
-            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, launchShowShell, v2RootApplied, v2InboxRooted, launchTopRoute) {
+            val launchCovered = v2ChatDockOpen || v2ChatDockClosing || callOpen.value
+            LaunchedEffect(pendingShellLaunch, armResolved, showV2Shell, launchShowShell, v2RootApplied, v2InboxRooted, launchTopRoute, launchCovered) {
                 val request = pendingShellLaunch ?: return@LaunchedEffect
                 // Shell not stable yet: wait for the next key change. In v2 that also means the one-shot
                 // Inbox re-root (above) has already happened — before it, the stack is still [Main]
@@ -2955,6 +3076,73 @@ fun App() {
                         } else {
                             logger.warning("ShellLaunch", "voice call requested while unavailable: ignored")
                         }
+                    is ShellLaunch.OpenInbox -> {
+                        if (showV2Shell) {
+                            homeViewHolder.ensureLoaded()
+                            if (request.fromOutside) {
+                                v2ChatDockOpen = false
+                                v2CreateDockOpen = false
+                                v2InboxAnchorChecklistId = null
+                                while (navigator.backStack.size > 1 && navigator.backStack.last() !is AppNavRoute.Inbox) {
+                                    navigator.backStack.removeAt(navigator.backStack.lastIndex)
+                                }
+                                v2InboxHomeSignal++
+                            }
+                            homeViewHolder.openTransientList()
+                        } else if (request.fromOutside) {
+                            // The classic layout has no Inbox screen: its list is the Inbox.
+                            val inbox = inboxLists.observeInbox().first()
+                            if (inbox != null) {
+                                navigator.navigateToChecklistDetail(inbox.id, clearBackStack = true)
+                            } else {
+                                logger.warning("ShellLaunch", "no Inbox to open: the home screen stays")
+                            }
+                        }
+                        request.signedInLists?.let(showSignedIn)
+                    }
+                    ShellLaunch.OpenMyDay ->
+                        if (showV2Shell) {
+                            // The route-change closer does not run when the Calendar tab is already open.
+                            v2ChatDockOpen = false
+                            v2CreateDockOpen = false
+                            openMyDayPage = true
+                            navigator.backStack.showCalendarTab()
+                        } else {
+                            navigator.navigateToToday()
+                        }
+                    is ShellLaunch.OpenCapture -> {
+                        val step = captureLaunchStep(
+                            request = request,
+                            showV2Shell = showV2Shell,
+                            onInbox = launchTopRoute is AppNavRoute.Inbox,
+                            onClassicHome = launchTopRoute is AppNavRoute.Main,
+                            covered = launchCovered,
+                        )
+                        when (step) {
+                            CaptureLaunchStep.Wait -> return@LaunchedEffect
+                            CaptureLaunchStep.Drop -> logger.info("ShellLaunch", "the task field stays closed: another screen is open")
+                            CaptureLaunchStep.ToChat -> {
+                                // The classic layout has no task field of its own: the chat's one takes the text, unsent.
+                                navigator.navigateToAiChat()
+                                chatViewModel.sendIntent(ChatScreenIntent.OnPrefillInput(request.text))
+                                scope.launch { captureHandoff.dropShown(logger) }
+                            }
+                            CaptureLaunchStep.Open -> {
+                                homeViewHolder.ensureLoaded()
+                                v2ChatDockOpen = false
+                                v2DockLaunchRoute = launchTopRoute
+                                if (request.overDesk) {
+                                    homeViewHolder.openTransientCapture(dockAlreadyOpen = v2CreateDockOpen)
+                                } else {
+                                    homeViewHolder.openTransientList()
+                                }
+                                v2CreateDockOpen = true
+                                // With a text it stays pending until the Inbox says the dock shows it.
+                                if (request.text.isNotEmpty()) return@LaunchedEffect
+                            }
+                        }
+                        request.signedInLists?.let(showSignedIn)
+                    }
                 }
                 shellLaunchRequests.consume(request)
             }
@@ -2992,6 +3180,7 @@ fun App() {
                     onOpenChatVoice = openChatInVoice,
                     onOpenChatCloud = openChatFromCloud,
                     onStartVoiceCall = startVoiceCall,
+                    onAddTask = addTaskToInbox,
                     onOpenChat = {
                         // Tagged "fab" so it stays distinguishable from the detail screen's top-bar
                         // action, which emits the same event with source="detail_toolbar". Two very
@@ -3245,6 +3434,8 @@ fun App() {
                 }
             }
             ReminderPermissionHost()
+            ExactAlarmHost(exactAlarmAsk, snackbarHostState)
+            FullScreenAskHost(fullScreenAsk)
             // Selection, permission ask, scheduling, snackbar and the outcome report live in the host.
             ActivationReminderHost(
                 target = activationReminderTarget,
@@ -3338,6 +3529,48 @@ internal fun isShellStableForLaunch(
     else -> showShell
 }
 
+/** The action leaves a sentence for the person to finish: the chat opens with the keyboard up. */
+internal fun GistiQuickAction.leavesSentenceOpen(): Boolean = when (this) {
+    GistiQuickAction.CREATE_WITH_AI, GistiQuickAction.LINK, GistiQuickAction.REMIND -> true
+    GistiQuickAction.PHOTO, GistiQuickAction.PDF, GistiQuickAction.PLAN_DAY, GistiQuickAction.TRIAGE_INBOX -> false
+}
+
+internal enum class CaptureLaunchStep { Open, Wait, Drop, ToChat }
+
+/**
+ * What to do with a request for the task field: a text is never dropped, a field that opens by itself never waits.
+ * A text never takes the person out of where they are: not from another screen, and not from the chat or the
+ * call over this one ([covered]).
+ */
+internal fun captureLaunchStep(
+    request: ShellLaunch.OpenCapture,
+    showV2Shell: Boolean,
+    onInbox: Boolean,
+    onClassicHome: Boolean = true,
+    covered: Boolean = false,
+): CaptureLaunchStep = when {
+    covered && request.text.isNotEmpty() -> CaptureLaunchStep.Wait
+    !showV2Shell -> when {
+        request.text.isEmpty() -> CaptureLaunchStep.Drop
+        onClassicHome -> CaptureLaunchStep.ToChat
+        else -> CaptureLaunchStep.Wait
+    }
+    onInbox -> CaptureLaunchStep.Open
+    request.text.isEmpty() -> CaptureLaunchStep.Drop
+    else -> CaptureLaunchStep.Wait
+}
+
+/** Left on disk the text comes back once more on the next launch, which is better than losing it. */
+private suspend fun CaptureHandoffRepository.dropShown(logger: AppLogger) {
+    try {
+        drop()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.error("ShellLaunch", "dropping the shown text failed: ${e.message}", e)
+    }
+}
+
 /**
  * The chat intent a [ShellLaunch.OpenChat] hand-off maps to: an unsent prefill, a send through the
  * chat's REGULAR send path ([ChatScreenIntent.OnPrefillAndSend] → `handleSend`: credits, the
@@ -3369,6 +3602,32 @@ private fun isV2TabRoute(key: Any?): Boolean =
  */
 internal suspend fun AppNavigator.awaitAppShell() {
     snapshotFlow { backStack.any(::isV2TabRoute) }.first { it }
+}
+
+/** [awaitAppShell] for what may also end onboarding: a list from a link, a text from another app. */
+internal suspend fun AppNavigator.awaitShellOrOnboarding() {
+    snapshotFlow { backStack.any { isV2TabRoute(it) || it is AppNavRoute.WelcomeOnboarding } }.first { it }
+}
+
+/**
+ * Ends onboarding, if it is on screen, for what the person came with from outside. A failed [complete] is
+ * logged and does not hold them: the worst of it is the first screen once more on the next launch.
+ *
+ * A text typed there is not lost: the onboarding itself hands it to the Inbox field once it is gone from the stack.
+ *
+ * [report] comes after [complete]: a caller cancelled in between (rotation) runs all of this again.
+ */
+internal suspend fun AppNavigator.leaveOnboarding(report: () -> Unit, complete: suspend () -> Unit, logger: AppLogger) {
+    if (backStack.none { it is AppNavRoute.WelcomeOnboarding }) return
+    try {
+        complete()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        logger.error("Onboarding", "completing it for an arrival from outside failed: ${e.message}", e)
+    }
+    report()
+    navigateToMainScreen(clearBackStack = true)
 }
 
 /**

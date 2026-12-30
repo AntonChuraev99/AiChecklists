@@ -180,7 +180,7 @@ class CaptureDockShoulderTest {
             dockTop in 1 until AppBarMinHeight,
         )
 
-        val dockSurface = rgb(image, image.width / QuarterWidth, dockTop + IntoTheDock)
+        val dockSurface = rgb(image, image.width * 3 / 4, dockTop + IntoTheDock)
         assertEquals(
             "the dock's own surface ${IntoTheDock}px below its top edge reads ${hex(dockSurface)} " +
                 "instead of the bottom chrome ${hex(dockColourUnderTest)} — a scrim tile is painting " +
@@ -244,7 +244,7 @@ class CaptureDockShoulderTest {
     }
 
     /**
-     * The dock's top edge, found by scanning DOWN the quarter-width column until the frame stops
+     * The dock's top edge, found by scanning DOWN the three-quarters column until the frame stops
      * being the app bar behind its dim.
      *
      * That column is clear of every glyph either host puts in the bar — the Inbox's title is
@@ -255,7 +255,7 @@ class CaptureDockShoulderTest {
      * ~17px below it.
      */
     private fun dockTopEdge(image: BufferedImage): Int {
-        val x = image.width / QuarterWidth
+        val x = image.width * 3 / 4
         val barUnderDim = rgb(image, x, 0)
         var y = 0
         while (y < image.height && rgb(image, x, y) == barUnderDim) y++
@@ -394,13 +394,13 @@ class CaptureDockShoulderTest {
          * offset, i.e. BELOW the dock's top edge. A short window produces exactly that arithmetic,
          * deterministically, on the JVM.
          *
-         * 260dp holds the dock (213dp at this width) with ~47dp of app bar showing above it: enough
+         * 172dp holds the dock (125dp at this width) with ~47dp of app bar showing above it: enough
          * for the shoulder probe to sample the page above the dock, and short enough that the app bar
          * (88dp with a subtitle) runs well past the dock's top edge. The guard in
          * [assertDimStopsAtTheDock] fails loudly if the dock ever grows or shrinks out of that band.
          */
         const val ShortWindow =
-            "w412dp-h260dp-normal-notlong-notround-any-160dpi-keyshidden-nonav"
+            "w412dp-h172dp-normal-notlong-notround-any-160dpi-keyshidden-nonav"
 
         /**
          * `TopAppBarDefaults.TopAppBarExpandedHeight`. The bar is TALLER than this on both hosts (a
@@ -408,9 +408,6 @@ class CaptureDockShoulderTest {
          * is above this line is proof the two bars overlap — and a dock below it is proof they do not.
          */
         const val AppBarMinHeight = 64
-
-        /** Divides the frame width to reach a column clear of the app bar's text on both hosts. */
-        const val QuarterWidth = 4
 
         /**
          * Rows below the dock's top edge to sample its surface: past the 1dp hairline, inside the 8dp

@@ -7,7 +7,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -19,6 +21,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureAskGistiTag
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.jetbrains.compose.resources.stringResource
 import org.junit.After
@@ -34,6 +37,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import aichecklists.core.designsystem.generated.resources.empty_have_file
+import aichecklists.core.designsystem.generated.resources.empty_have_link
 import aichecklists.core.designsystem.generated.resources.empty_have_photo
 import aichecklists.core.designsystem.generated.resources.empty_have_voice
 
@@ -87,6 +92,9 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("inbox_empty_sources").performClick()
+        composeTestRule.waitForIdle()
+
         // Named materials, not one generic "Analyze" door. The generic door is what recorded ZERO
         // photo/pdf/voice analyses in 30 days.
         composeTestRule.onNodeWithText(photo).assertIsDisplayed()
@@ -96,14 +104,22 @@ class InboxAiSourceRowTest {
     @Test
     fun sparseInbox_stillShowsTheRow() {
         var photo = ""
+        var file = ""
+        var link = ""
+        var voice = ""
         composeTestRule.setContent {
-            photo = stringResource(Res.string.analyze_source_photo)
+            photo = stringResource(Res.string.empty_have_photo)
+            voice = stringResource(Res.string.empty_have_voice)
+            file = stringResource(Res.string.empty_have_file)
+            link = stringResource(Res.string.empty_have_link)
             InboxUnderTest(state = inboxContent(tasks = listOf(task("Buy bread"))))
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText("Buy bread").assertIsDisplayed()
-        composeTestRule.onNodeWithText(photo).assertIsDisplayed()
+        composeTestRule.onNodeWithTag("inbox_sparse_sources").assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        listOf(photo, file, link, voice).forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
     }
 
     /**
@@ -129,7 +145,8 @@ class InboxAiSourceRowTest {
 
         composeTestRule.onNodeWithText("Buy bread").assertIsDisplayed()
         assertTrue(
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty(),
+            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("inbox_sparse_sources").fetchSemanticsNodes().isEmpty(),
             "a filled Inbox must not carry the AI source row as permanent furniture",
         )
     }
@@ -158,7 +175,8 @@ class InboxAiSourceRowTest {
         composeTestRule.waitForIdle()
 
         assertTrue(
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty(),
+            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("inbox_sparse_sources").fetchSemanticsNodes().isEmpty(),
             "a project page must not carry the Inbox AI row — it would report INBOX_EMPTY and " +
                 "open Analyze with no target checklist",
         )
@@ -176,7 +194,8 @@ class InboxAiSourceRowTest {
 
         composeTestRule.onNodeWithText("Buy paint").assertIsDisplayed()
         assertTrue(
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty(),
+            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().isEmpty() &&
+                composeTestRule.onAllNodesWithTag("inbox_sparse_sources").fetchSemanticsNodes().isEmpty(),
             "a sparse project page must not carry the Inbox AI row",
         )
     }
@@ -199,6 +218,8 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("inbox_empty_sources").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(voice).performClick()
         composeTestRule.waitForIdle()
 
@@ -216,7 +237,7 @@ class InboxAiSourceRowTest {
         val intents = mutableListOf<InboxIntent>()
         var photo = ""
         composeTestRule.setContent {
-            photo = stringResource(Res.string.analyze_source_photo)
+            photo = stringResource(Res.string.empty_have_photo)
             InboxUnderTest(
                 state = inboxContent(tasks = listOf(task("Buy bread"))),
                 onIntent = { intents += it },
@@ -224,6 +245,8 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
+        composeTestRule.onNodeWithTag("inbox_sparse_sources").performClick()
+        composeTestRule.waitForIdle()
         composeTestRule.onNodeWithText(photo).performClick()
         composeTestRule.waitForIdle()
 
@@ -250,16 +273,16 @@ class InboxAiSourceRowTest {
     }
 
     /**
-     * With the capture dock up, this block stands down — the dock hosts the SAME four pills.
+     * With the capture dock up, this block stands down: the dock's cloud opens the SAME four sources.
      *
      * Both at once put EIGHT identical pills on one screen under two different phrasings of one
      * promise, and it happened in the state that IS a new user: an almost-empty Inbox (UI audit,
      * 2026-08-19). The list's copy is the one that yields — under the dismiss overlay it is a
-     * control that cannot be tapped, while the dock's is the tab's only live route into Analyze
+     * control that cannot be tapped, while the cloud is the tab's only live route into Analyze
      * during a capture.
      *
-     * COUNTED, not `assertDoesNotExist`: the pills still exist, once, in the dock. An existence
-     * assertion would pass on a screen showing neither and fail on the correct one.
+     * The dock itself draws no source since 2026-12-27 (the owner found its strip a jumble), so the sheet is
+     * opened and COUNTED: a check that the list has none would pass with the sources lost altogether.
      */
     @Test
     fun dockOpen_leavesExactlyOneCopyOfTheSources() {
@@ -273,11 +296,13 @@ class InboxAiSourceRowTest {
         }
         composeTestRule.waitForIdle()
 
-        assertEquals(
-            1,
-            composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().size,
-            "the dock and the list must not both offer the sources",
-        )
+        fun copies() = composeTestRule.onAllNodesWithText(photo).fetchSemanticsNodes().size
+        assertEquals(0, copies(), "with the dock up the sources stand neither in the list nor in the dock")
+        composeTestRule.onNodeWithTag("inbox_sparse_sources").assertDoesNotExist()
+
+        composeTestRule.onNodeWithTag(CaptureAskGistiTag).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, copies(), "the cloud's sheet offers the sources, and only it")
     }
 
     @Composable

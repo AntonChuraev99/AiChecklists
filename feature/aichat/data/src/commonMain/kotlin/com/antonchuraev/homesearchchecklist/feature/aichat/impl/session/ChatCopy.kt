@@ -37,6 +37,9 @@ enum class ChatCopyKey(val resName: String) {
     MoveReminders("chat_choice_move_reminders"),
     CreateFromFile("chat_choice_create_from_file"),
     ApplyActions("chat_choice_apply_actions"),
+
+    /** The assistant's plan of several changes. */
+    PlanTitle("chat_plan_title"),
     WhichList("chat_choice_which_list"),
 
     /** Args: shown count, total count. */
@@ -75,6 +78,9 @@ enum class ChatCopyKey(val resName: String) {
     MoveToList("chat_choice_move_to_list"),
     ExecuteAll("chat_choice_execute_all"),
 
+    /** The same button when the plan has one change. */
+    ExecuteOne("chat_choice_execute_one"),
+
     // ── Object rows (value + a11y) ──
     /** Args: the files count. */
     PreviewFilesCount("chat_preview_files_count"),
@@ -89,4 +95,7 @@ enum class ChatCopyKey(val resName: String) {
     // ── Tool dispatcher (`ToolCallDispatcherImpl` in :shared) ──
     /** The refusal of a reminder time that has already passed. */
     ReminderTimeInPast("inbox_reminder_time_in_past"),
+
+    /** Name of the system Inbox, where new items with no list named go. */
+    InboxName("inbox_checklist_name"),
 }

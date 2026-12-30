@@ -9,11 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SheetState
@@ -22,56 +23,57 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.chat_features_help_action
-import aichecklists.core.designsystem.generated.resources.chat_settings_balance_label
+import aichecklists.core.designsystem.generated.resources.chat_pricing_sheet_title
+import aichecklists.core.designsystem.generated.resources.chat_settings_balance
+import aichecklists.core.designsystem.generated.resources.chat_settings_clear_chat
+import aichecklists.core.designsystem.generated.resources.chat_settings_data_note
 import aichecklists.core.designsystem.generated.resources.chat_settings_deep_thinking_subtitle
 import aichecklists.core.designsystem.generated.resources.chat_settings_deep_thinking_title
-import aichecklists.core.designsystem.generated.resources.chat_settings_clear_chat
 import aichecklists.core.designsystem.generated.resources.chat_settings_default_list_reset
 import aichecklists.core.designsystem.generated.resources.chat_settings_default_list_subtitle
-import aichecklists.core.designsystem.generated.resources.chat_settings_default_list_title
+import aichecklists.core.designsystem.generated.resources.credits_get_more
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_auto
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_subtitle_auto
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_subtitle_fixed
 import aichecklists.core.designsystem.generated.resources.chat_settings_response_language_title
 import aichecklists.core.designsystem.generated.resources.chat_settings_title
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCreditsChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSkeletonLine
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppModalBottomSheet
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.ChatLanguageOption
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * Chat Settings bottom sheet.
+ * The chat's settings, behind the balance in [ChatHeader]: the balance on top, then plain rows.
  *
- * Sections (top → bottom):
- * 1. Credit balance — [AppCreditsChip] with "Get More" CTA for non-premium users.
- * 2. Divider
- * 3. Deep Thinking toggle — bypasses Layer 1+2, sends all queries to Layer 3 (3 credits each).
+ * What goes to the server is said at the foot, whatever the Deep thinking switch is set to: list names
+ * travel with every message. The switch speaks only of answers and their price.
  *
- * Opened when the user taps the gear icon in [ChatHeader].
- * Dismissed via drag, scrim tap, or programmatic [onDismiss].
- *
- * @param creditBalance       Current AI credits balance.
- * @param isPremium           Whether the user has an active premium subscription.
- * @param deepThinkingEnabled Current Deep Thinking toggle state.
- * @param onDeepThinkingToggle Callback when the user flips the Deep Thinking switch.
- * @param onGetMoreClick      Callback for the "Get More" credits CTA (navigates to Paywall).
- * @param defaultChecklistName Name of the list the user asked the chat to remember, or null when
- *                            the chat still asks every time. Non-null renders the reset row.
- * @param onResetDefaultChecklist Clears the remembered default ("Ask me every time").
- * @param onFeaturesHelpClick When non-null, renders the "How to use AI Chat" row after Response
- *                            language (the full ChatScreen's features help since redesign B).
- * @param onDismiss           Called when the sheet should close.
+ * @param creditBalance null while it is not known: the row then shows a skeleton, not a zero.
+ * @param onGetMoreClick Leads to the paywall; offered on Free only.
+ * @param onPricingHelpClick What a message costs: the balance row.
+ * @param defaultChecklistName The list the user asked the chat to remember, or null while the chat asks
+ *   every time. Its row is the only way back from "Remember my choice".
+ * @param onFeaturesHelpClick null draws no "What Gisti can do" row.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatSettingsSheet(
-    creditBalance: Int,
+    creditBalance: Int?,
     isPremium: Boolean,
     deepThinkingEnabled: Boolean,
     onDeepThinkingToggle: (Boolean) -> Unit,
@@ -84,6 +86,7 @@ fun ChatSettingsSheet(
     defaultChecklistName: String? = null,
     onResetDefaultChecklist: () -> Unit = {},
     onFeaturesHelpClick: (() -> Unit)? = null,
+    onPricingHelpClick: () -> Unit = {},
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
 ) {
     AppModalBottomSheet(
@@ -94,225 +97,209 @@ fun ChatSettingsSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = AppDimens.SpacingXl, vertical = AppDimens.SpacingXl),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs),
+                .padding(horizontal = AppDimens.SpacingLg)
+                .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingLg),
         ) {
-            // Title
             Text(
                 text = stringResource(Res.string.chat_settings_title),
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(horizontal = AppDimens.SpacingXs),
             )
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingLg))
-
-            // Credit balance section
-            Text(
-                text = stringResource(Res.string.chat_settings_balance_label),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            Spacer(modifier = Modifier.height(AppDimens.SpacingMd))
+            BalanceRow(
+                creditBalance = creditBalance,
+                onClick = onPricingHelpClick,
+                onGetMoreClick = onGetMoreClick.takeIf { !isPremium },
             )
-
             Spacer(modifier = Modifier.height(AppDimens.SpacingSm))
 
-            AppCreditsChip(
-                credits = creditBalance,
-                isPremium = isPremium,
-                onClick = if (!isPremium) onGetMoreClick else null,
-            )
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = AppDimens.SpacingLg),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
-            // Deep Thinking toggle section
-            Row(
+            // The text takes the full width under the title and the switch.
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(
-                        role = Role.Switch,
-                        onClick = { onDeepThinkingToggle(!deepThinkingEnabled) },
-                    )
-                    .padding(vertical = AppDimens.SpacingXs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .settingsRow()
+                    .toggleable(value = deepThinkingEnabled, role = Role.Switch, onValueChange = onDeepThinkingToggle)
+                    .testTag("chat_settings_deep_thinking")
+                    .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingSm),
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(Res.string.chat_settings_deep_thinking_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-                    Text(
-                        text = stringResource(Res.string.chat_settings_deep_thinking_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                AppSwitch(
-                    checked = deepThinkingEnabled,
-                    // null — Row handles the click; switch is visual-only per AppSwitch pattern
-                    onCheckedChange = null,
-                    modifier = Modifier.padding(start = AppDimens.SpacingLg),
-                )
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = AppDimens.SpacingLg),
-                color = MaterialTheme.colorScheme.outlineVariant,
-            )
-
-            // Response-language row (Perplexity-style drill-in). null → "Auto"; a pinned code shows
-            // its endonym. Tapping opens the language picker sheet; the localized empty-state is the
-            // signal we speak the user's language, so there is no in-chat language badge.
-            val responseLanguageEndonym = ChatLanguageOption.endonymFor(responseLanguageCode)
-            val responseLanguageValueLabel = responseLanguageEndonym
-                ?: stringResource(Res.string.chat_settings_response_language_auto)
-            val responseLanguageSubtitle = if (responseLanguageEndonym == null) {
-                stringResource(Res.string.chat_settings_response_language_subtitle_auto)
-            } else {
-                stringResource(Res.string.chat_settings_response_language_subtitle_fixed, responseLanguageEndonym)
-            }
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onResponseLanguageClick)
-                    .padding(vertical = AppDimens.SpacingXs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(Res.string.chat_settings_response_language_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-                    Text(
-                        text = responseLanguageSubtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingXxs),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.padding(start = AppDimens.SpacingLg),
-                ) {
-                    Text(
-                        text = responseLanguageValueLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // "How to use AI Chat" — the features help that used to sit behind the "?" in the full
-            // ChatScreen's input row (that slot now holds the credits chip, B §2.10). Same drill-in row
-            // shape as Response language. The dock hosts still have their own "?".
-            if (onFeaturesHelpClick != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .clickable(role = Role.Button, onClick = onFeaturesHelpClick)
-                        .padding(vertical = AppDimens.SpacingXs),
                     horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = stringResource(Res.string.chat_features_help_action),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    RowTitle(stringResource(Res.string.chat_settings_deep_thinking_title), Modifier.weight(1f))
+                    // null: the row takes the tap.
+                    AppSwitch(checked = deepThinkingEnabled, onCheckedChange = null)
                 }
+                RowSubtitle(stringResource(Res.string.chat_settings_deep_thinking_subtitle))
             }
 
-            // Default-list section — rendered ONLY once a default exists.
-            //
-            // This row is the escape hatch for "Remember my choice": without it the chat silently
-            // keeps routing every new item to one list with no visible way back, which is the
-            // trap the memory feature must not become. No default → nothing to reset → no row.
-            if (defaultChecklistName != null) {
-                HorizontalDivider(
-                    modifier = Modifier.padding(vertical = AppDimens.SpacingLg),
-                    color = MaterialTheme.colorScheme.outlineVariant,
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onResetDefaultChecklist)
-                        .padding(vertical = AppDimens.SpacingXs),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(Res.string.chat_settings_default_list_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-                        Text(
-                            text = stringResource(
-                                Res.string.chat_settings_default_list_subtitle,
-                                defaultChecklistName,
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Text(
-                        text = stringResource(Res.string.chat_settings_default_list_reset),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(start = AppDimens.SpacingLg),
-                    )
-                }
-            }
-
-            HorizontalDivider(
-                modifier = Modifier.padding(vertical = AppDimens.SpacingLg),
-                color = MaterialTheme.colorScheme.outlineVariant,
+            val endonym = ChatLanguageOption.endonymFor(responseLanguageCode)
+            NavigationRow(
+                title = stringResource(Res.string.chat_settings_response_language_title),
+                subtitle = if (endonym == null) {
+                    stringResource(Res.string.chat_settings_response_language_subtitle_auto)
+                } else {
+                    stringResource(Res.string.chat_settings_response_language_subtitle_fixed, endonym)
+                },
+                // A pinned language is already named in the subtitle.
+                value = if (endonym == null) stringResource(Res.string.chat_settings_response_language_auto) else null,
+                onClick = onResponseLanguageClick,
+                modifier = Modifier.testTag("chat_settings_language"),
             )
 
-            // Clear chat button
+            if (defaultChecklistName != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = AppDimens.SpacingLg, top = AppDimens.SpacingSm),
+                ) {
+                    RowTitle(stringResource(Res.string.chat_settings_default_list_subtitle, defaultChecklistName))
+                    AppButtonText(
+                        text = stringResource(Res.string.chat_settings_default_list_reset),
+                        onClick = onResetDefaultChecklist,
+                        modifier = Modifier.outdentText().heightIn(min = 48.dp).testTag("chat_settings_default_list_reset"),
+                    )
+                }
+            }
+
+            if (onFeaturesHelpClick != null) {
+                NavigationRow(
+                    title = stringResource(Res.string.chat_features_help_action),
+                    onClick = onFeaturesHelpClick,
+                    modifier = Modifier.testTag("chat_settings_features"),
+                )
+            }
+
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onClearChat)
-                    .padding(vertical = AppDimens.SpacingSm),
-                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .settingsRow()
+                    .clickable(role = Role.Button, onClick = onClearChat)
+                    .testTag("chat_settings_clear")
+                    .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingSm),
             ) {
                 Text(
                     text = stringResource(Res.string.chat_settings_clear_chat),
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.error,
                 )
             }
 
-            // Bottom spacing so the last row isn't flush with the navigation bar
-            Spacer(modifier = Modifier.height(AppDimens.SpacingMd))
+            Text(
+                text = stringResource(Res.string.chat_settings_data_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .padding(horizontal = AppDimens.SpacingLg)
+                    .padding(top = AppDimens.SpacingSm)
+                    .testTag("chat_settings_data_note"),
+            )
         }
     }
 }
+
+/** The balance opens what a message costs; "Get more" beside it is a button of its own. */
+@Composable
+private fun BalanceRow(creditBalance: Int?, onClick: () -> Unit, onGetMoreClick: (() -> Unit)?) {
+    // Large text: the button goes under the number, both keep the full width.
+    val stacked = LocalDensity.current.fontScale >= STACK_FONT_SCALE
+    val getMore: @Composable (Modifier) -> Unit = { modifier ->
+        if (onGetMoreClick != null) {
+            AppButtonText(
+                text = stringResource(Res.string.credits_get_more),
+                onClick = onGetMoreClick,
+                modifier = modifier.heightIn(min = 48.dp).testTag("chat_settings_get_more"),
+            )
+        }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .groupSegment(GroupPosition.Single)
+            .clickable(
+                onClickLabel = stringResource(Res.string.chat_pricing_sheet_title),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .testTag("chat_settings_balance"),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(vertical = AppDimens.SpacingSm)
+                .padding(start = AppDimens.SpacingLg, end = if (onGetMoreClick == null || stacked) AppDimens.SpacingLg else 0.dp),
+        ) {
+            GistiCloud(width = 28.dp)
+            Row(modifier = Modifier.weight(1f)) {
+                if (creditBalance == null) {
+                    AppSkeletonLine(widthFraction = 0.6f)
+                } else {
+                    RowTitle(pluralStringResource(Res.plurals.chat_settings_balance, creditBalance, creditBalance))
+                }
+            }
+            if (!stacked) getMore(Modifier)
+            if (onGetMoreClick == null) Chevron()
+        }
+        // Under the number, past the cloud.
+        if (stacked) getMore(Modifier.padding(start = 40.dp))
+    }
+}
+
+@Composable
+private fun NavigationRow(
+    title: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    value: String? = null,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm),
+        modifier = modifier
+            .settingsRow()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingSm),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            RowTitle(title)
+            if (subtitle != null) RowSubtitle(subtitle)
+        }
+        if (value != null) {
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.End,
+            )
+        }
+        Chevron()
+    }
+}
+
+@Composable
+private fun RowTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text = text, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface, modifier = modifier)
+}
+
+@Composable
+private fun RowSubtitle(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+@Composable
+private fun Chevron() {
+    Icon(
+        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp),
+    )
+}
+
+private fun Modifier.settingsRow(): Modifier = fillMaxWidth().clip(RoundedCornerShape(12.dp)).heightIn(min = 52.dp)
+
+private const val STACK_FONT_SCALE = 1.3f

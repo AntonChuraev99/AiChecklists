@@ -9,6 +9,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.Ca
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRepeatPassed
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
@@ -17,6 +20,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Test
 import java.lang.reflect.Proxy
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -29,6 +34,7 @@ class ItemSheetDueTest {
     private val task = ChecklistFillItem(text = "Pay the rent", checked = false)
     private var fill = fillOf(task)
     private val rung = mutableListOf<Long>()
+    private val rungRepeats = mutableListOf<Long>()
     private val events = mutableListOf<Pair<String, String>>()
     private var permission = true
     private var limits: UserLimits? = null
@@ -51,6 +57,7 @@ class ItemSheetDueTest {
             when (name) {
                 "hasNotificationPermission" -> permission
                 "scheduleItemReminder" -> { rung += args[3] as Long; Unit }
+                "scheduleItemRepeat" -> { rungRepeats += args[3] as Long; Unit }
                 else -> Unit
             }
         },
@@ -68,6 +75,7 @@ class ItemSheetDueTest {
         userLimits = { limits },
         rows = { id -> fill.items.find { it.id == id }?.let { ItemSheetRow(checklistId = 1L, fillId = 11L, item = it) } },
         onMessage = { error("unexpected message $it") },
+        onAttachmentLimit = { error("unexpected attachment limit $it") },
         onOpenAttachment = { _, _ -> },
         onUpgradeClick = {},
     )
@@ -143,12 +151,118 @@ class ItemSheetDueTest {
         assertEquals(listOf("test_alarm_off", "test_alarm_on"), events.map { it.second })
     }
 
+    /** Off is "Remove repeat"; on again in the same sheet brings the same rule, time and full screen back. */
+    @Test
+    fun theSwitchOfASeriesTakesItOffAndPutsItBack() {
+        val series = task.withReminderFullScreen(true)
+            .withRepeatRule(ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 1, weekDays = setOf(1, 4)), 20 * 60, later)
+        open(series)
+        sheet.setAlarmEnabled(false)
+        assertNull(stored.repeatRule)
+        assertNull(stored.repeatNextAt)
+        assertEquals(series, sheet.state.value.pausedSeries)
+
+        sheet.setAlarmEnabled(true)
+        assertEquals(series.repeatRule, stored.repeatRule)
+        assertEquals(20 * 60, stored.repeatTimeOfDayMinutes)
+        assertNotNull(stored.repeatNextAt)
+        assertEquals(true, stored.reminderFullScreen)
+        assertNull(sheet.state.value.pausedSeries)
+
+        sheet.setAlarmEnabled(false)
+        sheet.open(series.id)
+        assertNull(sheet.state.value.pausedSeries, "a sheet opened anew remembers nothing")
+    }
+
+    /** "Every month on the 1st" stays on the 1st: today is only the day the switch was touched. */
+    @Test
+    fun theSwitchDoesNotMoveTheDaysOfASeries() {
+        val rules = mapOf(
+            ReminderRepeatRule(type = RepeatType.MONTHLY) to 12,
+            ReminderRepeatRule(type = RepeatType.YEARLY) to 200,
+            ReminderRepeatRule(type = RepeatType.WEEKLY, interval = 2) to 9,
+        )
+        for ((rule, days) in rules) {
+            val next = later + days * DAY
+            val series = task.withReminderFullScreen(true).withRepeatRule(rule, 20 * 60, next).withReminderAt(later)
+            open(series)
+            rung.clear()
+            rungRepeats.clear()
+            sheet.setAlarmEnabled(false)
+            sheet.setAlarmEnabled(true)
+            assertEquals(series, stored, "$rule")
+            assertEquals(listOf(next), rungRepeats, "$rule")
+            assertEquals(listOf(later), rung, "$rule")
+        }
+    }
+
+    @Test
+    fun anOccurrenceThatPassedMeanwhileGivesWayToTheNextOneOfTheRule() {
+        val series = task.withRepeatRule(ReminderRepeatRule(type = RepeatType.MONTHLY), 20 * 60, later - 3 * DAY)
+        open(series)
+        sheet.setAlarmEnabled(false)
+        sheet.setAlarmEnabled(true)
+        val next = series.afterRepeatPassed(System.currentTimeMillis(), isFolder = false)
+        assertEquals(next, stored)
+        assertEquals(listOf(next.repeatNextAt), rungRepeats)
+    }
+
     @Test
     fun theRepeatRowOpensTheReminderSheetOnRepeat() {
         open(task)
         sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
         assertEquals(ReminderTab.REPEAT, sheet.state.value.reminder?.tab)
         assertNotNull(sheet.state.value.reminder?.pendingRepeatConfig, "Save needs a rule to store")
+    }
+
+    // ── A repeat out of the task's own date ──
+
+    private fun moment(daysAhead: Long, hour: Int, minute: Int): Long =
+        LocalDate.now().plusDays(daysAhead).atTime(hour, minute).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    private fun repeatConfig() = assertNotNull(sheet.state.value.reminder?.pendingRepeatConfig)
+
+    @Test
+    fun aRepeatStartsOnTheTasksDateAndTime() {
+        val own = moment(40, 17, 36)
+        for (type in RepeatType.entries) {
+            open(task.withReminderAt(own))
+            rungRepeats.clear()
+            sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+            sheet.onAction(ItemSheetAction.SmartPresetSelected(repeatConfig().copy(type = type)))
+            sheet.onAction(ItemSheetAction.RepeatSave)
+
+            assertEquals(task.withRepeatRule(ReminderRepeatRule(type), 17 * 60 + 36, own), stored, "$type")
+            assertEquals(listOf(own), rungRepeats, "$type")
+        }
+    }
+
+    /** The other way in: the reminder sheet opened on "Once", then its Repeat tab. */
+    @Test
+    fun anotherTimeChosenInTheSheetKeepsTheTasksDate() {
+        open(task.withReminderAt(moment(40, 17, 36)))
+        sheet.onAction(ItemSheetAction.ReminderClick)
+        sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+        sheet.onAction(ItemSheetAction.SmartPresetSelected(repeatConfig().copy(type = RepeatType.MONTHLY)))
+        sheet.onAction(ItemSheetAction.RepeatTimeChanged(8, 5))
+        sheet.onAction(ItemSheetAction.RepeatSave)
+
+        assertEquals(moment(40, 8, 5), stored.repeatNextAt)
+    }
+
+    @Test
+    fun aStoredSeriesOpenedAndSavedStaysWhereItWas() {
+        val series = task.withRepeatRule(ReminderRepeatRule(RepeatType.MONTHLY), 20 * 60, moment(12, 20, 0))
+        open(series)
+        sheet.onAction(ItemSheetAction.ReminderTabSelected(ReminderTab.REPEAT))
+        assertEquals(series, stored)
+
+        sheet.onAction(ItemSheetAction.RepeatSave)
+        assertEquals(series, stored)
+    }
+
+    private companion object {
+        const val DAY = 86_400_000L
     }
 
     private val stored get() = fill.items.single()

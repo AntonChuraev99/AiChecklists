@@ -43,7 +43,10 @@ class ItemReminderWriter(
         analytics: AnalyticsTracker,
     ) : this(ReminderCoordinator(repository, reminderScheduler), analytics)
 
-    /** @param source `AnalyticsParams.SOURCE` of the emitted event. */
+    /**
+     * @param source `AnalyticsParams.SOURCE` of the emitted event.
+     * @param repeatStartAt see [ReminderCoordinator.setItemReminder].
+     */
     suspend fun write(
         checklistId: Long,
         fill: ChecklistFill,
@@ -53,9 +56,10 @@ class ItemReminderWriter(
         repeatRule: ReminderRepeatRule? = null,
         repeatTimeOfDayMinutes: Int? = null,
         fullScreen: Boolean = target.reminderFullScreen,
+        repeatStartAt: Long? = null,
     ) {
         val written = coordinator.setItemReminder(
-            checklistId, fill, target, reminderAt, repeatRule, repeatTimeOfDayMinutes, fullScreen,
+            checklistId, fill, target, reminderAt, repeatRule, repeatTimeOfDayMinutes, fullScreen, repeatStartAt,
         )
         report(checklistId, written, source)
     }
@@ -64,6 +68,30 @@ class ItemReminderWriter(
     suspend fun writeAll(checklistId: Long, fill: ChecklistFill, changes: List<ItemReminderChange>, source: String) {
         coordinator.setItemReminders(checklistId, fill, changes).forEach { report(checklistId, it, source) }
     }
+
+    /** The "Remind me" switch of a series, on again. See [ReminderCoordinator.putItemSeriesBack]. */
+    suspend fun putSeriesBack(
+        checklistId: Long,
+        fill: ChecklistFill,
+        item: ChecklistFillItem,
+        series: ChecklistFillItem,
+        source: String,
+    ) = report(checklistId, coordinator.putItemSeriesBack(checklistId, fill, item, series), source)
+
+    /**
+     * Moves only the one-time date of a task to [reminderAt]; its repeat stays.
+     * See [ReminderCoordinator.moveItemDate].
+     *
+     * @return the task as written, or null when [fill] has no such task.
+     */
+    suspend fun moveDate(
+        checklistId: Long,
+        fill: ChecklistFill,
+        itemId: String,
+        reminderAt: Long,
+        source: String,
+    ): ChecklistFillItem? =
+        coordinator.moveItemDate(checklistId, fill, itemId, reminderAt)?.also { report(checklistId, it, source) }
 
     private fun report(checklistId: Long, item: ChecklistFillItem, source: String) {
         val params = mapOf(AnalyticsParams.CHECKLIST_ID to checklistId.toString(), AnalyticsParams.SOURCE to source)

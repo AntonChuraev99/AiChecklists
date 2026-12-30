@@ -22,6 +22,12 @@ enum class HomeViewSwitchEntry(val wire: String) {
 
     /** A horizontal swipe on the desk, back to the list. */
     DeskSwipe("desk_swipe"),
+
+    /** "All tasks as a list" under the desk's header: BACK returns to the desk. */
+    DeskLine("desk_line"),
+
+    /** BACK on the list opened by [DeskLine]. */
+    Back("back"),
     Settings("settings"),
 
     /** The button of the hint about the views. */
@@ -54,6 +60,14 @@ class HomeViewHolder(
 
     private val _transientList = MutableStateFlow(false)
     val transientList: StateFlow<Boolean> = _transientList.asStateFlow()
+
+    private val _backReturnsToDesk = MutableStateFlow(false)
+
+    /**
+     * The list was opened from the desk's line: BACK goes back to the desk. Unlike [transientList] the
+     * list is the stored view, with its own header switch; any other switch ends this.
+     */
+    val backReturnsToDesk: StateFlow<Boolean> = _backReturnsToDesk.asStateFlow()
 
     private val openedPages = mutableSetOf<HomeView>()
 
@@ -141,6 +155,7 @@ class HomeViewHolder(
             }
         }
         _view.value = target
+        _backReturnsToDesk.value = entry == HomeViewSwitchEntry.DeskLine && target == HomeView.Inbox
         closeTransientList()
         analytics.event(
             AnalyticsEvents.Desk.HOME_VIEW_SWITCHED,

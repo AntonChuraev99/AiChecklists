@@ -135,7 +135,7 @@ private class ScriptedAgentRepository(
 ) : AiChatRepository {
     private var index = 0
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean) =
+    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean, listNames: List<String>?) =
         IntentClassification(
             intent = ChatIntent.FreeForm,
             confidence = 1f,
@@ -720,6 +720,27 @@ class ChatObjectRowsTest {
             metas,
             "distinct counts already disambiguate — appending a date to every chip is noise; got $metas",
         )
+    }
+
+    /** The row's count and date: every resolved list has a count, only namesakes a date. */
+    @Test
+    fun whichListChoice_rowData_countForEveryList_dateOnlyForNamesakes() = runTest {
+        val rig = buildVmRig(
+            classification = addClassification(itemText = "молоко", checklistHint = null),
+            checklists = listOf(
+                seedList(id = 1L, name = "Покупки", itemCount = 12, updatedAt = 1_700_000_000_000L),
+                seedList(id = 2L, name = "Покупки", itemCount = 3, updatedAt = 1_800_000_000_000L),
+                seedList(id = 3L, name = "Работа", itemCount = 5, updatedAt = 1_750_000_000_000L),
+            ),
+        )
+
+        rig.send("добавь молоко")
+
+        val rows = rig.viewModel.screenState.value.candidateOptions().associateBy { it.seedId }
+        assertEquals(listOf(12, 3, 5), listOf(1L, 2L, 3L).map { rows.getValue(it).itemCount })
+        assertNotNull(rows.getValue(1L).detail)
+        assertNotNull(rows.getValue(2L).detail)
+        assertNull(rows.getValue(3L).detail, "its name already tells it apart")
     }
 
     // ── 11. Redesign B pass 2 — header tile kind + destination colour seed ───

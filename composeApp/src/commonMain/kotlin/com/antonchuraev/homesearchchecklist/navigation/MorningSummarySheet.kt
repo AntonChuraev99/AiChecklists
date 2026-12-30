@@ -1,7 +1,6 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.cancel
 import aichecklists.core.designsystem.generated.resources.morning_summary
 import aichecklists.core.designsystem.generated.resources.morning_summary_hint
 import aichecklists.core.designsystem.generated.resources.morning_summary_on
@@ -9,9 +8,7 @@ import aichecklists.core.designsystem.generated.resources.morning_summary_other
 import aichecklists.core.designsystem.generated.resources.night_summary_failed
 import aichecklists.core.designsystem.generated.resources.notif_banner_cta
 import aichecklists.core.designsystem.generated.resources.notif_banner_title
-import aichecklists.core.designsystem.generated.resources.ok
 import aichecklists.core.designsystem.generated.resources.remind_denied_body
-import aichecklists.core.designsystem.generated.resources.reminder_select_time
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,13 +21,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +51,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissi
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTimeDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloudMood
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
@@ -218,7 +212,7 @@ internal fun MorningSummaryContent(
     }
 
     if (pickingTime) {
-        TimeDialog(minutes, onDismiss = { pickingTime = false }, onPicked = { pickingTime = false; onTime(it) })
+        AppTimeDialog(minutes, onDismiss = { pickingTime = false }, onPicked = { pickingTime = false; onTime(it) })
     }
 }
 
@@ -288,20 +282,4 @@ private fun ProblemNote(problem: MorningProblem, onAllowNotifications: () -> Uni
                 Text(stringResource(Res.string.night_summary_failed), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
         }
     }
-}
-
-/** The app's time picker dialog, as in the reminder sheet. 24 hours, like every time in the app. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TimeDialog(minutes: Int, onDismiss: () -> Unit, onPicked: (Int) -> Unit) {
-    val time = rememberTimePickerState(initialHour = minutes / 60, initialMinute = minutes % 60, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(Res.string.reminder_select_time)) },
-        text = { TimePicker(state = time) },
-        confirmButton = { AppButtonText(stringResource(Res.string.ok), onClick = { onPicked(time.hour * 60 + time.minute) }) },
-        dismissButton = { AppButtonText(stringResource(Res.string.cancel), onClick = onDismiss) },
-        containerColor = MaterialTheme.colorScheme.surface,
-        shape = MaterialTheme.shapes.large,
-    )
 }

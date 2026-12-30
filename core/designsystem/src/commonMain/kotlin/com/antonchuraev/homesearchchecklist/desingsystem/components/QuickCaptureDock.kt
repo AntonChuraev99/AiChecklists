@@ -1,5 +1,10 @@
 package com.antonchuraev.homesearchchecklist.desingsystem.components
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.add_item
+import aichecklists.core.designsystem.generated.resources.chat_input_transcribing_placeholder
+import aichecklists.core.designsystem.generated.resources.chat_record_cancel
+import aichecklists.core.designsystem.generated.resources.chat_recording
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -8,8 +13,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
@@ -22,16 +28,23 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.onConsumedWindowInsetsChanged
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.ReadOnlyComposable
@@ -39,11 +52,13 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -60,13 +75,25 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ComposerMainAction
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiIcons
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.MainDisc
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.MicDisc
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.RecordingMeter
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ToolDisc
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
@@ -74,6 +101,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.ChatSurfaceTone
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalChatSurfaceTone
+import kotlinx.coroutines.delay
+import org.jetbrains.compose.resources.stringResource
+import kotlin.time.TimeSource
 
 /**
  * Opacity of the scrim a host paints over its page while [QuickCaptureDock] is up.
@@ -360,6 +390,11 @@ fun Modifier.aboveCaptureDock(reservePx: () -> Int): Modifier {
  * - Compose it only while it is open. The keyboard is raised via a `LaunchedEffect(Unit)`, which is
  *   correct exactly once per appearance; keeping it mounted-but-hidden fires it at the wrong time.
  *
+ * Two rows: the field, with one control at its start ([fieldLeading]), then one [CaptureChipStrip]
+ * of chips. The round
+ * button at the field's end is a microphone while the field is empty and [voice] is given, Send otherwise;
+ * dictation lands in the field to be checked, it never adds a task by itself.
+ *
  * The dock STAYS open after each add — capture is usually more than one item, and closing after every
  * send would cost a FAB tap per task. Dismissal is explicit: BACK, or a tap outside.
  *
@@ -452,16 +487,36 @@ fun QuickCaptureDock(
      * planner (`DraftDueUiState.plannerExpanded`). Owner decision O3 (redesign B pass 2): the planner
      * plus a ~260dp keyboard overflow a 360×800 window, so while this is true the field gives up
      * focus and the keyboard goes down; when it turns false again the field takes focus back and the
-     * keyboard returns. Purely UI-local: the draft text is hoisted, so nothing is lost. A host with
-     * no planner (the detail screen) leaves it false and nothing changes there.
+     * keyboard returns. Purely UI-local: the draft text is hoisted, so nothing is lost. A sheet the
+     * host opens from the dock suspends the field the same way.
      */
     inputSuspended: Boolean = false,
     /**
-     * The row under the card: where the task goes, "Ask Gisti", and the add button (WAVE2-NEW 2.2).
-     * When set, the field itself draws no "+" — the row owns the add button, and keyboard Done still
-     * adds. Null keeps the "+" inside the field.
+     * The light dock (SPEC lighter-screens-2026-12-25): the field is a pill with its action inside, and this
+     * is the line under it, [CaptureChipStrip], with whatever a chip opens below. The slots above are the
+     * classic layout's and are not drawn then, [attachments] excepted. A chip brings its own edge inset.
      */
-    actionRow: (@Composable () -> Unit)? = null,
+    chips: (@Composable () -> Unit)? = null,
+    /**
+     * Light dock only: a 48dp control at the start of the field: where the task goes, or the paperclip of
+     * the project screen. Steps aside for the
+     * cross while a recording runs; null = the text starts the field.
+     */
+    fieldLeading: (@Composable () -> Unit)? = null,
+    /** Dictation into the empty field of the light dock; null = no microphone. */
+    voice: CaptureVoice? = null,
+    /**
+     * False: the field waits for a tap instead of raising the keyboard as the dock appears. For a host that
+     * is a screen of its own, where a short window or a screen reader wants the page first.
+     */
+    autofocus: Boolean = true,
+    /** How long the page stands still before the keyboard comes up by itself. */
+    autofocusDelayMillis: Long = 0,
+    /**
+     * The hairline along the top edge. False for a host with no scrim behind the dock: on the bare page the
+     * line shows its ends, cut where the corners begin.
+     */
+    seam: Boolean = true,
 ) {
     val focusRequester = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -480,7 +535,10 @@ fun QuickCaptureDock(
                 keyboard?.hide()
             }
             // First appearance: raise the keyboard, as the dock always has.
-            previous == null -> focusRequester.requestFocus()
+            previous == null -> if (autofocus) {
+                delay(autofocusDelayMillis)
+                focusRequester.requestFocus()
+            }
             // The planner closed (Done, or the lead chip): hand the field back with its keyboard.
             previous == true -> {
                 focusRequester.requestFocus()
@@ -537,14 +595,42 @@ fun QuickCaptureDock(
                 // The 2′ group's token, NOT `dockedSeam()`: the two bodies agree today, but re-tuning
                 // the bottom chrome must not repaint the share-sheet / preview CTAs, and re-tuning
                 // those must not repaint this edge. See AppSurface.bottomChromeSeam.
-                HorizontalDivider(
-                    thickness = AppDimens.DividerThickness,
-                    color = AppSurface.bottomChromeSeam(),
-                )
-                // Legacy: a row ABOVE the card, on the chrome. None of the three hosts passes it since
-                // the composer card (they pass [attributes]); it stays for API compatibility.
+                if (seam) {
+                    HorizontalDivider(
+                        thickness = AppDimens.DividerThickness,
+                        color = AppSurface.bottomChromeSeam(),
+                    )
+                }
+                // Above the field, on the chrome: the question about the last task (Inbox). A slot that
+                // draws nothing right now costs no height.
                 if (aboveInput != null) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = AppDimens.SpacingMd)) { aboveInput() }
+                    Box(modifier = Modifier.fillMaxWidth().topGapIfAny(AppDimens.SpacingMd)) { aboveInput() }
+                }
+                if (chips != null) {
+                    CaptureField(
+                        text = text,
+                        onTextChange = onTextChange,
+                        onAdd = onAdd,
+                        placeholder = placeholder,
+                        highlightRange = highlightRange,
+                        focusRequester = focusRequester,
+                        voice = voice,
+                        attachments = attachments,
+                        leading = fieldLeading,
+                        modifier = Modifier
+                            .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
+                            .padding(start = AppDimens.SpacingMd, end = AppDimens.SpacingMd, top = AppDimens.SpacingMd),
+                    )
+                    Column(
+                        Modifier
+                            .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
+                            // An open planner with large text is taller than the window: it scrolls, the field stays.
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState())
+                            .fillMaxWidth()
+                            .padding(vertical = AppDimens.SpacingXs),
+                    ) { chips() }
+                    return@Column
                 }
                 ComposerCard(
                     focused = cardFocused,
@@ -568,35 +654,17 @@ fun QuickCaptureDock(
                             ),
                         ) { attachments() }
                     }
-                    if (actionRow == null) {
-                        AddItemInputField(
-                            text = text,
-                            onTextChange = onTextChange,
-                            onAdd = onAdd,
-                            placeholder = placeholder,
-                            highlightRange = highlightRange,
-                            focusRequester = focusRequester,
-                            trailingToggle = trailingToggle,
-                            style = AddItemFieldStyle.Embedded,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    } else {
-                        AppTextField(
-                            value = text,
-                            onValueChange = onTextChange,
-                            placeholder = placeholder,
-                            singleLine = false,
-                            maxLines = ComposerMaxLines,
-                            borderless = true,
-                            highlightRange = highlightRange,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onAdd() }),
-                            trailingIcon = trailingToggle?.let { toggle ->
-                                { Box(Modifier.padding(end = AppDimens.SpacingXs)) { toggle() } }
-                            },
-                            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
-                        )
-                    }
+                    AddItemInputField(
+                        text = text,
+                        onTextChange = onTextChange,
+                        onAdd = onAdd,
+                        placeholder = placeholder,
+                        highlightRange = highlightRange,
+                        focusRequester = focusRequester,
+                        trailingToggle = trailingToggle,
+                        style = AddItemFieldStyle.Embedded,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     if (attributes != null) {
                         // Inset both ends: the divider separates the card's two ROWS, it does not cut
                         // the card in half — the same rule the Inbox's grouped rows follow.
@@ -612,18 +680,6 @@ fun QuickCaptureDock(
                             contentAlignment = Alignment.CenterStart,
                         ) { attributes() }
                     }
-                }
-                if (actionRow != null) {
-                    Box(
-                        modifier = Modifier
-                            .adaptiveContentWidth(maxWidthDp = DockMaxWidthDp)
-                            .fillMaxWidth()
-                            .padding(
-                                start = AppDimens.SpacingMd,
-                                end = AppDimens.SpacingMd,
-                                top = AppDimens.SpacingSm,
-                            ),
-                    ) { actionRow() }
                 }
                 if (belowInput != null) {
                     Box(
@@ -684,6 +740,14 @@ private fun ComposerCard(
     }
 }
 
+/** [gap] above the content, but only while there is content. */
+private fun Modifier.topGapIfAny(gap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    // As tall as the content while it grows in, so that the gap does not come with a jump.
+    val top = minOf(gap.roundToPx(), placeable.height)
+    layout(placeable.width, placeable.height + top) { placeable.placeRelative(0, top) }
+}
+
 /** Width of the composer card's ring while its field has focus. */
 private val ComposerFocusRing = 2.dp
 
@@ -692,6 +756,162 @@ private const val DockMaxWidthDp = 664
 
 /** Plate padding under the source row (spec: 6dp; the pills' own 2dp touch margin adds the rest). */
 private val ComposerBottomGapWithSources = 6.dp
+
+/**
+ * Dictation in the capture dock's field, as the dock sees it: the host records and recognises, the dock
+ * draws. A tap on the microphone records until the check or the cross; a hold records until the release.
+ */
+@Immutable
+class CaptureVoice(
+    val isRecording: Boolean,
+    val isTranscribing: Boolean,
+    val onStart: () -> Unit,
+    val onStop: () -> Unit,
+    val onCancel: () -> Unit,
+    /** Loudness 0..1 while recording; null = no bars. */
+    val level: (() -> Float)? = null,
+)
+
+/**
+ * The field of the light dock: a pill whose end holds the one action it needs now, the microphone while it
+ * is empty and Send once there is text. The keyboard stays up through a recording, so nothing jumps.
+ */
+@Composable
+private fun CaptureField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    onAdd: () -> Unit,
+    placeholder: String,
+    highlightRange: IntRange?,
+    focusRequester: FocusRequester,
+    voice: CaptureVoice?,
+    attachments: (@Composable () -> Unit)?,
+    leading: (@Composable () -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val recording = voice?.isRecording == true
+    val transcribing = voice?.isTranscribing == true
+    // The 48dp action stands in the middle of one line and at the end of the last one.
+    val lineHeight = with(LocalDensity.current) { 24.sp.toDp() } + 32.dp
+    val inset = (lineHeight.coerceAtLeast(56.dp) - AppDimens.MinTouchTarget) / 2
+    Surface(color = AppSurface.bottomChromeRaised(), shape = RoundedCornerShape(28.dp), modifier = modifier.fillMaxWidth()) {
+        CompositionLocalProvider(LocalChatSurfaceTone provides ChatSurfaceTone.Page) {
+            Column {
+                if (attachments != null) {
+                    Box(Modifier.padding(start = AppDimens.SpacingLg, end = AppDimens.SpacingLg, top = AppDimens.SpacingMd)) { attachments() }
+                }
+                Row(verticalAlignment = Alignment.Bottom) {
+                    if (recording) {
+                        ToolDisc(
+                            icon = GistiIcons.Close,
+                            contentDescription = stringResource(Res.string.chat_record_cancel),
+                            enabled = true,
+                            onClick = { voice?.onCancel?.invoke() },
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = inset).testTag("capture_voice_cancel"),
+                        )
+                    } else if (leading != null) {
+                        // Above the field, whose own start padding lies under the end of this target: the
+                        // text then follows the glyph closely and the target stays whole.
+                        Box(
+                            Modifier
+                                .zIndex(1f)
+                                .padding(start = 4.dp, top = inset, bottom = inset)
+                                .overlapNext(LeadingOverlap),
+                        ) { leading() }
+                    }
+                    Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        AppTextField(
+                            value = text,
+                            onValueChange = onTextChange,
+                            placeholder = when {
+                                recording -> null
+                                transcribing -> stringResource(Res.string.chat_input_transcribing_placeholder)
+                                else -> placeholder
+                            },
+                            singleLine = false,
+                            maxLines = ComposerMaxLines,
+                            borderless = true,
+                            highlightRange = highlightRange,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { if (text.isNotBlank()) onAdd() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = if (recording || leading != null) 0.dp else AppDimens.SpacingXs)
+                                // The meter takes its place; the field stays focused, so the keyboard does not leave.
+                                .alpha(if (recording && text.isBlank()) 0f else 1f)
+                                .testTag("capture_field")
+                                .focusRequester(focusRequester),
+                        )
+                        if (recording && text.isBlank()) CaptureRecording(voice?.level)
+                    }
+                    CaptureFieldAction(text.isNotBlank(), onAdd, voice, Modifier.padding(horizontal = 4.dp, vertical = inset))
+                }
+            }
+        }
+    }
+}
+
+/** Takes [overlap] less of the row than it draws, so the next element starts under its end. */
+private fun Modifier.overlapNext(overlap: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(placeable.width - overlap.roundToPx(), placeable.height) { placeable.placeRelative(0, 0) }
+}
+
+private val LeadingOverlap = 14.dp
+
+@Composable
+private fun CaptureRecording(level: (() -> Float)?) {
+    val elapsed by produceState(0L) {
+        val started = TimeSource.Monotonic.markNow()
+        while (true) {
+            value = started.elapsedNow().inWholeMilliseconds
+            delay(RecordingTickMs)
+        }
+    }
+    val name = stringResource(Res.string.chat_recording)
+    Box(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; contentDescription = name }) {
+        Box(Modifier.clearAndSetSemantics {}) { RecordingMeter(elapsed, level, Modifier.fillMaxWidth()) }
+    }
+}
+
+@Composable
+private fun CaptureFieldAction(hasText: Boolean, onAdd: () -> Unit, voice: CaptureVoice?, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Box(modifier) {
+        val dictating = voice != null && (voice.isRecording || voice.isTranscribing)
+        if (voice != null && (dictating || !hasText)) {
+            // Stays under the check while recording: the press that started it may still be on this node.
+            MicDisc(
+                enabled = !voice.isTranscribing,
+                isRecording = voice.isRecording,
+                isTranscribing = voice.isTranscribing,
+                onStarted = voice.onStart,
+                onStopped = voice.onStop,
+                onCancelled = voice.onCancel,
+                onDragCancelChanged = null,
+                tag = "capture_mic",
+            )
+        }
+        if (voice?.isRecording == true) {
+            MainDisc(ComposerMainAction.Finish, enabled = true, onClick = voice.onStop, tag = "capture_voice_finish")
+        } else if (!dictating && (hasText || voice == null)) {
+            Surface(
+                onClick = onAdd,
+                enabled = hasText,
+                shape = CircleShape,
+                color = if (hasText) scheme.primary else scheme.onSurface.copy(alpha = 0.12f),
+                contentColor = if (hasText) scheme.onPrimary else scheme.onSurface.copy(alpha = 0.38f),
+                modifier = Modifier.size(AppDimens.MinTouchTarget).testTag("capture_send"),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(GistiIcons.Send, contentDescription = stringResource(Res.string.add_item), modifier = Modifier.size(24.dp))
+                }
+            }
+        }
+    }
+}
+
+private const val RecordingTickMs = 200L
 
 /** Lines before the composer's field scrolls inside itself. */
 private const val ComposerMaxLines = 4

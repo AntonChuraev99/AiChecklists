@@ -35,16 +35,16 @@ adb -s "$DEVICE" shell svc data disable
 sleep 3
 
 step "Tap Analyze offline"
-tap 'text=/^Analyze$/'
+tap 'text=/^Make a list$/'
 
 step "Friendly network error, loader gone"
 expect_text "Connection problem. Check your internet and try again" 60
-expect_gone '"text":"Analyzing your content"' 5
+expect_gone '"text":"Reading what you added"' 5
 
 step "Dismiss error: input kept, still on Analyze"
 tap 'text=/^OK$/'
 expect '"text":"Plan for Saturday: buy flowers'
-expect_text "AI Analysis"
+expect_text "Make a list"
 
 step "Credits unchanged"
 AFTER="$(credits_now || true)"

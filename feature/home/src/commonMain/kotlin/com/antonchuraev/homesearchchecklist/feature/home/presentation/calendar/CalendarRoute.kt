@@ -1,8 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar
 
-import org.jetbrains.compose.resources.stringResource
-import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.inbox_open_project_action
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
@@ -10,30 +9,40 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodaySideEffect
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
-import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
-import org.koin.compose.viewmodel.koinViewModel
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHost
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberQuestionSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningHost
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.EveningState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodaySideEffect
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
+import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
+import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
+import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Route composable for the Calendar destination.
@@ -110,19 +119,28 @@ fun CalendarRoute(
     onPinnedAddClick: (() -> Unit)? = null,
     /** Hands the dock's text to the AI chat; null hides "Ask Gisti" (the classic layout). */
     onAskGisti: ((AskGistiRequest) -> Unit)? = null,
+    /** See [CalendarScreen]; the host drops the flag on [onMyDayOpened]. */
+    openMyDay: Boolean = false,
+    onMyDayOpened: () -> Unit = {},
     todayViewModel: TodayViewModel = koinViewModel(),
     calendarViewModel: CalendarViewModel = koinViewModel(),
 ) {
-    val todayState by todayViewModel.screenState.collectAsStateWithLifecycle()
-    val calendarState by calendarViewModel.screenState.collectAsStateWithLifecycle()
     val draft by todayViewModel.draft.collectAsStateWithLifecycle()
     val due by todayViewModel.due.collectAsStateWithLifecycle()
     // The v2 shell's page only: the classic Calendar keeps its Today agenda and starts no clock.
     val myDay = if (captureEnabled) todayViewModel.myDay.collectAsStateWithLifecycle().value else null
+    // The classic pages. The v2 shell draws the Today agenda only in place of a "My day" that failed.
+    val todayState = if (myDay == null || myDay == MyDayState.Failed) {
+        todayViewModel.screenState.collectAsStateWithLifecycle().value
+    } else {
+        TodayScreenState.Loading
+    }
+    val calendarState = if (captureEnabled) CalendarState.Loading else calendarViewModel.screenState.collectAsStateWithLifecycle().value
     val week = if (captureEnabled) calendarViewModel.week.collectAsStateWithLifecycle().value else CalendarWeekState.Loading
     val captureTargets = if (captureEnabled) todayViewModel.captureTargets.collectAsStateWithLifecycle().value else emptyList()
     val captureTargetId by todayViewModel.captureTargetId.collectAsStateWithLifecycle()
     val evening = if (captureEnabled) todayViewModel.evening.collectAsStateWithLifecycle().value else EveningState()
+    val tomorrow = if (captureEnabled) todayViewModel.tomorrow.collectAsStateWithLifecycle().value else null
     val itemSheet = if (captureEnabled) todayViewModel.itemSheet.collectAsStateWithLifecycle().value else null
     val itemSheetProject = if (captureEnabled) todayViewModel.itemSheetProject.collectAsStateWithLifecycle().value else null
     val attachmentOpener: AttachmentOpener = koinInject()
@@ -159,6 +177,26 @@ fun CalendarRoute(
         }
     }
 
+    val captureTarget = captureTargets.firstOrNull { it.checklistId == captureTargetId } ?: captureTargets.firstOrNull { it.isInbox }
+    val voice = rememberCaptureDictation(
+        surface = CaptureDictationSurface.CALENDAR,
+        open = captureEnabled && captureDockOpen,
+        listId = captureTarget?.checklistId,
+        listName = checklistDisplayName(captureTarget?.title.orEmpty(), captureTarget?.isInbox != false),
+        draft = draft.text,
+        onText = { todayViewModel.sendIntent(TodayIntent.OnQuickAddTextChanged(it)) },
+        snackbars = snackbarHostState,
+    )
+    // What lies over the tab since the evening would cover the day asked for.
+    LaunchedEffect(openMyDay) {
+        if (openMyDay) {
+            todayViewModel.sendIntent(TodayIntent.OnItemSheet(ItemSheetAction.Dismiss))
+            todayViewModel.sendIntent(TodayIntent.OnEvening(EveningIntent.CloseWrapUp))
+            todayViewModel.sendIntent(TodayIntent.OnEvening(EveningIntent.CloseNight))
+        }
+    }
+    // Where nothing can be captured there is nothing to ask about.
+    val question = todayViewModel.captureQuestion?.takeIf { captureEnabled }
     CalendarScreen(
         todayState = todayState,
         calendarState = calendarState,
@@ -217,7 +255,15 @@ fun CalendarRoute(
             }
         },
         evening = evening,
+        tomorrow = tomorrow,
+        captureVoice = voice,
+        question = question?.let { rememberQuestionSlot(it) },
+        openMyDay = openMyDay,
+        onMyDayOpened = onMyDayOpened,
     )
+    question?.let {
+        CaptureQuestionHost(it, if (captureDockOpen) CaptureQuestionSurface.Dock else CaptureQuestionSurface.List, snackbarHostState)
+    }
 
     if (itemSheet != null) {
         ItemSheetHost(

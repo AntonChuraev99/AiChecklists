@@ -234,13 +234,9 @@ object AppSurface {
      * | [bottomChromeRaised] ↔ chrome, dark (`#2D2924`) | +6.2 | **+4.9** | plus the 1dp `controlOutline` |
      * | seam [bottomChromeSeam] on chrome, light | 3.64 : 1 | **3.49 : 1** | ≥3 : 1 |
      * | seam on chrome, dark (`outlineVariant`) | ΔL\* +10.4 | **ΔL\* +9.1** | unchanged role |
-     * | idle nav label ([onBottomChrome] @0.92) light | 4.79 : 1 | **4.58 : 1** | AA — thin, see the alpha |
-     * | idle nav label dark @0.75 | 5.77 : 1 | **5.68 : 1** | AA |
+     * | idle nav label ([onBottomChrome]) light | — | **5.4 : 1** | AA |
      * | [bottomChromeAccent] pill / FAB on chrome, light | 4.41 : 1 | **4.23 : 1** | ≥3 : 1 (1.4.11) |
      * | accent on chrome, dark | 9.65 : 1 | **9.38 : 1** | fine |
-     *
-     * ⚠️ Light has almost no room left on the idle label: 4.58 : 1 is at `BOTTOM_CHROME_IDLE_ALPHA_LIGHT`
-     * 0.92, and dropping that alpha — or darkening this tone further — falls under AA 4.5 : 1.
      *
      * ⚠️ In dark this tone IS [card] (both `surfaceContainerLow`) — and [chatSheet] — again. Neither
      * coincidence is a link: the three answer different questions and are re-tuned separately, which
@@ -400,27 +396,13 @@ object AppSurface {
      * dark — the half a light-only preview never shows. Now that the chrome is an ordinary surface in
      * both themes the ordinary role is correct in both, and the trap is gone rather than guarded.
      *
-     * Held below full strength (82% light / 75% dark) so the active destination wins by contrast and
-     * not only by its pill: at full strength four identical labels compete with the one that matters.
-     * The dimming is emphasis, never legibility, and it is checked against AA rather than assumed —
-     * measured on the blended result, the idle label is **4.50 : 1** in light and **6.18 : 1** in
-     * dark, against 6.81 : 1 / 10.01 : 1 at full strength. Light has almost no room left: drop the
-     * alpha below 0.82 and the idle destinations fall under 4.5 : 1.
-     *
-     * For the ACTIVE destination's label, use this role at full strength (`.copy(alpha = 1f)`); its
-     * icon sits on the pill and uses [onBottomChromeAccent].
+     * Full strength in both themes (5.4 : 1 in light; it was dimmed to 4.58 : 1 until the plate with
+     * "Add task", 2026-12-26, where the grey labels read as switched off). The active destination wins by
+     * its pill, by the bold label and by `onSurface`.
      */
     @Composable
     @ReadOnlyComposable
-    // The ROLE no longer branches — only the emphasis does. Written as one expression so that stays
-    // obvious: an `if` around two identical roles is how a needless branch grows a second opinion.
-    fun onBottomChrome(): Color = MaterialTheme.colorScheme.onSurfaceVariant.copy(
-        alpha = if (LocalIsDarkTheme.current) {
-            BOTTOM_CHROME_IDLE_ALPHA_DARK
-        } else {
-            BOTTOM_CHROME_IDLE_ALPHA_LIGHT
-        },
-    )
+    fun onBottomChrome(): Color = MaterialTheme.colorScheme.onSurfaceVariant
 
     /**
      * Fill of the active destination's pill, and of the raised AI button that shares the bar.
@@ -517,17 +499,4 @@ object AppSurface {
     @Composable
     @ReadOnlyComposable
     fun bottomChromeShoulder(): Color = ground()
-
-    /**
-     * Idle destination content, light theme.
-     *
-     * Redesign B (2026-10-16): 0.82 → 0.92. The warmer `onSurfaceVariant` `#5B554C` at 0.82 on the
-     * then-frozen chrome `#DCE2EC` blends to 3.87:1 and fails AA; at 0.92 it is ≈4.75:1. On the
-     * variant-A chrome `#E4DCD0` (2026-10-18) it is 4.58:1 — still AA, with less room: do not lower
-     * this. The "4.50 : 1 at 0.82" figure in [onBottomChrome]'s KDoc is the pre-B palette.
-     */
-    private const val BOTTOM_CHROME_IDLE_ALPHA_LIGHT = 0.92f
-
-    /** Idle destination content, dark theme — one notch lower; dark contrast reads hotter. */
-    private const val BOTTOM_CHROME_IDLE_ALPHA_DARK = 0.75f
 }

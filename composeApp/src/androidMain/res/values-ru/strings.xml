@@ -3,7 +3,7 @@
 
     <!-- Виджет -->
     <string name="widget_name">Чек-лист</string>
-    <string name="widget_description">Отображайте и отмечайте элементы чек-листа</string>
+    <string name="widget_description">Смотрите и отмечайте пункты чек-листа</string>
     <string name="widget_loading">Загрузка…</string>
 
     <!-- Состояния виджета -->
@@ -11,7 +11,7 @@
     <string name="widget_select_another">Выбрать другой</string>
     <string name="widget_tap_to_configure">Нажмите для настройки</string>
     <string name="widget_select_checklist_display">Выберите чек-лист для отображения</string>
-    <string name="widget_no_items">Нет элементов</string>
+    <string name="widget_no_items">Нет пунктов</string>
     <string name="widget_checked">Отмечено</string>
     <string name="widget_unchecked">Не отмечено</string>
 
@@ -32,7 +32,7 @@
     <string name="desk_widget_desc_ai">Считает то, что вы попросили, по вашим спискам</string>
     <string name="desk_widget_desc_today">Что на сегодня, с отметкой для каждого пункта</string>
     <string name="desk_widget_desc_next_reminder">Ближайшее напоминание и его время</string>
-    <string name="desk_widget_desc_checklist">Один список, отмечайте пункты прямо с рабочего стола</string>
+    <string name="desk_widget_desc_checklist">Один список, отмечайте пункты прямо с экрана телефона</string>
     <string name="desk_widget_desc_progress">Насколько продвинулся один список</string>
     <string name="desk_widget_desc_week_ahead">Ближайшие семь дней одним взглядом</string>
     <string name="desk_widget_desc_quick_capture">Новый чек-лист в одно касание</string>
@@ -58,8 +58,15 @@
     <string name="desk_widget_choose_list">Выберите список</string>
     <string name="desk_widget_choose">Выбрать</string>
     <string name="desk_widget_phrase_left">Ещё %1$d</string>
+    <plurals name="desk_widget_phrase_left_tasks">
+        <item quantity="one">Ещё %1$d задача</item>
+        <item quantity="few">Ещё %1$d задачи</item>
+        <item quantity="many">Ещё %1$d задач</item>
+        <item quantity="other">Ещё %1$d задачи</item>
+    </plurals>
     <string name="desk_widget_phrase_open">%1$d открыто</string>
     <string name="desk_widget_word_today">сегодня</string>
+    <string name="desk_widget_word_no_date">без даты</string>
     <string name="desk_widget_word_tomorrow">завтра</string>
     <string name="desk_widget_yesterday">Вчера</string>
     <string name="desk_widget_reminder_short">Напоминание</string>
@@ -79,16 +86,16 @@
     <string name="desk_widget_due_at">Назначено на %1$s</string>
     <string name="desk_widget_done_today">%1$d за сегодня</string>
     <plurals name="desk_widget_things_tomorrow">
-        <item quantity="one">%1$d дело на завтра</item>
-        <item quantity="few">%1$d дела на завтра</item>
-        <item quantity="many">%1$d дел на завтра</item>
-        <item quantity="other">%1$d дела на завтра</item>
+        <item quantity="one">%1$d задача на завтра</item>
+        <item quantity="few">%1$d задачи на завтра</item>
+        <item quantity="many">%1$d задач на завтра</item>
+        <item quantity="other">%1$d задачи на завтра</item>
     </plurals>
     <plurals name="desk_widget_things">
-        <item quantity="one">%1$d дело</item>
-        <item quantity="few">%1$d дела</item>
-        <item quantity="many">%1$d дел</item>
-        <item quantity="other">%1$d дела</item>
+        <item quantity="one">%1$d задача</item>
+        <item quantity="few">%1$d задачи</item>
+        <item quantity="many">%1$d задач</item>
+        <item quantity="other">%1$d задачи</item>
     </plurals>
     <plurals name="desk_widget_projects_count">
         <item quantity="one">%1$d проект</item>
@@ -134,50 +141,99 @@
     </plurals>
 
     <!-- Уведомления напоминаний -->
-    <string name="reminder_all_completed">Все элементы выполнены!</string>
+    <string name="reminder_all_completed">Все пункты выполнены</string>
     <string name="reminder_notification_channel">Напоминания о чек-листах</string>
     <string name="reminder_notification_channel_desc">Уведомления о напоминаниях и дедлайнах чек-листов</string>
     <string name="reminder_notification_tap">Нажмите, чтобы открыть</string>
-    <plurals name="reminder_items_remaining">
-        <item quantity="one">%1$d элемент остался</item>
-        <item quantity="few">%1$d элемента осталось</item>
-        <item quantity="many">%1$d элементов осталось</item>
-        <item quantity="other">%1$d элементов осталось</item>
+    <!-- The notification of a reminder, its buttons and the answers to them. -->
+    <string name="reminder_public_title">Напоминание</string>
+    <string name="reminder_list_left">Осталось %1$d из %2$d</string>
+    <string name="reminder_action_done">Готово</string>
+    <string name="reminder_action_in_1_hour">Через час</string>
+    <string name="reminder_action_tomorrow">Завтра</string>
+    <string name="reminder_done">Сделано: %1$s</string>
+    <string name="reminder_put_back">Вернуть</string>
+    <string name="reminder_snoozed">Напомню в %1$s</string>
+    <string name="reminder_snoozed_tomorrow">Напомню завтра в %1$s</string>
+    <string name="reminder_undo">Отменить</string>
+    <string name="reminder_done_failed">Не удалось отметить дело</string>
+    <string name="reminder_put_back_failed">Не удалось вернуть дело</string>
+    <string name="reminder_snooze_failed">Не удалось перенести напоминание</string>
+    <string name="reminder_undo_failed">Не удалось отменить</string>
+    <string name="reminder_failed_body">Откройте Gisti и попробуйте ещё раз.</string>
+    <!-- After the list's name: "Inbox · every Saturday". -->
+    <string name="reminder_every_day">каждый день</string>
+    <string name="reminder_every_working_day">пн–пт</string>
+    <string name="reminder_every_week">каждую неделю</string>
+    <string name="reminder_every_month">каждый месяц</string>
+    <string name="reminder_every_year">каждый год</string>
+    <string-array name="reminder_every_weekday">
+        <item>каждый понедельник</item>
+        <item>каждый вторник</item>
+        <item>каждую среду</item>
+        <item>каждый четверг</item>
+        <item>каждую пятницу</item>
+        <item>каждую субботу</item>
+        <item>каждое воскресенье</item>
+    </string-array>
+    <plurals name="reminder_every_n_days">
+        <item quantity="one">каждый %1$d день</item>
+        <item quantity="few">каждые %1$d дня</item>
+        <item quantity="many">каждые %1$d дней</item>
+        <item quantity="other">каждые %1$d дня</item>
+    </plurals>
+    <plurals name="reminder_every_n_weeks">
+        <item quantity="one">каждую %1$d неделю</item>
+        <item quantity="few">каждые %1$d недели</item>
+        <item quantity="many">каждые %1$d недель</item>
+        <item quantity="other">каждые %1$d недели</item>
+    </plurals>
+    <plurals name="reminder_every_n_months">
+        <item quantity="one">каждый %1$d месяц</item>
+        <item quantity="few">каждые %1$d месяца</item>
+        <item quantity="many">каждые %1$d месяцев</item>
+        <item quantity="other">каждые %1$d месяца</item>
+    </plurals>
+    <plurals name="reminder_every_n_years">
+        <item quantity="one">каждый %1$d год</item>
+        <item quantity="few">каждые %1$d года</item>
+        <item quantity="many">каждые %1$d лет</item>
+        <item quantity="other">каждые %1$d года</item>
     </plurals>
 
     <!-- Push-уведомления / промо (FCM re-engagement) -->
     <string name="promotions_notification_channel">Советы и предложения</string>
-    <string name="promotions_notification_channel_desc">Советы по продукту, еженедельные сводки и предложения. Напоминания, которые вы ставите, — отдельный канал и остаются включёнными.</string>
+    <string name="promotions_notification_channel_desc">Советы, итоги недели и предложения. Ваши напоминания идут отдельно и остаются включёнными.</string>
 
     <!-- Локальные напоминания вернуться -->
     <string name="retention_streak_title">Не сбавляйте темп</string>
     <plurals name="retention_streak_body">
-        <item quantity="one">Сегодня в списке «%2$s» остался %1$d элемент</item>
-        <item quantity="few">Сегодня в списке «%2$s» осталось %1$d элемента</item>
-        <item quantity="many">Сегодня в списке «%2$s» осталось %1$d элементов</item>
-        <item quantity="other">Сегодня в списке «%2$s» осталось %1$d элемента</item>
+        <item quantity="one">Сегодня в списке «%2$s» остался %1$d пункт</item>
+        <item quantity="few">Сегодня в списке «%2$s» осталось %1$d пункта</item>
+        <item quantity="many">Сегодня в списке «%2$s» осталось %1$d пунктов</item>
+        <item quantity="other">Сегодня в списке «%2$s» осталось %1$d пункта</item>
     </plurals>
     <string name="retention_overdue_title">Всё ещё в списке</string>
     <plurals name="retention_overdue_body">
-        <item quantity="one">В списке «%2$s» ещё не выполнен %1$d элемент</item>
-        <item quantity="few">В списке «%2$s» ещё не выполнены %1$d элемента</item>
-        <item quantity="many">В списке «%2$s» ещё не выполнено %1$d элементов</item>
-        <item quantity="other">В списке «%2$s» ещё не выполнено %1$d элемента</item>
+        <item quantity="one">В списке «%2$s» ещё не выполнен %1$d пункт</item>
+        <item quantity="few">В списке «%2$s» ещё не выполнены %1$d пункта</item>
+        <item quantity="many">В списке «%2$s» ещё не выполнено %1$d пунктов</item>
+        <item quantity="other">В списке «%2$s» ещё не выполнено %1$d пункта</item>
     </plurals>
     <string name="retention_digest_title">Итоги недели</string>
     <plurals name="retention_digest_body_open">
-        <item quantity="one">Вас ждёт %1$d элемент. Всего чек-листов: %2$d.</item>
-        <item quantity="few">Вас ждут %1$d элемента. Всего чек-листов: %2$d.</item>
-        <item quantity="many">Вас ждут %1$d элементов. Всего чек-листов: %2$d.</item>
-        <item quantity="other">Вас ждут %1$d элемента. Всего чек-листов: %2$d.</item>
+        <item quantity="one">Вас ждёт %1$d пункт. Всего чек-листов: %2$d.</item>
+        <item quantity="few">Вас ждут %1$d пункта. Всего чек-листов: %2$d.</item>
+        <item quantity="many">Вас ждут %1$d пунктов. Всего чек-листов: %2$d.</item>
+        <item quantity="other">Вас ждут %1$d пункта. Всего чек-листов: %2$d.</item>
     </plurals>
-    <string name="retention_digest_body_caught_up">Всё выполнено. Чек-листов: %1$d. Отличная работа!</string>
+    <string name="retention_digest_body_caught_up">Всё выполнено. Чек-листов: %1$d.</string>
     <string name="retention_comeback_title">Продолжите с того же места</string>
     <plurals name="retention_comeback_body">
-        <item quantity="one">В списке «%2$s» вас ждёт %1$d элемент</item>
-        <item quantity="few">В списке «%2$s» вас ждут %1$d элемента</item>
-        <item quantity="many">В списке «%2$s» вас ждут %1$d элементов</item>
-        <item quantity="other">В списке «%2$s» вас ждут %1$d элемента</item>
+        <item quantity="one">В списке «%2$s» вас ждёт %1$d пункт</item>
+        <item quantity="few">В списке «%2$s» вас ждут %1$d пункта</item>
+        <item quantity="many">В списке «%2$s» вас ждут %1$d пунктов</item>
+        <item quantity="other">В списке «%2$s» вас ждут %1$d пункта</item>
     </plurals>
 
     <!-- Утренняя сводка: ближайшее дело со временем и то, что осталось с прошлых дней. -->
@@ -185,16 +241,29 @@
     <string name="morning_summary_next_then">%1$s в %2$s, потом %3$s</string>
     <string name="morning_summary_inbox">Входящие</string>
     <plurals name="morning_summary_today_count">
-        <item quantity="one">На сегодня %1$d дело</item>
-        <item quantity="few">На сегодня %1$d дела</item>
-        <item quantity="many">На сегодня %1$d дел</item>
-        <item quantity="other">На сегодня %1$d дела</item>
+        <item quantity="one">На сегодня %1$d задача</item>
+        <item quantity="few">На сегодня %1$d задачи</item>
+        <item quantity="many">На сегодня %1$d задач</item>
+        <item quantity="other">На сегодня %1$d задачи</item>
+    </plurals>
+    <plurals name="morning_summary_today_and_untimed">
+        <item quantity="one">На сегодня %1$d задача, и ещё %2$d без времени</item>
+        <item quantity="few">На сегодня %1$d задачи, и ещё %2$d без времени</item>
+        <item quantity="many">На сегодня %1$d задач, и ещё %2$d без времени</item>
+        <item quantity="other">На сегодня %1$d задачи, и ещё %2$d без времени</item>
+    </plurals>
+    <string name="morning_summary_untimed_more">%1$s и ещё %2$d</string>
+    <plurals name="morning_summary_untimed_count">
+        <item quantity="one">%1$d задача без времени</item>
+        <item quantity="few">%1$d задачи без времени</item>
+        <item quantity="many">%1$d задач без времени</item>
+        <item quantity="other">%1$d задачи без времени</item>
     </plurals>
     <plurals name="morning_summary_stayed">
-        <item quantity="one">%1$d дело осталось со вчера</item>
-        <item quantity="few">%1$d дела остались со вчера</item>
-        <item quantity="many">%1$d дел остались со вчера</item>
-        <item quantity="other">%1$d дела остались со вчера</item>
+        <item quantity="one">%1$d задача осталась со вчера</item>
+        <item quantity="few">%1$d задачи остались со вчера</item>
+        <item quantity="many">%1$d задач осталось со вчера</item>
+        <item quantity="other">%1$d задачи осталось со вчера</item>
     </plurals>
     <plurals name="morning_summary_move_question">
         <item quantity="one">Перенести на сегодня?</item>
@@ -203,36 +272,37 @@
         <item quantity="other">Перенести на сегодня?</item>
     </plurals>
     <plurals name="morning_summary_stayed_move">
-        <item quantity="one">%1$d дело осталось со вчера. Перенести на сегодня?</item>
-        <item quantity="few">%1$d дела остались со вчера. Перенести на сегодня?</item>
-        <item quantity="many">%1$d дел остались со вчера. Перенести на сегодня?</item>
-        <item quantity="other">%1$d дела остались со вчера. Перенести на сегодня?</item>
+        <item quantity="one">%1$d задача осталась со вчера. Перенести на сегодня?</item>
+        <item quantity="few">%1$d задачи остались со вчера. Перенести на сегодня?</item>
+        <item quantity="many">%1$d задач осталось со вчера. Перенести на сегодня?</item>
+        <item quantity="other">%1$d задачи осталось со вчера. Перенести на сегодня?</item>
     </plurals>
     <string name="morning_summary_move_one">На сегодня</string>
     <string name="morning_summary_move_all">Перенести все %1$d</string>
     <string name="morning_summary_open_today">Открыть день</string>
+    <string name="morning_summary_open_inbox">Открыть Входящие</string>
     <string name="morning_summary_moved">Перенесено на сегодня</string>
     <plurals name="morning_summary_moved_count">
-        <item quantity="one">%1$d дело теперь в списке на сегодня</item>
-        <item quantity="few">%1$d дела теперь в списке на сегодня</item>
-        <item quantity="many">%1$d дел теперь в списке на сегодня</item>
-        <item quantity="other">%1$d дела теперь в списке на сегодня</item>
+        <item quantity="one">%1$d задача теперь в списке на сегодня</item>
+        <item quantity="few">%1$d задачи теперь в списке на сегодня</item>
+        <item quantity="many">%1$d задач теперь в списке на сегодня</item>
+        <item quantity="other">%1$d задачи теперь в списке на сегодня</item>
     </plurals>
     <plurals name="morning_summary_not_moved_count">
-        <item quantity="one">Не удалось перенести %1$d дело. Откройте день и попробуйте ещё раз.</item>
-        <item quantity="few">Не удалось перенести %1$d дела. Откройте день и попробуйте ещё раз.</item>
-        <item quantity="many">Не удалось перенести %1$d дел. Откройте день и попробуйте ещё раз.</item>
-        <item quantity="other">Не удалось перенести %1$d дела. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="one">Не удалось перенести %1$d задачу. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="few">Не удалось перенести %1$d задачи. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="many">Не удалось перенести %1$d задач. Откройте день и попробуйте ещё раз.</item>
+        <item quantity="other">Не удалось перенести %1$d задачи. Откройте день и попробуйте ещё раз.</item>
     </plurals>
     <string name="morning_summary_undo">Отменить</string>
     <string name="morning_summary_nothing_left">Переносить нечего</string>
-    <string name="morning_summary_nothing_left_body">Эти дела уже выполнены или получили новую дату.</string>
-    <string name="morning_summary_failed">Не удалось перенести дела</string>
+    <string name="morning_summary_nothing_left_body">Эти задачи уже выполнены или получили новую дату.</string>
+    <string name="morning_summary_failed">Не удалось перенести задачи</string>
     <string name="morning_summary_undo_failed">Не удалось отменить</string>
     <string name="morning_summary_failed_body">Ничего не изменилось. Попробуйте ещё раз.</string>
-    <string name="morning_summary_undo_gone_body">Дела с тех пор изменились. Откройте день, чтобы их увидеть.</string>
+    <string name="morning_summary_undo_gone_body">Задачи с тех пор изменились. Откройте день, чтобы их увидеть.</string>
     <string name="morning_summary_no_room">Не хватает бесплатных напоминаний</string>
-    <string name="morning_summary_no_room_body">Ничего не перенесено. В приложении можно перенести меньше дел.</string>
+    <string name="morning_summary_no_room_body">Ничего не перенесено. В приложении можно перенести меньше задач.</string>
     <string name="morning_summary_choose_in_app">Откройте приложение и выберите, что перенести.</string>
 
     <!-- Пункты меню выделения текста ACTION_PROCESS_TEXT (должны быть короткими) -->

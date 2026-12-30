@@ -1,13 +1,23 @@
 package com.antonchuraev.homesearchchecklist.notification
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.core.content.ContextCompat
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.computeNextOccurrence
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.repeatDueAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.sync.withLock
 import org.koin.core.Koin
@@ -28,17 +38,27 @@ private data class ReminderAlarm(val checklistId: Long, val fillId: Long?, val i
  * done that itself, doing it again changes nothing. The first look is taken before [start]: a date that is moved while
  * [start] still works with the old one differs from it, and is set right afterwards.
  *
+ * The done repeating tasks are opened here too, at the start, after every write (a sync may bring an old tick back) and
+ * on each of [days]; [onReopened] is told, and must not take long: no alarm is set meanwhile.
+ *
  * It lives as long as the process does. What a sync brings later is set by the next start.
  */
-internal suspend fun followReminders(koin: Koin, start: suspend () -> Unit) {
+internal suspend fun followReminders(
+    koin: Koin,
+    days: Flow<Unit> = emptyFlow(),
+    onReopened: suspend () -> Unit = {},
+    start: suspend () -> Unit,
+) {
     val checklists: ChecklistDao? = koin.getOrNull()
     val fills: ChecklistFillDao? = koin.getOrNull()
     if (checklists == null || fills == null) return start()
+    var reopened = koin.reopenDoneRepeats()
     var known: Map<ReminderAlarm, Long>? = null
     koin.logged("reminders not read before the start") { known = dueDates(checklists, fills) }
     start()
     koin.logged("alarms do not follow the reminders any more") {
-        merge(checklists.observeChecklistById(NO_ID), fills.observeFillsByChecklistId(NO_ID)).conflate().collect {
+        merge(checklists.observeChecklistById(NO_ID), fills.observeFillsByChecklistId(NO_ID), days).conflate().collect {
+            if (koin.reopenDoneRepeats()) reopened = true
             koin.logged("alarms not set after a change") {
                 repeatsLock.withLock {
                     val due = dueDates(checklists, fills)
@@ -46,8 +66,36 @@ internal suspend fun followReminders(koin: Koin, start: suspend () -> Unit) {
                     known = due
                 }
             }
+            if (reopened) koin.logged("the opened tasks not shown") { onReopened() }
+            reopened = false
         }
     }
+}
+
+/** Whenever "today" may have become another day: at midnight, and when the clock or the time zone is set. */
+internal fun newDays(context: Context): Flow<Unit> = callbackFlow {
+    val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            trySend(Unit)
+        }
+    }
+    val filter = IntentFilter().apply {
+        addAction(Intent.ACTION_DATE_CHANGED)
+        addAction(Intent.ACTION_TIME_CHANGED)
+        addAction(Intent.ACTION_TIMEZONE_CHANGED)
+    }
+    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    awaitClose { context.unregisterReceiver(receiver) }
+}
+
+/**
+ * Opens the done repeating tasks whose next day has come. Besides [followReminders], whoever is about to show the tasks in
+ * a process that an alarm may have just started asks for it itself. A failure is logged and stops nothing.
+ */
+internal suspend fun Koin.reopenDoneRepeats(nowMillis: Long = System.currentTimeMillis()): Boolean {
+    var reopened = false
+    logged("done repeats not opened") { reopened = getOrNull<ChecklistRepository>()?.reopenDoneRepeats(nowMillis) == true }
+    return reopened
 }
 
 /** Passed dates are among them: an inexact alarm may be late, and nothing else that changes may take it away. */
@@ -61,9 +109,9 @@ private suspend fun dueDates(checklists: ChecklistDao, fills: ChecklistFillDao):
     for (fill in fills.getAllLiveFills()) {
         if (fill.checklistId !in listIds) continue
         for (item in fill.items) {
-            if (item.checked || !item.alarmEnabled) continue
-            item.reminderAt?.let { put(ReminderAlarm(fill.checklistId, fill.id, item.id, repeat = false), it) }
-            if (item.repeatRule != null) item.repeatNextAt?.let { put(ReminderAlarm(fill.checklistId, fill.id, item.id, repeat = true), it) }
+            if (!item.alarmEnabled) continue
+            if (!item.checked) item.reminderAt?.let { put(ReminderAlarm(fill.checklistId, fill.id, item.id, repeat = false), it) }
+            item.repeatDueAt()?.let { put(ReminderAlarm(fill.checklistId, fill.id, item.id, repeat = true), it) }
         }
     }
 }

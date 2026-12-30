@@ -549,6 +549,20 @@ describe("Done", () => {
     expect(rec.edits.map((e) => e.text)).toEqual(["✅ Milk\nShopping"]);
   });
 
+  it.each([1, 60])("a repeating item still ticked from %i day(s) ago → ticked anew, for this one", async (days) => {
+    const { c, milk } = shopping();
+    const fill = c.fills[0]!;
+    fill.itemsJson = JSON.stringify(
+      JSON.parse(fill.itemsJson).map((i: Record<string, unknown>) => ({ ...i, repeatRule: { type: "daily" }, repeatNextAt: NOW })),
+    );
+    const { deps, store, rec, answer } = tapDeps({ owned: { checklist: toggleItem(c, milk, true, NOW - days * 86_400_000)!, ownerId: "g1" } });
+    await seedMeta(store, { itemId: milk });
+    await onReminderTap(deps, { t: "remDone", rid: RID }, who, 77, "en", answer);
+    expect(rec.writes).toHaveLength(1);
+    expect(rec.writes[0]!.c.fills[0]!.itemsJson).toContain(`"completedAt":${NOW}`);
+    expect(rec.edits.map((e) => e.text)).toEqual(["✅ Milk\nShopping"]);
+  });
+
   it("an item that is gone → «item no longer exists», no write", async () => {
     const { c } = shopping();
     const { deps, store, rec, answer } = tapDeps({ owned: { checklist: c, ownerId: "g1" } });

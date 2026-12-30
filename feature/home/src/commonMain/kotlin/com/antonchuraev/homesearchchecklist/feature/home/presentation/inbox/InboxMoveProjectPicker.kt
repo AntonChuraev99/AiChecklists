@@ -31,5 +31,6 @@ internal fun InboxMoveProjectPicker(
         empty = stringResource(Res.string.inbox_move_picker_empty),
         onSelect = { onIntent(InboxIntent.OnMoveToProject(it)) },
         onDismiss = { onIntent(InboxIntent.OnMovePickerDismiss) },
+        onCreate = { onIntent(InboxIntent.OnMoveNewProjectOpen) }.takeIf { moveTargets.isEmpty() },
     )
 }

@@ -40,7 +40,8 @@ class DeskRepositoryTest {
 
     @Test
     fun seed_writesOnce_untouched_pendingUpload() = runTest {
-        assertTrue(repo.seedIfEmpty(seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)))))
+        val ready = listOf(DeskTileKind.Projects, DeskTileKind.WeekAhead).map { it to DeskTileBinding.None }
+        assertTrue(repo.seedIfEmpty(seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)), ready = ready)))
         val first = dao.tiles.value
 
         assertFalse(repo.seedIfEmpty(seedLayout(listOf(DeskBriefPick(DeskTileKind.Today)))), "a second seed never overwrites")

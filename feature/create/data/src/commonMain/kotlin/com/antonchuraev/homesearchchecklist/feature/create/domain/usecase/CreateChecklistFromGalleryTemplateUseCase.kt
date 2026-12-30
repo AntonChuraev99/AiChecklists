@@ -10,8 +10,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.NEW_CHECKLIST_SEPARATE_COMPLETED
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -43,6 +47,9 @@ class CreateChecklistFromGalleryTemplateUseCase(
      * - fetch failure (AppResult.Error) → [Result.Error]
      * - otherwise → [Result.Created] with the new checklist id
      *
+     * @param onPersisted called with the id as soon as the list is saved, even when the caller is cancelled
+     *   meanwhile: without it a retry would save a second copy.
+     *
      * Items keep the template's list order. The template `ordered` flag documents intent only
      * (an ordered how-to vs an unordered set) and carries no extra behaviour here.
      *
@@ -50,11 +57,13 @@ class CreateChecklistFromGalleryTemplateUseCase(
      * each linked back via `templateItemId`) — we then load it and back-fill the notes. We do NOT
      * call addFill (that would create a SECOND fill).
      */
-    suspend operator fun invoke(slug: String): Result {
+    suspend operator fun invoke(slug: String, onPersisted: suspend (checklistId: Long) -> Unit = {}): Result {
         val template: GalleryTemplateSyncData =
             when (val res = firestoreSyncDataSource.fetchGalleryTemplate(slug)) {
                 is AppResult.Success -> res.data ?: return Result.NotFound
                 is AppResult.Error -> {
+                    // A source may wrap our own cancellation in an Error: that is not a failed fetch.
+                    currentCoroutineContext().ensureActive()
                     logger.error(TAG, "fetchGalleryTemplate('$slug') failed: ${res.exception.message}", res.exception)
                     return Result.Error(res.exception)
                 }
@@ -78,12 +87,8 @@ class CreateChecklistFromGalleryTemplateUseCase(
                 items = templateItems,
                 separateCompleted = NEW_CHECKLIST_SEPARATE_COMPLETED,
             )
-            val checklistId = checklistRepository.addChecklist(checklist)
-
-            // Preserve per-item notes: addChecklist auto-created the default fill with note=null,
-            // each fill item linked to its template item via templateItemId. Map templateItemId → note
-            // and back-fill only when there is at least one note (skip the fill write otherwise, to
-            // avoid needless sync churn for note-less templates).
+            // Map templateItemId → note, written only when there is at least one (skip the fill write
+            // otherwise, to avoid needless sync churn for note-less templates).
             val noteByTemplateId: Map<String, String> = templateItems
                 .zip(template.items)
                 .mapNotNull { (created, source) ->
@@ -91,36 +96,22 @@ class CreateChecklistFromGalleryTemplateUseCase(
                 }
                 .toMap()
 
-            if (noteByTemplateId.isNotEmpty()) {
-                // BOUNDED wait. `first()` on a filterNotNull()'d flow suspends FOREVER when the
-                // default fill never materialises — and because the checklist is already persisted
-                // at this point, the caller then emits neither `checklist_created` nor
-                // `gallery_deeplink_failed`, shows no snackbar, and never consumes the pending link.
-                // That is exactly the prod symptom: 7 `gallery_deeplink_opened` against 1 created
-                // and 0 failed. Notes are a nice-to-have; the checklist is the deliverable, so a
-                // timeout degrades to "created without notes" instead of hanging the whole flow.
-                val defaultFill = withTimeoutOrNull(DEFAULT_FILL_TIMEOUT_MS) {
-                    checklistRepository
-                        .getDefaultFillByChecklistId(checklistId)
-                        .filterNotNull()
-                        .first()
-                }
-                if (defaultFill == null) {
-                    logger.error(
-                        TAG,
-                        "default fill for checklist $checklistId (slug '$slug') did not appear " +
-                            "within ${DEFAULT_FILL_TIMEOUT_MS}ms — checklist created WITHOUT notes",
-                        IllegalStateException("default fill timeout"),
-                    )
-                } else {
-                    val withNotes = defaultFill.copy(
-                        items = defaultFill.items.map { fillItem ->
-                            val note = fillItem.templateItemId?.let { noteByTemplateId[it] }
-                            if (note != null) fillItem.withNote(note) else fillItem
-                        },
-                    )
-                    checklistRepository.updateFill(withNotes)
-                }
+            // The list and its notes are one write to the person: nobody comes back for the notes of a
+            // list that is saved, so a caller cancelled right after the save does not stop them.
+            val (checklistId, notesSaved) = withContext(NonCancellable) {
+                val id = checklistRepository.addChecklist(checklist)
+                onPersisted(id)
+                id to (noteByTemplateId.isEmpty() || saveNotes(id, noteByTemplateId))
+            }
+            // NonCancellable returns normally into a cancelled caller.
+            currentCoroutineContext().ensureActive()
+            if (!notesSaved) {
+                logger.error(
+                    TAG,
+                    "default fill for checklist $checklistId (slug '$slug') did not appear " +
+                        "within ${DEFAULT_FILL_TIMEOUT_MS}ms — checklist created WITHOUT notes",
+                    IllegalStateException("default fill timeout"),
+                )
             }
 
             // The user's own checklist (they followed the gallery link) — feeds the one-time
@@ -134,6 +125,28 @@ class CreateChecklistFromGalleryTemplateUseCase(
             logger.error(TAG, "create from gallery template '$slug' failed: ${e.message}", e)
             Result.Error(e)
         }
+    }
+
+    /**
+     * addChecklist auto-created the default fill with note=null, each fill item linked to its template item via
+     * templateItemId. False = that fill did not appear.
+     *
+     * BOUNDED wait. `first()` on a filterNotNull()'d flow suspends FOREVER when the default fill never
+     * materialises — and because the checklist is already persisted at this point, the caller then emits neither
+     * `checklist_created` nor `gallery_deeplink_failed`, shows no snackbar, and never consumes the pending link.
+     * That is exactly the prod symptom: 7 `gallery_deeplink_opened` against 1 created and 0 failed. Notes are a
+     * nice-to-have; the checklist is the deliverable, so a timeout degrades to "created without notes" instead of
+     * hanging the whole flow.
+     */
+    private suspend fun saveNotes(checklistId: Long, noteByTemplateId: Map<String, String>): Boolean {
+        val fill = withTimeoutOrNull(DEFAULT_FILL_TIMEOUT_MS) {
+            checklistRepository.getDefaultFillByChecklistId(checklistId).filterNotNull().first()
+        } ?: return false
+        val items = fill.items.map { item ->
+            item.templateItemId?.let { noteByTemplateId[it] }?.let { item.withNote(it) } ?: item
+        }
+        checklistRepository.updateFill(fill.copy(items = items))
+        return true
     }
 
     private companion object {

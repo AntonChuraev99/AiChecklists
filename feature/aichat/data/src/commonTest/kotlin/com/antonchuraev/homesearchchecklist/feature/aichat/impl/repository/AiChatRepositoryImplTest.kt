@@ -59,6 +59,7 @@ private class FakeChatClassifierApiService(
         userId: String,
         text: String,
         locale: ChatLocale,
+        listNames: List<String>?,
     ): RemoteClassificationResult {
         callCount++
         lastUserId = userId

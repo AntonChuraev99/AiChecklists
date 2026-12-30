@@ -83,17 +83,27 @@ internal class MorningSummary(
         alarm.rearm()
         if (!isOurs) return
 
+        // The start of this process, which the alarm may have caused, opens yesterday's done repeats at the same time.
+        runCatching { repository.reopenDoneRepeats(now.toEpochMilliseconds()) }.onFailure { e ->
+            if (e is CancellationException) throw e
+            logger.error(TAG, "done repeats not opened: ${e.message}", e)
+        }
         // Yesterday's, if it is still there, is wrong today.
         notifications.cancel(NOTIFICATION_ID)
-        if (!prefs.canShowOn(today)) {
-            logger.debug(TAG, "summary: another notification of ours was already shown on $today")
+        val day = dayAt(now)
+        if (isCoveredByItsReminder(day.ahead, day.stayed.size, day.untimed.size, now)) {
+            logger.debug(TAG, "summary: the day's only task rings by itself soon, nothing sent")
+            // That reminder is this morning's message: a nudge must not come beside it.
+            prefs.markShown(today)
             return
         }
-        val text = textAt(now)
+        val text = textOf(day, now)
         if (text == null) {
-            logger.debug(TAG, "summary: nothing due and nothing left, nothing sent")
+            logger.debug(TAG, "summary: no tasks, nothing sent")
             return
         }
+        // The user asked for the summary and not for the nudge: a nudge already shown today gives way to it.
+        notifications.cancel(RetentionPushReceiver.RETENTION_NOTIFICATION_ID)
         show(text, now, quiet = false)
         prefs.markShown(today)
         reportShown()
@@ -157,7 +167,7 @@ internal class MorningSummary(
             return@answering
         }
         val now = clock()
-        val text = textAt(now)
+        val text = textOf(dayAt(now), now)
         if (text == null) notifications.cancel(NOTIFICATION_ID) else show(text, now, quiet = true)
         if (restored != null) DeskWidgetAlarm.redraw(appContext, DeskWidgetAlarm.DATED)
     }
@@ -176,13 +186,35 @@ internal class MorningSummary(
         post(context.getString(title), context.getString(R.string.morning_summary_failed_body), listOf(retry, openAction()))
     }
 
-    private suspend fun textAt(now: Instant): MorningSummaryText? {
+    /** The open tasks of a day; [untimed] = the texts of the Inbox tasks without a date, in the list's order. */
+    private class Day(
+        val ahead: List<TodayReminderInfo>,
+        val stayed: List<TodayReminderInfo.ItemLevel>,
+        val untimed: List<String>,
+    )
+
+    private suspend fun dayAt(now: Instant): Day {
         val zone = TimeZone.currentSystemDefault()
         val tomorrow = now.toLocalDateTime(zone).date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
         val ahead = repository.observeRemindersInRange(now.toEpochMilliseconds(), tomorrow.toEpochMilliseconds() - 1).first()
-        val stayed = carryOver.observeStayedFromYesterday(now, zone).first()
-        return morningSummaryText(localized(), ahead, stayed = stayed.size, canMove = hasRoomFor(stayed, now))
+        return Day(ahead, carryOver.observeStayedFromYesterday(now, zone).first(), untimedInInbox())
     }
+
+    private suspend fun untimedInInbox(): List<String> {
+        val inbox = repository.observeInbox().first() ?: return emptyList()
+        val folders = inbox.items.filter { it.isFolder }.map { it.id }.toSet()
+        return repository.getDefaultFillOneShot(inbox.id)?.items.orEmpty()
+            .filter { !it.checked && it.reminderAt == null && it.repeatRule == null && it.templateItemId !in folders }
+            .map { it.text }
+    }
+
+    private suspend fun textOf(day: Day, now: Instant): MorningSummaryText? = morningSummaryText(
+        context = localized(),
+        ahead = day.ahead,
+        stayed = day.stayed.size,
+        canMove = hasRoomFor(day.stayed, now),
+        untimed = day.untimed,
+    )
 
     /** Whether "Move all" fits under the free reminder limit; the limits are read only when it takes a place. */
     private suspend fun hasRoomFor(tasks: List<TodayReminderInfo.ItemLevel>, now: Instant): Boolean =
@@ -190,7 +222,7 @@ internal class MorningSummary(
 
     private suspend fun show(text: MorningSummaryText, now: Instant, quiet: Boolean) {
         val move = if (text.stayed > 0 && text.canMove) moveAction(now.toEpochMilliseconds(), text.stayed) else null
-        post(text.title, text.body, listOfNotNull(move, openAction()), quiet)
+        post(text.title, text.body, listOfNotNull(move, openAction(text.opensInbox)), quiet, text.opensInbox)
     }
 
     // ─── The notification ───
@@ -203,11 +235,14 @@ internal class MorningSummary(
     private fun undoAction(batch: Long) =
         Action({ it.getString(R.string.morning_summary_undo) }, button(RetentionPushReceiver.ACTION_MORNING_UNDO, batch))
 
-    private fun openAction() = Action({ it.getString(R.string.morning_summary_open_today) }, openToday())
+    private fun openAction(inbox: Boolean = false) = Action(
+        { it.getString(if (inbox) R.string.morning_summary_open_inbox else R.string.morning_summary_open_today) },
+        openPlan(inbox),
+    )
 
     private suspend fun localized(): Context = appContext.inLanguage(languages.language.first())
 
-    private suspend fun post(title: String, body: String, actions: List<Action>, quiet: Boolean = true) {
+    private suspend fun post(title: String, body: String, actions: List<Action>, quiet: Boolean = true, opensInbox: Boolean = false) {
         val context = localized()
         val builder = NotificationCompat.Builder(appContext, PushNotificationChannels.channelIdFor(CHANNEL))
             .setSmallIcon(R.drawable.ic_checkbox_checked)
@@ -219,7 +254,7 @@ internal class MorningSummary(
             .setAutoCancel(true)
             // An answer to a tap must not ring again.
             .setSilent(quiet)
-            .setContentIntent(openToday())
+            .setContentIntent(openPlan(opensInbox))
             .setDeleteIntent(broadcast(marked(Intent(appContext, PushDismissReceiver::class.java))))
         actions.forEach { builder.addAction(0, it.label(context), it.intent) }
         notifications.notify(NOTIFICATION_ID, builder.build())
@@ -229,10 +264,16 @@ internal class MorningSummary(
         Intent(appContext, RetentionPushReceiver::class.java).setAction(action).putExtra(RetentionPushReceiver.EXTRA_MORNING_BATCH, batch),
     )
 
-    private fun openToday(): PendingIntent = PendingIntent.getActivity(
+    /** Where the tap leads is fixed here, by what the notification says, not looked up when it is tapped. */
+    private fun openPlan(inbox: Boolean): PendingIntent = PendingIntent.getActivity(
         appContext,
         NOTIFICATION_ID,
-        marked(DeskWidgetIntents.open(appContext, DeskWidgetIntents.Destination.MorningSummary)),
+        marked(
+            DeskWidgetIntents.open(
+                appContext,
+                if (inbox) DeskWidgetIntents.Destination.MorningSummaryInbox else DeskWidgetIntents.Destination.MorningSummary,
+            ),
+        ),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 

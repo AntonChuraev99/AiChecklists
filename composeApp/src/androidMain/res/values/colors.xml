@@ -5,7 +5,7 @@
       Window-background colors for the Android Activity themes.
 
       These MIRROR the `background` token of the shared design system
-      (core/designsystem .../theme/Color.kt — WarmSurface #FBFAF8 / CoolDark6 #121317).
+      (core/designsystem .../theme/Color.kt — SandSurface #F4EFE7 / WarmDark6 #161412).
       The duplication is unavoidable: android:windowBackground is resolved by the platform from
       XML before any Compose code runs, so the Kotlin token is not reachable at that point.
       Keep the two in sync — a drift here shows up as a mismatched sliver, not as a build error.
@@ -14,8 +14,8 @@
       R as well; :androidApp depends on :composeApp, so its themes.xml sees them via resource
       merging, giving both the theme and the runtime setter one single source of truth.
     -->
-    <color name="gisti_window_background_light">#FBFAF8</color>
-    <color name="gisti_window_background_dark">#121317</color>
+    <color name="gisti_window_background_light">#F4EFE7</color>
+    <color name="gisti_window_background_dark">#161412</color>
 
     <!--
       Config-qualified alias used by @style/Theme.Gisti. A resource qualifier can only see the

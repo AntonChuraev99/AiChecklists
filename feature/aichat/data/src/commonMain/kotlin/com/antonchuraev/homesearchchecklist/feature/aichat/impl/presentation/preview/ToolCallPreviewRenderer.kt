@@ -4,7 +4,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Tool
 
 /**
  * Port: converts a [ToolCall] into the human-readable object line of the agent batch — the "what"
- * of a proposed action ("• Milk – Shopping").
+ * of a proposed action ("Add “Milk” to “Shopping”").
  *
  * Declared here, Compose-free, so the chat session controller can ask for the line without knowing
  * how it is localized; the Android implementation (`ToolCallPreviewRendererImpl`, `:feature:aichat:impl`)

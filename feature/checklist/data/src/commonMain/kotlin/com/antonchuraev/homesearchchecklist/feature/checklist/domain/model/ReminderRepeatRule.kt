@@ -126,10 +126,13 @@ fun ReminderRepeatRule.computeNextOccurrence(
  * single scheduled next occurrence stored in the DB.
  *
  * @param startTriggerMillis the currently scheduled next-fire time (from DB)
- * @param startOccurrenceCount how many times the rule has already fired (from DB)
+ * @param startOccurrenceCount how many times the rule has already fired (from DB). The walk back lists no more than
+ *   that: a repeat that has not rung yet has no past, one that rang three times has three days of it
  * @param fromMs range start (inclusive)
  * @param toMs range end (inclusive)
  * @param maxOccurrences hard cap to defend against runaway iteration (default 200)
+ * @param nowMillis nothing is listed between it and [startTriggerMillis]: a repeat that starts on the 1st of
+ *   January does not ring in December. Null = the caller has no clock, the walk back is not cut.
  */
 fun ReminderRepeatRule.expandInRange(
     startTriggerMillis: Long,
@@ -137,6 +140,7 @@ fun ReminderRepeatRule.expandInRange(
     fromMs: Long,
     toMs: Long,
     maxOccurrences: Int = 200,
+    nowMillis: Long? = null,
 ): List<Long> {
     if (toMs < fromMs) return emptyList()
     val result = mutableListOf<Long>()
@@ -146,8 +150,12 @@ fun ReminderRepeatRule.expandInRange(
     val pastOccurrences = mutableListOf<Long>()
     var prev: Long? = previousOccurrence(startTriggerMillis)
     var backIterations = 0
-    while (prev != null && prev >= fromMs && backIterations < maxOccurrences) {
-        pastOccurrences += prev
+    var rung = startOccurrenceCount
+    while (prev != null && prev >= fromMs && rung > 0 && backIterations < maxOccurrences) {
+        if (nowMillis == null || prev <= nowMillis) {
+            if (prev <= toMs) pastOccurrences += prev
+            rung--
+        }
         val nextPrev = previousOccurrence(prev)
         if (nextPrev == null || nextPrev >= prev) break // safety
         prev = nextPrev
@@ -188,7 +196,7 @@ fun ReminderRepeatRule.expandInRange(
  * isn't worth the complexity for this read-only history feature) and for any
  * rule whose end-condition makes a past occurrence meaningless.
  */
-private fun ReminderRepeatRule.previousOccurrence(currentTriggerMillis: Long): Long? {
+internal fun ReminderRepeatRule.previousOccurrence(currentTriggerMillis: Long): Long? {
     val tz = TimeZone.currentSystemDefault()
     val dt = Instant.fromEpochMilliseconds(currentTriggerMillis).toLocalDateTime(tz)
     val time = dt.time

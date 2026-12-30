@@ -68,7 +68,9 @@ import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklistDisplayName
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.homeFullDate
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 import org.jetbrains.compose.resources.stringResource
 
 // ---------------------------------------------------------------------------
@@ -155,7 +157,8 @@ sealed interface TodayScreenState : State {
     data object Error : TodayScreenState
 
     data class Success(
-        val dateLabel: String,          // e.g. "Tuesday, May 6"
+        /** The day shown; the screen words it in the app's language. */
+        val epochDay: Long,
         val pastDue: List<TodayReminderItem>,
         val today: List<TodayReminderItem>,
     ) : TodayScreenState
@@ -415,7 +418,8 @@ private fun TodaySuccessContent(
     ) {
         // ---- Date header ----
         item(key = "date_header") {
-            TodayDateHeader(dateLabel = state.dateLabel)
+            val day = LocalDate.fromEpochDays(state.epochDay)
+            TodayDateHeader(dateLabel = homeFullDate(day, today = day))
         }
 
         // ---- "Past due" section ----
@@ -459,7 +463,7 @@ private fun TodaySuccessContent(
 }
 
 // ---------------------------------------------------------------------------
-// Date header — e.g. "Tuesday, May 6"
+// Date header — e.g. "Tuesday, Dec 29"
 // ---------------------------------------------------------------------------
 
 @Composable

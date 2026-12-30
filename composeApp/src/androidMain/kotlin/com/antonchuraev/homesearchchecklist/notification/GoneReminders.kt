@@ -30,6 +30,8 @@ internal suspend fun takeDownGoneReminders(context: Context, checklists: Checkli
         merge(checklists.observeChecklistById(NO_ID), fills.observeFillsByChecklistId(NO_ID)).conflate().collect {
             runCatching {
                 manager.activeNotifications.forEach { shown ->
+                    // A button is at work on it, and its answer takes the same place.
+                    if (shown.id in AnsweredReminders) return@forEach
                     val extras = shown.notification.extras
                     val checklistId = extras.getLong(ReminderReceiver.EXTRA_CHECKLIST_ID, NO_ID)
                     if (checklistId == NO_ID) return@forEach

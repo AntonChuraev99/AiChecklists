@@ -4,8 +4,8 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -24,25 +26,30 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
 
-/** Leading slot shared by [FirstRowCard] and [StartActionRow], so their texts line up. */
-private val LeadingSlot = 56.dp
-
 private const val CursorPeriodMillis = 1000
+
+/** The text cursor and the air after it. */
+private val CursorRoom = 5.dp
 
 /**
  * The first row of an empty list, drawn as a task that is about to be typed: an empty check, a
  * blinking text cursor and [placeholder]. The whole card is one button that opens the capture dock;
  * nothing inside it is a real input.
+ *
+ * It stands on the grid of a task row, so the first real task takes its exact place.
  *
  * The cursor stands still under [LocalReducedMotion].
  */
@@ -63,19 +70,18 @@ fun FirstRowCard(
             .semantics { role = Role.Button },
         shape = AppShapeTokens.Group,
         color = AppSurface.card(),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .heightIn(min = 64.dp)
-                .padding(top = 4.dp, end = 20.dp, bottom = 4.dp),
+                .heightIn(min = AppDensity.GroupRowMinHeight + AppDensity.GroupEdgePadding * 2)
+                .padding(horizontal = AppDensity.GroupRowPaddingHorizontal, vertical = 4.dp),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.width(LeadingSlot)) {
-                AppRoundCheckbox(checked = false, uncheckedRingColor = MaterialTheme.colorScheme.outline)
-            }
+            AppRoundCheckbox(checked = false, uncheckedRingColor = MaterialTheme.colorScheme.outline)
             Box(
                 Modifier
+                    // The cursor hangs in the gap: the words start where a task's title does.
+                    .padding(start = AppDensity.GroupRowGap - CursorRoom)
                     .size(width = 2.dp, height = 26.dp)
                     // Read in draw: the blink redraws 2dp and recomposes nothing.
                     .drawBehind {
@@ -90,7 +96,7 @@ fun FirstRowCard(
                 text = placeholder,
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 5.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = CursorRoom - 2.dp, top = 8.dp, bottom = 8.dp),
             )
         }
     }
@@ -114,7 +120,8 @@ private fun rememberCursorBlink(): State<Float> =
 
 /**
  * One row of a grouped "start here" card: an icon, what happens on tap, and an optional second line.
- * The rows of one card share a container through [position] (see [groupSegment]).
+ * The rows of one card share a container through [position] (see [groupSegment]); a [Color.Transparent]
+ * [color] lays them straight on the page or on a sheet. The text starts where a task's title does.
  */
 @Composable
 fun StartActionRow(
@@ -124,6 +131,7 @@ fun StartActionRow(
     position: GroupPosition,
     modifier: Modifier = Modifier,
     supporting: String? = null,
+    color: Color = Color.Unspecified,
 ) {
     StartActionRow(
         leading = {
@@ -139,10 +147,15 @@ fun StartActionRow(
         position = position,
         modifier = modifier,
         supporting = supporting,
+        color = color,
     )
 }
 
-/** [StartActionRow] with a free [leading] mark, e.g. a 28dp `GistiCloud`. Keep it within 40dp. */
+/**
+ * [StartActionRow] with a free [leading] mark, e.g. a 28dp `GistiCloud`; it may reach a little past its 24dp slot.
+ *
+ * @param chevron for a row that opens a screen of its own.
+ */
 @Composable
 fun StartActionRow(
     leading: @Composable () -> Unit,
@@ -151,17 +164,25 @@ fun StartActionRow(
     position: GroupPosition,
     modifier: Modifier = Modifier,
     supporting: String? = null,
+    color: Color = Color.Unspecified,
+    chevron: Boolean = false,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(AppDensity.GroupRowGap),
         modifier = modifier
             .fillMaxWidth()
-            .groupSegment(position, dividerInsetStart = LeadingSlot)
+            .groupSegment(position, color.takeOrElse { AppSurface.card() })
             .clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 56.dp)
-            .padding(end = 20.dp),
+            .padding(horizontal = AppDensity.GroupRowPaddingHorizontal),
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.width(LeadingSlot)) { leading() }
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(AppDensity.RoundCheckboxBox)
+                .wrapContentSize(unbounded = true),
+        ) { leading() }
         Column(Modifier.weight(1f).padding(vertical = 8.dp)) {
             Text(
                 text = text,
@@ -175,6 +196,14 @@ fun StartActionRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+        if (chevron) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }

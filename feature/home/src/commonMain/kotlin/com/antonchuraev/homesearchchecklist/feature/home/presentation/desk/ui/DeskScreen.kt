@@ -92,6 +92,7 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTilePalette
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskCellRect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskDensity
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskEditEntry
@@ -136,6 +137,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.onStage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.rememberDeskAiWords
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntry
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsAiEntryOnDesk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.shownDraft
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.showsBar
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.ai.withDraft
@@ -143,6 +145,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.While
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintSlot
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.heightPx
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberSettledQuestion
 import kotlinx.coroutines.delay
 import kotlinx.datetime.TimeZone
 import org.jetbrains.compose.resources.stringResource
@@ -199,6 +206,9 @@ fun DeskScreen(
     local: MutableState<DeskLocalUi> = rememberDeskLocalUi(),
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
+    question: CaptureQuestionSlot? = null,
+    /** Analytics `source` of the credits chip on the line under the header; null draws no chip. */
+    creditsSource: String? = null,
 ) {
     var local by local
     // Back on a draft folds its Change panel, then puts the bar away; the draft stays on the desk.
@@ -241,6 +251,8 @@ fun DeskScreen(
         wallClock = ::currentTimeMillis,
         scroll = scroll,
         header = header,
+        creditsSource = creditsSource,
+        question = question,
     )
 }
 
@@ -277,6 +289,8 @@ fun DeskContent(
     wallClock: (() -> Long)? = null,
     scroll: ScrollState = rememberScrollState(),
     header: HomeHeaderHost? = null,
+    question: CaptureQuestionSlot? = null,
+    creditsSource: String? = null,
 ) {
     val fontScale = LocalDensity.current.fontScale
     val density = DeskDensity.of(fontScale)
@@ -312,6 +326,8 @@ fun DeskContent(
     var stageCalls by remember { mutableIntStateOf(0) }
     var snackbarHeightPx by remember { mutableStateOf(0) }
     val hintReservePx = remember { mutableIntStateOf(0) }
+    val questionReservePx = remember { mutableIntStateOf(0) }
+    val settledQuestion = rememberSettledQuestion(question?.question)
     val studio = content?.aiStudio
     val anySnackbar = content?.snackbar != null || studio?.notice != null
     val slotGap = if (!anySnackbar && content?.pinOffer == true) HomeHintGap else 8.dp
@@ -338,7 +354,7 @@ fun DeskContent(
     }
     // Two ways in to an own widget: a row in the shell's plate (Compact only, elsewhere there is no plate)
     // and a place after the tiles.
-    val aiEntry = content?.showsAiEntry() == true
+    val aiEntry = content?.showsAiEntryOnDesk() == true
     val aiFrom by rememberUpdatedState(if (content?.isEmpty == true) DeskAiEntry.EmptyDesk else DeskAiEntry.Desk)
     val openAi = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(aiFrom))) } }
     val openAiFromRow = remember { { latestOnIntent(DeskIntent.Ai(DeskAiAction.Open(DeskAiEntry.AskRow))) } }
@@ -471,7 +487,17 @@ fun DeskContent(
                 }
                 .verticalScroll(scroll),
         ) {
-            if (!editing) Spacer(Modifier.height(HomeHeaderHeight + HeaderToTiles))
+            if (!editing) {
+                // The header is drawn over this room; its line stands in the page, where the list has tabs.
+                Spacer(Modifier.height(HomeHeaderHeight))
+                DeskListLine(
+                    onOpenList = header?.openList,
+                    onEditHome = if (content != null) ({ onIntent(DeskIntent.EnterEdit(DeskEditEntry.Overflow)) }) else null,
+                    onAddWidget = openGallery,
+                    onHomeSettings = { onIntent(DeskIntent.OpenHomeSettings) },
+                    creditsSource = creditsSource,
+                )
+            }
             when (state) {
                 is DeskScreenState.Loading -> {
                     if (state.showSkeleton) {
@@ -548,9 +574,9 @@ fun DeskContent(
                 }
             }
             Spacer(Modifier.height(DeskPagePadding + bottomExtra))
-            // The hint waits under a snackbar: the page keeps the room of the taller of the two.
+            // The hint, or the question, waits under a snackbar: the page keeps the room of the taller of the two.
             val takenPx = with(localDensity) { bottomExtra.roundToPx() }
-            Spacer(Modifier.heightPx { hintReservePx.intValue - takenPx })
+            Spacer(Modifier.heightPx { maxOf(hintReservePx.intValue, questionReservePx.intValue) - takenPx })
             if (!inlineBar) Spacer(Modifier.navigationBarsPadding())
         }
         }
@@ -582,6 +608,22 @@ fun DeskContent(
                             .padding(bottom = HomeHintGap),
                     )
                 }
+                if (question != null) {
+                    val message = anySnackbar || header?.messageShown == true
+                    val taken = message || editing || studio?.showsBar == true
+                    CaptureQuestionPlace(
+                        question = settledQuestion?.takeUnless { taken },
+                        morning = question.morning?.takeUnless { taken },
+                        slot = question,
+                        surface = CaptureQuestionSurface.Desk,
+                        reservePx = questionReservePx,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(horizontal = AppDimens.SpacingMd)
+                            .padding(bottom = CaptureQuestionGap),
+                    )
+                }
                 // First of the two: it answers the last tap, and the desk's own line waits for it to go.
                 if (notice != null) {
                     DeskSnackbarRow(
@@ -599,7 +641,7 @@ fun DeskContent(
                         onDismissed = { onIntent(DeskIntent.SnackbarDismissed(it)) },
                         modifier = slotModifier,
                     )
-                } else if (content.pinOffer && !editing) {
+                } else if (content.pinOffer && !editing && question?.busy != true) {
                     DeskPinOffer(
                         onAccept = { onIntent(DeskIntent.PinOfferAccepted) },
                         onDismiss = { onIntent(DeskIntent.PinOfferDismissed) },

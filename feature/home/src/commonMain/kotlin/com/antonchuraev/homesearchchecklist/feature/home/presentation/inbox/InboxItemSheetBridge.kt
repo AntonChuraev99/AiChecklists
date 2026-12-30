@@ -27,7 +27,6 @@ internal fun ItemSheetAction.toInboxIntent(): InboxIntent = when (this) {
     is ItemSheetAction.ReminderFullScreenToggled -> InboxIntent.OnReminderFullScreenToggled(enabled)
     ItemSheetAction.ReminderAddToCalendar -> InboxIntent.OnReminderAddToCalendar
     ItemSheetAction.ReminderUpgradeClick -> InboxIntent.OnReminderUpgradeClick
-    is ItemSheetAction.RepeatTypeSelected -> InboxIntent.OnRepeatTypeSelected(type)
     is ItemSheetAction.SmartPresetSelected -> InboxIntent.OnSmartPresetSelected(config)
     is ItemSheetAction.RepeatIntervalChanged -> InboxIntent.OnRepeatIntervalChanged(interval)
     is ItemSheetAction.WeekDayToggled -> InboxIntent.OnWeekDayToggled(dayNumber)

@@ -392,6 +392,83 @@ def test_checked_items_disabled_alarms_and_items_without_id_are_skipped():
     assert set(out.writes) == {rid("armed"), rid("default")}
 
 
+# Ticks come back from REPEAT_RETURNS_SINCE on: 09:00 in Berlin, a while after it.
+LATER = datetime(2027, 1, 15, 8, 0, tzinfo=timezone.utc)
+LATER_MS = rs.to_ms(LATER)
+
+
+def ticked(nxt, completed, count=0, **fields):
+    return {**daily_item(nxt=nxt, count=count), "checked": True, "completedAt": completed, **fields}
+
+
+def test_a_ticked_repeat_is_reminded_about_again_on_its_next_day():
+    # (next stored on the phone, ticked at, expected next fire, expected count)
+    for nxt, completed, expected, count in (
+        (LATER_MS + HOUR, LATER_MS, LATER_MS + DAY, 1),             # ahead of its time today
+        (LATER_MS + DAY, LATER_MS, LATER_MS + DAY, 0),              # rang already, then ticked
+        (LATER_MS - 4 * DAY, LATER_MS, LATER_MS + DAY, 1),          # four days late: they do not pile up
+        (LATER_MS - DAY, LATER_MS - DAY + 14 * HOUR, LATER_MS, 1),  # ticked at 23:00 yesterday
+    ):
+        entry = build(doc([ticked(nxt, completed)]), now=LATER).writes[rid("i1")]
+        assert rs.to_ms(entry["next_fire_at"]) == expected
+        assert entry["repeat"]["count"] == count
+
+
+def test_a_repeat_nobody_unticked_in_the_cloud_goes_on_ringing():
+    d = doc([ticked(LATER_MS, LATER_MS)])
+    entry, now = build(d, now=LATER).writes[rid("i1")], LATER
+    for day in range(1, 21):
+        now = LATER + timedelta(days=day)
+        assert rs.to_ms(entry["next_fire_at"]) == LATER_MS + day * DAY
+        entry = rs.consume_due(entry, now)
+    # After 20 days the bot changes the list: the old tick in it closes nothing.
+    changed = doc([ticked(LATER_MS, LATER_MS), daily_item("i2", nxt=LATER_MS + 21 * DAY)])
+    out = build(changed, now=now, existing={rid("i1"): entry})
+    assert rid("i1") not in out.deletes
+    assert rs.to_ms(out.writes.get(rid("i1"), entry)["next_fire_at"]) == LATER_MS + 21 * DAY
+    # "Done" again: silent for the rest of that day, on from the next one.
+    again = build(doc([ticked(LATER_MS, LATER_MS + 20 * DAY)]), now=now, existing={rid("i1"): entry})
+    assert rs.to_ms(again.writes[rid("i1")]["next_fire_at"]) == LATER_MS + 21 * DAY
+
+
+def test_a_ticked_item_that_stays_done_is_not_reminded_about():
+    once = {"type": "daily", "endCondition": {"type": "after_count", "maxCount": 1}}
+    until = {"type": "daily", "endCondition": {"type": "until_date", "dateMillis": LATER_MS + HOUR}}
+    for rule_map in (once, until):
+        assert build(doc([ticked(LATER_MS, LATER_MS, repeatRule=rule_map)]), now=LATER).writes == {}
+    assert build(doc([ticked(LATER_MS + HOUR, LATER_MS, alarmEnabled=False)]), now=LATER).writes == {}
+
+
+# (ticked at, whether it comes back): the same examples as in ItemRepeatAfterTickTest.kt,
+# ticksComeBackFromTheDateOn_howeverOld.
+SINCE_MS = 1_798_243_200_000  # 2026-12-26T00:00:00Z
+
+
+@pytest.mark.parametrize("completed,comes_back", [
+    (SINCE_MS - 1, False), (SINCE_MS, True), (None, False),
+])
+def test_ticks_come_back_from_the_date_on_however_old(completed, comes_back):
+    d = doc([ticked(SINCE_MS - DAY, completed)])
+    for days in (2, 367):  # soon, and a year later
+        now = rs.from_ms(SINCE_MS + days * DAY)
+        out = build(d, now=now)
+        assert (rid("i1") in out.writes) is comes_back
+        if comes_back:
+            assert rs.to_ms(out.writes[rid("i1")]["next_fire_at"]) > rs.to_ms(now)
+
+
+def test_a_repeat_that_stays_done_is_silent_until_it_is_unticked_by_hand():
+    done = ticked(NOW_MS - 40 * DAY, NOW_MS - 40 * DAY)
+    existing = {rid("i1"): build(doc([{**done, "checked": False}]),
+                                 now=NOW - timedelta(days=40, hours=1)).writes[rid("i1")]}
+    silent = build(doc([done]), existing=existing)
+    assert silent.deletes == {rid("i1")} and silent.writes == {}
+    # Unticked by the bot or MCP (the stored occurrence stays) and by the phone (it moves on).
+    for nxt in (NOW_MS - 40 * DAY, NOW_MS + DAY):
+        entry = build(doc([daily_item(nxt=nxt)]), now=NOW + timedelta(hours=1)).writes[rid("i1")]
+        assert rs.to_ms(entry["next_fire_at"]) == NOW_MS + DAY
+
+
 def test_past_one_shot_is_skipped_but_one_inside_the_grace_window_is_kept():
     assert build(doc(reminderAt=NOW_MS - 10 * MIN)).writes == {}
     kept = build(doc(reminderAt=NOW_MS - 2 * MIN)).writes[rid()]

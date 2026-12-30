@@ -10,9 +10,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Today
  * LazyColumn to use a stable key per item type without boxing.
  *
  * Variants:
- * - [DateHeader] — section separator rendered as a date label row. The [label]
- *   is pre-formatted by the ViewModel (e.g. "Monday, May 13" or "Past due").
- *   [isPastDue] distinguishes the synthetic past-due group from real dates.
+ * - [DateHeader] — section separator rendered as a date label row, worded by the screen in the
+ *   app's language. [DateHeader.isPastDue] distinguishes the synthetic past-due group from real dates.
  * - [ReminderRow] — a tappable reminder entry backed by [TodayReminderInfo].
  */
 sealed interface AgendaItem {
@@ -22,12 +21,10 @@ sealed interface AgendaItem {
      *
      * @param epochDay A unique key derived from the date (or a negative sentinel
      *   for the synthetic "Past due" group). Used as LazyColumn item key.
-     * @param label Pre-formatted display string, e.g. "Tuesday, May 13".
      * @param isPastDue True for the synthetic past-due group header.
      */
     data class DateHeader(
         val epochDay: Long,
-        val label: String,
         val isPastDue: Boolean = false,
     ) : AgendaItem
 

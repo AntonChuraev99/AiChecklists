@@ -81,7 +81,7 @@ class ChecklistAppFunctionMapper(
         val id = optionalId(checklistId)
         // A target is required here (unlike addItems / completeItem): the service resolves it through
         // reminderTargetRead BEFORE writing, and ReadChecklist cannot express the dispatcher's
-        // "no target → first list" default.
+        // "no list named" lookup by item text.
         if (hint == null && id == null) {
             throw AppFunctionInvalidArgumentException(
                 "Pass checklistName or checklistId for the checklist that holds the item. listChecklists returns both.",

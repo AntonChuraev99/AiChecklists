@@ -68,6 +68,19 @@ class ReadySnackbarTest {
     }
 
     @Test
+    fun failureMessage_ofAFill_talksAboutFilling() = runTest {
+        val resolve: suspend (org.jetbrains.compose.resources.StringResource) -> String = { it.key }
+        assertEquals(
+            "analyze_error_nothing_to_fill",
+            AnalysisJobFailure(AiFailureReason.NOTHING_FOUND, "raw", false).userFacingMessage(resolve, isFillMode = true),
+        )
+        assertEquals(
+            "analyze_error_fill_failed",
+            AnalysisJobFailure(AiFailureReason.UNKNOWN, "http_418", true).userFacingMessage(resolve, isFillMode = true),
+        )
+    }
+
+    @Test
     fun failureMessage_usesOwnCopy_butKeepsTheServerCreditMessage() = runTest {
         val resolve: suspend (org.jetbrains.compose.resources.StringResource) -> String = { it.key }
         assertEquals(

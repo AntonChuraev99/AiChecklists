@@ -11,8 +11,11 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisJob
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.AnalysisReadySignalImpl
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisJobStore
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.DataStoreAnalysisNotificationAskLatch
+import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.loadPickedPhoto
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.loadReviewPhoto
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.job.saveListAsIs
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDateReader
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDates
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobHandoff
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisNotificationAskLatch
 import com.antonchuraev.homesearchchecklist.feature.analyze.data.util.FileReader
@@ -24,7 +27,11 @@ import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisS
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.AnalyzeViewModel
 import com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview.AnalyzeResultPreviewViewModel
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.isPremiumUser
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetSubscriptionStatusUseCase
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.getString
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -53,6 +60,19 @@ val analyzeFeatureModule = module {
     single { AnalysisScreenAttachments() }
     single { AnalysisJobHandoff() }
     single<AnalysisNotificationAskLatch> { DataStoreAnalysisNotificationAskLatch(datastore = get<AppDatastore>()) }
+    // One instance: what it could not set waits in it for the app-level snackbar host.
+    single {
+        val subscription = get<GetSubscriptionStatusUseCase>()
+        val userData = get<UserDataRepository>()
+        ItemDates(
+            reader = ItemDateReader(parser = get()),
+            checklistRepository = get(),
+            reminderCoordinator = get(),
+            remoteConfigProvider = get(),
+            isPremium = { isPremiumUser(subscription().first(), userData.getUserData().isPremium) },
+            logger = get(),
+        )
+    }
     single<AnalysisJobProcessor> {
         AnalysisJobProcessorImpl(
             store = get(),
@@ -66,6 +86,7 @@ val analyzeFeatureModule = module {
             logger = get(),
             defaultChecklistName = { getString(Res.string.default_checklist_name) },
             aiModelExperimentTracker = getOrNull<AiModelExperimentTracker>(),
+            setItemDates = { checklistId -> get<ItemDates>().apply(checklistId) },
         )
     }
     single<AnalysisJobScheduler> {
@@ -133,6 +154,8 @@ val analyzeFeatureModule = module {
             readyNotifier = get(),
             jobHandoff = get(),
             notificationAskLatch = get(),
+            loadPhoto = { path -> loadPickedPhoto(path, FileReader::readBytes, downscaler = get(), logger = get()) },
+            logger = get(),
         )
     }
 
@@ -145,6 +168,7 @@ val analyzeFeatureModule = module {
             activationCoordinator = get(),
             jobScheduler = get(),
             remoteConfigProvider = get(),
+            itemDates = get(),
             logger = get(),
             loadPhoto = { jobId -> loadReviewPhoto(jobId, payloadStore = get(), downscaler = get(), logger = get()) },
         )

@@ -28,6 +28,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Mov
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.MoveToFolderSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.OverflowMenuSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.ProjectSheetHeader
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.CarryOverTask
@@ -96,11 +97,12 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
 
     @OptIn(ExperimentalMaterial3Api::class)
     enum class Sheet(val last: String, val show: @Composable () -> Unit) {
-        Overflow("Delete checklist", {
+        Overflow("Delete project", {
             OverflowMenuSheet(
+                header = ProjectSheetHeader(2L, "Groceries", emoji = "\uD83D\uDED2"),
                 separateCompleted = false,
                 autoDeleteCompleted = false,
-                hasCompletedItems = true,
+                completedCount = 2,
                 foldersEnabled = true,
                 insideFolder = false,
                 isWeeklyMode = false,
@@ -108,6 +110,8 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
                 onLookClick = {},
                 onFillClick = {},
                 onShareClick = {},
+                onReminderClick = {},
+                onOpenClick = {},
                 onCreateFolder = {},
                 onToggleFoldersEnabled = {},
                 onDeleteCompletedItems = {},
@@ -118,16 +122,16 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
             )
         }),
         Folder("Delete folder", { FolderActionsSheet("Quarterly planning", true, {}, {}, {}, {}) }),
-        Notifications("Not Now", { NotificationPermissionSheet({}, {}, {}) }),
+        Notifications("Not now", { NotificationPermissionSheet({}, {}, {}) }),
         MoveToDay("Sunday", { MoveToDayBottomSheet(currentWeekday = 2, todayWeekday = 3, onDaySelected = {}, onDismiss = {}) }),
         MoveToFolder("Folder 14", {
             MoveToFolderSheet(List(15) { MoveTargetUiModel("$it", "Folder $it", depth = it % 3, enabled = true, isCurrentParent = false) }, {}, {})
         }),
         Fill("Photo, PDF, link or text → AI fills it", { FillOptionsSheet({}, {}, {}) }),
         CapturePicker("Project 14", { CaptureProjectPicker(List(15) { CaptureTarget(it + 1L, "Project $it") }, {}, {}) }),
-        CarryOver("Someday", { CarryOverSheet(CarryOverUi(List(8) { CarryOverTask("$it", "Task $it", "Home") }, chosen = setOf("1")), {}, {}, {}) }),
-        ReminderOnce("Remove Reminder", { ReminderSheet(ReminderSheetState(currentReminder = 1_800_000_000_000L, showFullScreenOption = true), callbacks) }),
-        ReminderLocked("Remove Repeat Schedule", {
+        CarryOver("Hide until tomorrow", { CarryOverSheet(CarryOverUi(List(8) { CarryOverTask("$it", "Task $it", "Home") }, chosen = setOf("1")), {}, {}, {}, {}) }),
+        ReminderOnce("Remove reminder", { ReminderSheet(ReminderSheetState(currentReminder = 1_800_000_000_000L, showFullScreenOption = true), callbacks) }),
+        ReminderLocked("Remove repeat", {
             ReminderSheet(ReminderSheetState(lockedAtLimit = 5, currentRepeatRule = ReminderRepeatRule(type = RepeatType.DAILY)), callbacks)
         }),
     }
@@ -142,7 +146,6 @@ class SheetReachabilityTest(private val window: Window, private val sheet: Sheet
             onPresetSelected = {},
             onCustomDateRequested = {},
             onRemoveReminder = {},
-            onRepeatTypeSelected = {},
             onSmartPresetSelected = {},
             onRepeatIntervalChanged = {},
             onWeekDayToggled = {},

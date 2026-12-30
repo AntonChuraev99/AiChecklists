@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui
 
 import aichecklists.core.designsystem.generated.resources.*
+import aichecklists.core.designsystem.generated.resources.item_priority_action
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -479,6 +480,11 @@ internal fun DeskTaskRow(
     val editing = LocalDeskTileEditing.current
     // What a screen reader says for the circle: "Mark Olive oil done", or the name of a ticked item.
     val toggleDescription = if (checked) title else stringResource(Res.string.desk_reminder_done_a11y, title)
+    // The zones below cover these words, so the second one says them.
+    val importantWord = stringResource(Res.string.item_priority_action).takeIf { important && !checked }
+    val spoken = listOfNotNull(title, over.firstOrNull(), sub.firstOrNull(), end.firstOrNull(), importantWord)
+        .filter { it.isNotBlank() }
+        .joinToString(", ")
     val ink = if (onField) AppTilePalette.Ink else colors.onPaper
     val soft = if (onField) colors.soft else colors.onPaperSoft
     val glow = rememberHighlight(highlighted)
@@ -535,7 +541,8 @@ internal fun DeskTaskRow(
                         Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clickable(interactionSource = b, indication = null) { onOpen() },
+                            .clickable(interactionSource = b, indication = null) { onOpen() }
+                            .semantics { contentDescription = spoken },
                     )
                 }
             }
@@ -548,7 +555,7 @@ internal val DeskRowMin: Dp = 46.dp
 
 /** The row of an item just added from onboarding glows for 2 s, once, from when its page shows. */
 @Composable
-private fun rememberHighlight(active: Boolean): State<Float> {
+internal fun rememberHighlight(active: Boolean): State<Float> {
     val alpha = remember { Animatable(if (active) 1f else 0f) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(active) {

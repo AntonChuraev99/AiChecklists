@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -67,6 +68,8 @@ internal enum class NudgeActionStyle {
  * @param hideBodyAtLargeFont at fontScale ≥ [TILE_HIDE_FONT_SCALE] the body is not composed (title
  *   and action stay), so a suggestion never fills the first screen at large font.
  * @param dismissTestTag optional `testTag` of the "x".
+ * @param actionColor label, icon and outline of the [NudgeActionStyle.Button] action; unspecified keeps
+ *   the secondary button's own grey label.
  */
 @Composable
 internal fun InlineNudgeCard(
@@ -84,6 +87,7 @@ internal fun InlineNudgeCard(
     actionStyle: NudgeActionStyle = NudgeActionStyle.Button,
     hideBodyAtLargeFont: Boolean = false,
     dismissTestTag: String? = null,
+    actionColor: Color = Color.Unspecified,
 ) {
     InlineNudgeCardBody(
         leading = {
@@ -115,6 +119,7 @@ internal fun InlineNudgeCard(
         actionStyle = actionStyle,
         hideBodyAtLargeFont = hideBodyAtLargeFont,
         dismissTestTag = dismissTestTag,
+        actionColor = actionColor,
     )
 }
 
@@ -179,6 +184,7 @@ private fun InlineNudgeCardBody(
     actionStyle: NudgeActionStyle,
     hideBodyAtLargeFont: Boolean,
     dismissTestTag: String?,
+    actionColor: Color = Color.Unspecified,
 ) {
     val largeFont = LocalDensity.current.fontScale >= TILE_HIDE_FONT_SCALE
     val showTile = !largeFont
@@ -241,6 +247,7 @@ private fun InlineNudgeCardBody(
                     text = actionLabel,
                     onClick = onAction,
                     icon = actionIcon,
+                    accentColor = actionColor,
                     modifier = Modifier.fillMaxWidth(),
                 )
             }

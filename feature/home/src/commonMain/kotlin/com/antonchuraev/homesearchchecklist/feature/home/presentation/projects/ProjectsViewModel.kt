@@ -9,6 +9,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.withDefaultFills
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -18,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -201,29 +201,11 @@ class ProjectsViewModel(
      * [ProjectsScreenState.Content] — that renders "No checklists yet / Create one", telling a user
      * whose database failed to read that their checklists do not exist.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun buildProjectsFlow(): Flow<ProjectsScreenState> {
         // Explicit Flow<ProjectsScreenState>: without it the chain infers Flow<Content> and the
         // catch below cannot emit Error.
-        val content: Flow<ProjectsScreenState> = repository.projects
-            .flatMapLatest { checklists ->
-                if (checklists.isEmpty()) {
-                    // combine() over an empty list never emits at all, so the empty case has to be
-                    // its own branch — otherwise a user with no checklists sits on the spinner
-                    // forever.
-                    flowOf(ProjectsScreenState.Content(emptyList()))
-                } else {
-                    // One child flow per checklist: a single item checked anywhere re-emits only
-                    // that row's count instead of rebuilding the whole list. Same shape as
-                    // MainScreenViewModel.checklistsWithProgress and InboxViewModel.observePages.
-                    combine(
-                        checklists.map { checklist ->
-                            repository.getDefaultFillByChecklistId(checklist.id)
-                                .map { fill -> toProjectRow(checklist, fill) }
-                        }
-                    ) { rows -> ProjectsScreenState.Content(rows.toList()) }
-                }
-            }
+        val content: Flow<ProjectsScreenState> = repository.projects.withDefaultFills(repository)
+            .map { (checklists, fills) -> ProjectsScreenState.Content(checklists.map { toProjectRow(it, fills[it.id]) }) }
 
         return content.catch { e ->
             logger.error(TAG, "projects_fetch_failed: ${e.message}", e)

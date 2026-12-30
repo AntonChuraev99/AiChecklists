@@ -46,7 +46,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Bell icon should be visible with contentDescription "Set Reminder"
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .assertIsDisplayed()
     }
 
@@ -57,7 +57,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Click bell icon
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 
@@ -69,7 +69,7 @@ class ReminderFlowTest : BaseUiTest() {
         composeTestRule.onNodeWithText("In 1 hour").assertIsDisplayed()
         composeTestRule.onNodeWithText("Tomorrow morning").assertIsDisplayed()
         composeTestRule.onNodeWithText("Tomorrow evening").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Pick date & time").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Pick date and time").assertIsDisplayed()
     }
 
     @Test
@@ -79,7 +79,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Open reminder sheet
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 
@@ -99,7 +99,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Bell icon should still be visible (reminder is set)
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .assertIsDisplayed()
     }
 
@@ -110,7 +110,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Set a reminder first
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 
@@ -129,27 +129,27 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Open reminder sheet again — "Remove Reminder" should be visible
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 
         waitUntil(5000) {
-            composeTestRule.onAllNodesWithText("Remove Reminder")
+            composeTestRule.onAllNodesWithText("Remove reminder")
                 .fetchSemanticsNodes().isNotEmpty()
         }
 
         // On small screens "Remove Reminder" may be below fold inside ModalBottomSheet.
         // Swipe the sheet up to reveal it, then click.
-        composeTestRule.onNodeWithText("Remove Reminder")
+        composeTestRule.onNodeWithText("Remove reminder")
             .performScrollTo()
 
-        composeTestRule.onNodeWithText("Remove Reminder").assertExists()
-        composeTestRule.onNodeWithText("Remove Reminder").performClick()
+        composeTestRule.onNodeWithText("Remove reminder").assertExists()
+        composeTestRule.onNodeWithText("Remove reminder").performClick()
         waitForIdle()
 
         // Sheet should dismiss
         waitUntil(5000) {
-            composeTestRule.onAllNodesWithText("Remove Reminder")
+            composeTestRule.onAllNodesWithText("Remove reminder")
                 .fetchSemanticsNodes().isEmpty()
         }
     }
@@ -161,16 +161,16 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Open reminder sheet
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 
         // Click "Pick date & time"
         waitUntil(3000) {
-            composeTestRule.onAllNodesWithText("Pick date & time")
+            composeTestRule.onAllNodesWithText("Pick date and time")
                 .fetchSemanticsNodes().isNotEmpty()
         }
-        composeTestRule.onNodeWithText("Pick date & time").performClick()
+        composeTestRule.onNodeWithText("Pick date and time").performClick()
         waitForIdle()
 
         // Date picker dialog should appear with "Next" button
@@ -188,7 +188,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Open reminder sheet
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 
@@ -208,7 +208,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Reminder is set — bell icon still present
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .assertIsDisplayed()
     }
 
@@ -219,7 +219,7 @@ class ReminderFlowTest : BaseUiTest() {
 
         // Open reminder sheet
         composeTestRule
-            .onNode(hasContentDescription("Set Reminder"))
+            .onNode(hasContentDescription("Set reminder"))
             .performClick()
         waitForIdle()
 

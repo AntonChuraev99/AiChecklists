@@ -23,9 +23,12 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemR
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.ReminderCoordinator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.Entitlements
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallOffering
@@ -41,17 +44,31 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import okio.Path.Companion.toPath
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -135,19 +152,25 @@ class ChecklistDetailItemReminderTest {
 
     @AfterTest
     fun tearDown() {
+        // A write left waiting would hold the shared queue for the next test.
+        repository.gate?.complete(Unit)
         Dispatchers.resetMain()
     }
+
+    private fun TestScope.store() = AppDatastore(
+        PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
+            "build/test_prefs_item_reminder_${Random.nextLong()}.preferences_pb".toPath()
+        },
+        testDispatcher
+    )
 
     private fun TestScope.createViewModel(
         paywallRepository: FakePaywallRepository = FakePaywallRepository(),
         maxRemindersFree: Long = RemoteConfigDefaults.MAX_RECURRING_REMINDERS_FREE,
+        exactAlarmAsk: ExactAlarmAsk? = null,
+        fullScreenAsk: FullScreenAsk? = null,
     ): ChecklistDetailViewModel {
-        val datastore = AppDatastore(
-            PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
-                "build/test_prefs_item_reminder_${Random.nextLong()}.preferences_pb".toPath()
-            },
-            testDispatcher
-        )
+        val datastore = store()
         return ChecklistDetailViewModel(
             checklistId = 1L,
             repository = repository,
@@ -166,11 +189,91 @@ class ChecklistDetailItemReminderTest {
             calendarEventLauncher = FakeCalendarEventLauncher(),
             logger = NoOpAppLogger,
             appScope = appScopeDouble(testDispatcher),
+            exactAlarmAsk = exactAlarmAsk,
+            fullScreenAsk = fullScreenAsk,
         )
     }
 
     private fun contentState(vm: ChecklistDetailViewModel): ChecklistDetailState.Content =
         vm.screenState.value as ChecklistDetailState.Content
+
+    // ── Exact time ─────────────────────────────────────────────────────────
+
+    private val late = object : ChecklistReminderScheduler by FakeReminderScheduler() {
+        override fun canScheduleExactAlarms() = false
+        override fun areNotificationsEnabled() = true
+    }
+
+    @Test
+    fun aSavedReminderAsksForExactTime_theOpenedSheetDoesNot() = runTest {
+        val ask = ExactAlarmAsk(late, ReminderCoordinator(repository, late), store(), NoOpAppLogger, appScopeDouble(testDispatcher))
+        val vm = createViewModel(exactAlarmAsk = ask)
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(itemNoReminder.id))
+        assertEquals(ExactAlarmAsk.Phase.Idle, ask.phase.value)
+
+        val at = System.currentTimeMillis() + 7_200_000L
+        vm.onIntent(ChecklistDetailIntent.OnSaveItemReminder(itemNoReminder.id, reminderAt = at, repeatRule = null, repeatTimeOfDayMinutes = null, fullScreen = false))
+        assertEquals(at, repository.lastUpdatedFill?.items?.first { it.id == itemNoReminder.id }?.reminderAt)
+        // The preferences file is read on its own thread.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { ask.phase.first { it == ExactAlarmAsk.Phase.Shown } } }
+    }
+
+    // ── Full screen ────────────────────────────────────────────────────────
+
+    @Test
+    fun theFullScreenSwitchOfAStoredReminderOutlivesBack() = runTest {
+        val vm = createViewModel()
+        for (item in listOf(itemWithOneShotReminder, itemWithRepeatReminder)) {
+            vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(item.id))
+            vm.onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(true))
+            vm.onIntent(ChecklistDetailIntent.OnDismissItemReminderSheet)
+            assertEquals(item.withReminderFullScreen(true), repository.lastUpdatedFill?.items?.first { it.id == item.id })
+        }
+    }
+
+    @Test
+    fun withNoDateTheFullScreenSwitchIsADraft() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(true))
+        assertTrue(contentState(vm).itemReminderFullScreen)
+        assertNull(repository.lastUpdatedFill)
+    }
+
+    private val notAllowed = object : ChecklistReminderScheduler by FakeReminderScheduler() {
+        override fun canUseFullScreenIntent() = false
+        override fun areNotificationsEnabled() = true
+    }
+
+    private fun TestScope.fullScreenAsk() = FullScreenAsk(notAllowed, store(), NoOpAppLogger, appScopeDouble(testDispatcher))
+
+    private suspend fun assertAsks(ask: FullScreenAsk) {
+        // The preferences file is read on its own thread.
+        withContext(Dispatchers.Default) { withTimeout(5_000) { ask.shown.first { it } } }
+    }
+
+    @Test
+    fun turningFullScreenOnAsksForThePermission() = runTest {
+        val ofTask = fullScreenAsk()
+        createViewModel(fullScreenAsk = ofTask).run {
+            onIntent(ChecklistDetailIntent.OnItemReminderClick(itemWithOneShotReminder.id))
+            onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(true))
+        }
+        assertAsks(ofTask)
+
+        val ofList = fullScreenAsk()
+        createViewModel(fullScreenAsk = ofList).onIntent(ChecklistDetailIntent.OnChecklistReminderFullScreenToggled(true))
+        assertAsks(ofList)
+    }
+
+    @Test
+    fun aDateSavedWithFullScreenAlreadyOnAsksForThePermission() = runTest {
+        val ask = fullScreenAsk()
+        val on = itemWithOneShotReminder.withReminderFullScreen(true)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(on))
+        createViewModel(fullScreenAsk = ask).onIntent(ChecklistDetailIntent.OnItemDateSet(on.id, System.currentTimeMillis() + 7_200_000L))
+        assertAsks(ask)
+    }
 
     // ── OnItemReminderClick ────────────────────────────────────────────────
 
@@ -322,6 +425,33 @@ class ChecklistDetailItemReminderTest {
         }
     }
 
+    /** The calendar of the new task: a one-off date asks no limit, as its chips never did. Only Repeat does. */
+    @Test
+    fun onItemCreateReminderSheet_atTheLimit_locksTheRepeatTabOnly() = runTest {
+        for (limit in listOf(5, 7)) {
+            val vm = createViewModel(maxRemindersFree = limit.toLong())
+            for (active in listOf(limit - 1, limit)) {
+                repository.activeRemindersCount = active
+                vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+                assertTrue(contentState(vm).itemCreateRepeatSheetOpen)
+                assertEquals(ReminderTab.ONCE, contentState(vm).activeReminderTab)
+                assertEquals(false, contentState(vm).itemCreateRepeatSheetLocked, "Once, limit $limit, active $active")
+
+                vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(ReminderTab.REPEAT))
+                assertEquals(ReminderTab.REPEAT, contentState(vm).activeReminderTab)
+                assertEquals(active == limit, contentState(vm).itemCreateRepeatSheetLocked, "Repeat, limit $limit, active $active")
+                assertEquals(active == limit, contentState(vm).pendingRepeatConfig == null)
+            }
+            // The date of the new task is still free to set at the limit.
+            val at = System.currentTimeMillis() + 3_600_000L
+            vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+            vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(at))
+            assertEquals(at, contentState(vm).itemCreateReminderAt)
+            assertEquals(false, contentState(vm).itemCreateRepeatSheetOpen)
+        }
+        assertNull(navigator.lastPaywallSource)
+    }
+
     // ── OnSaveItemReminder (one-shot) ──────────────────────────────────────
 
     @Test
@@ -427,6 +557,126 @@ class ChecklistDetailItemReminderTest {
         assertTrue(scheduler.cancelledItemRepeats.any { it == itemWithOneShotReminder.id })
         // New repeat was scheduled
         assertTrue(scheduler.scheduledItemRepeats.any { it.itemId == itemWithOneShotReminder.id })
+    }
+
+    // ── A repeat out of the task's own date ────────────────────────────────
+
+    private val ownDate = LocalDate.now().plusDays(40).atTime(17, 36).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** What the sheet's Save sends. */
+    private fun saveRepeat(vm: ChecklistDetailViewModel, itemId: String) {
+        val config = assertNotNull(contentState(vm).pendingRepeatConfig)
+        vm.onIntent(
+            ChecklistDetailIntent.OnSaveItemReminder(
+                itemId, null, config.toRule(), config.timeHour * 60 + config.timeMinute, fullScreen = false, config.startAt,
+            ),
+        )
+    }
+
+    @Test
+    fun aRepeat_startsOnTheTasksDateAndTime_byBothWaysIntoTheTab() = runTest {
+        val rent = itemNoReminder.withReminderAt(ownDate)
+        val ways = listOf(
+            listOf(ChecklistDetailIntent.OnItemRepeatClick(rent.id)),
+            listOf(ChecklistDetailIntent.OnItemReminderClick(rent.id), ChecklistDetailIntent.OnItemReminderTabSelected(ReminderTab.REPEAT)),
+        )
+        for (way in ways) for (type in RepeatType.entries) {
+            repository.defaultFillFlow.value = testFill.copy(items = listOf(rent))
+            val vm = createViewModel()
+            way.forEach(vm::onIntent)
+            val config = assertNotNull(contentState(vm).pendingRepeatConfig)
+            vm.onIntent(ChecklistDetailIntent.OnSmartPresetSelected(config.copy(type = type)))
+            saveRepeat(vm, rent.id)
+
+            assertEquals(itemNoReminder.withRepeatRule(ReminderRepeatRule(type), 17 * 60 + 36, ownDate), repository.lastUpdatedFill?.items?.single(), "$type")
+            assertEquals(ownDate, scheduler.scheduledItemRepeats.last().triggerAtMillis, "$type")
+        }
+    }
+
+    @Test
+    fun aStoredSeries_openedAndSaved_staysWhereItWas() = runTest {
+        val series = itemNoReminder.withRepeatRule(ReminderRepeatRule(RepeatType.MONTHLY), 17 * 60 + 36, ownDate)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(series))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemReminderClick(series.id))
+        saveRepeat(vm, series.id)
+
+        assertEquals(series, repository.lastUpdatedFill?.items?.single())
+    }
+
+    /** The picker leaves the sheet for good: the next one must not start on this task's date. */
+    @Test
+    fun theDatePicker_dropsTheRepeatOfTheSheetItLeft() = runTest {
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(itemNoReminder.withReminderAt(ownDate)))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemRepeatClick(itemNoReminder.id))
+        assertNotNull(contentState(vm).pendingRepeatConfig)
+        vm.onIntent(ChecklistDetailIntent.OnCustomDateRequested)
+
+        assertNull(contentState(vm).pendingRepeatConfig)
+    }
+
+    // ── Ticking in a list that deletes done tasks ──────────────────────────
+
+    /** A repeating task is done for its day only: deleting it would take its next days away too. */
+    @Test
+    fun autoDelete_keepsARepeatingTask_andSetsItsNextAlarm() = runTest {
+        repository.storedChecklist = testChecklist.copy(autoDeleteCompleted = true)
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithRepeatReminder.id, true))
+
+        val items = assertNotNull(repository.lastUpdatedFill).items
+        assertEquals(testFill.items.map { it.id }, items.map { it.id })
+        assertTrue(items.last().checked)
+        assertEquals(testChecklist.items, contentState(vm).checklist.items)
+        assertTrue(scheduler.scheduledItemRepeats.any { it.itemId == itemWithRepeatReminder.id })
+    }
+
+    @Test
+    fun autoDelete_removesAOneTimeTask_andTheLastTimeOfARepeat() = runTest {
+        val last = itemWithRepeatReminder.withRepeatRule(
+            repeatRule.copy(endCondition = RepeatEndCondition.AfterCount(1)), 9 * 60, System.currentTimeMillis(),
+        )
+        repository.storedChecklist = testChecklist.copy(autoDeleteCompleted = true)
+        for (done in listOf(itemWithOneShotReminder, last)) {
+            repository.defaultFillFlow.value = testFill.copy(items = listOf(itemNoReminder, done))
+            createViewModel().onIntent(ChecklistDetailIntent.OnItemCheckedChange(done.id, true))
+            assertEquals(listOf(itemNoReminder), repository.lastUpdatedFill?.items)
+        }
+    }
+
+    // ── "Delete completed" ─────────────────────────────────────────────────
+
+    @Test
+    fun deleteCompleted_keepsARepeatThatComesBack() = runTest {
+        val now = System.currentTimeMillis()
+        val plain = itemNoReminder.withChecked(true, now)
+        repository.defaultFillFlow.value =
+            testFill.copy(items = listOf(plain, itemWithOneShotReminder, itemWithRepeatReminder.withChecked(true, now)))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnDeleteCompletedItems)
+
+        assertEquals(listOf("Task B", "Task C"), contentState(vm).checklist.items.map { it.text })
+        assertEquals(listOf(plain), contentState(vm).pendingUndoCompleted?.rows?.map { it.value })
+        assertNull(contentState(vm).snackbarMessage)
+    }
+
+    @Test
+    fun deleteCompleted_whenOnlySuchRepeatsAreDone_saysThereIsNothingToDelete() = runTest {
+        val tablets = itemWithRepeatReminder.withChecked(true, System.currentTimeMillis())
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(itemNoReminder, tablets))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnDeleteCompletedItems)
+
+        assertEquals(testChecklist.items, contentState(vm).checklist.items)
+        assertNull(contentState(vm).pendingUndoCompleted)
+        assertEquals("nothing_to_delete", contentState(vm).snackbarMessage)
+        assertFalse(contentState(vm).showOverflowSheet)
     }
 
     // ── OnRemoveItemReminder ───────────────────────────────────────────────
@@ -537,6 +787,125 @@ class ChecklistDetailItemReminderTest {
             ScheduledItemReminder(1L, 10L, done.id, itemWithOneShotReminder.reminderAt!!),
             scheduler.scheduledItemReminders.single(),
         )
+    }
+
+    @Test
+    fun twoTicksBeforeTheDatabaseAnswers_areBothKept() = runTest {
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithOneShotReminder.id, true))
+
+        val done = setOf(itemNoReminder.id, itemWithOneShotReminder.id)
+        assertEquals(done, contentState(vm).defaultFill!!.items.filter { it.checked }.map { it.id }.toSet())
+        assertEquals(done, repository.lastUpdatedFill!!.items.filter { it.checked }.map { it.id }.toSet())
+    }
+
+    @Test
+    fun aLateOldEmission_doesNotTakeASecondTickOff() = runTest {
+        repository.stores = true
+        repository.emits = false
+        val vm = createViewModel()
+        fun shown() = contentState(vm).defaultFill!!.items.filter { it.checked }.map { it.text }.toSet()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+        val afterTheFirst = repository.lastUpdatedFill!!
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithOneShotReminder.id, true))
+        repository.defaultFillFlow.value = afterTheFirst
+        assertEquals(setOf("Task A", "Task B"), shown())
+
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        assertEquals(setOf("Task A", "Task B"), shown())
+        // The database owns the rows again: an untick made elsewhere shows.
+        repository.defaultFillFlow.value = afterTheFirst
+        assertEquals(setOf("Task A"), shown())
+    }
+
+    @Test
+    fun aFailedTick_goesBack_andSaysSo() = runTest {
+        repository.failure = IllegalStateException("disk full")
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+
+        assertEquals(emptyList(), contentState(vm).defaultFill!!.items.filter { it.checked })
+        assertEquals("item_update_failed", contentState(vm).snackbarMessage)
+    }
+
+    /** Whatever is written while another write runs keeps what that one wrote. */
+    @Test
+    fun aNoteARenameAndTicksAtOnce_areAllKept() = runTest {
+        repository.stores = true
+        val vm = createViewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.gate = gate
+
+        vm.onIntent(ChecklistDetailIntent.OnAddNoteClick(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnNoteChanged("two litres"))
+        vm.onIntent(ChecklistDetailIntent.OnSaveNote)
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+        vm.onIntent(ChecklistDetailIntent.OnStartItemTextEdit(itemWithOneShotReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnItemTextDraftChange("Renamed"))
+        vm.onIntent(ChecklistDetailIntent.OnConfirmItemTextEdit)
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithRepeatReminder.id, true))
+        gate.complete(Unit)
+
+        val (a, b, c) = repository.lastUpdatedFill!!.items.sortedBy { it.id != itemNoReminder.id }.let { all ->
+            listOf(itemNoReminder, itemWithOneShotReminder, itemWithRepeatReminder).map { i -> all.single { it.id == i.id } }
+        }
+        assertEquals("two litres" to true, a.note to a.checked)
+        assertEquals("Renamed", b.text)
+        assertTrue(c.checked)
+    }
+
+    /** A notification, the desk: another screen writes the same list while this one is open. */
+    @Test
+    fun aNote_keepsATickMadeOutsideThisScreen() = runTest {
+        repository.stores = true
+        repository.emits = false
+        val vm = createViewModel()
+        ItemCheckWriter(repository, scheduler, FakeAnalyticsTracker(), NoOpAppLogger)
+            .setChecked(1L, null, itemWithOneShotReminder.id, checked = true, source = "notification")
+
+        vm.onIntent(ChecklistDetailIntent.OnAddNoteClick(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnNoteChanged("two litres"))
+        vm.onIntent(ChecklistDetailIntent.OnSaveNote)
+
+        val items = repository.lastUpdatedFill!!.items
+        assertTrue(items.single { it.id == itemWithOneShotReminder.id }.checked)
+        assertEquals("two litres", items.single { it.id == itemNoReminder.id }.note)
+    }
+
+    @Test
+    fun anAddedTask_keepsATickMadeOutsideThisScreen() = runTest {
+        repository.stores = true
+        repository.emits = false
+        val vm = createViewModel()
+        ItemCheckWriter(repository, scheduler, FakeAnalyticsTracker(), NoOpAppLogger)
+            .setChecked(1L, null, itemWithOneShotReminder.id, checked = true, source = "notification")
+
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged("Task D"))
+        vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+        val items = repository.lastUpdatedFill!!.items
+        assertTrue(items.single { it.id == itemWithOneShotReminder.id }.checked)
+        assertEquals("Task D", items.last().text)
+    }
+
+    /** Gone from the fill but left in the template, a task comes back with the next save of the edit screen. */
+    @Test
+    fun aDeleteInterruptedByLeavingTheScreen_reachesTheTemplateToo() = runTest {
+        repository.stores = true
+        val vm = createViewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.gate = gate
+
+        vm.onIntent(ChecklistDetailIntent.OnDeleteItemFromSheet(itemNoReminder.id))
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+
+        assertTrue(repository.lastUpdatedFill!!.items.none { it.id == itemNoReminder.id })
+        assertEquals(listOf("Task B", "Task C"), repository.lastTemplate?.items?.map { it.text })
     }
 
     @Test
@@ -855,6 +1224,51 @@ class ChecklistDetailItemReminderTest {
         assertEquals(itemWithOneShotReminder.reminderAt, scheduler.scheduledItemReminders.single().triggerAtMillis)
     }
 
+    @Test
+    fun theSwitchOfASeries_takesItOff_andPutsItBack() = runTest {
+        val series = itemNoReminder.withRepeatRule(repeatRule, 9 * 60, 1_900_000_000_000L)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(series))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = false))
+        assertNull(assertNotNull(storedItem(series.id)).repeatRule)
+        assertEquals(series, contentState(vm).pausedSeries)
+
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = true))
+        assertEquals(repeatRule, assertNotNull(storedItem(series.id)).repeatRule)
+        assertEquals(9 * 60, assertNotNull(storedItem(series.id)).repeatTimeOfDayMinutes)
+        assertNull(contentState(vm).pausedSeries)
+    }
+
+    @Test
+    fun theSwitchOfASeries_keepsItsNextDay_andSetsTheAlarmForIt() = runTest {
+        val next = 1_900_000_000_000L
+        val series = itemNoReminder.withRepeatRule(ReminderRepeatRule(type = RepeatType.MONTHLY), 9 * 60, next)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(series))
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = false))
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        vm.onIntent(ChecklistDetailIntent.OnItemAlarmChange(series.id, enabled = true))
+
+        assertEquals(series, storedItem(series.id))
+        assertEquals(next, scheduler.scheduledItemRepeats.single().triggerAtMillis)
+    }
+
+    /** The number at "Delete completed": a task ticked for its day only is not deleted, so it is not counted. */
+    @Test
+    fun deletableCount_leavesOutATaskThatComesBack() = runTest {
+        val daily = itemNoReminder
+            .withRepeatRule(ReminderRepeatRule(type = RepeatType.DAILY), 9 * 60, 1_800_000_000_000L)
+            .withChecked(true, 1_799_000_000_000L)
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(daily, ChecklistFillItem("Done", checked = true)))
+        assertEquals(1, contentState(createViewModel()).deletableCount)
+
+        repository.defaultFillFlow.value = testFill.copy(items = listOf(daily))
+        assertEquals(0, contentState(createViewModel()).deletableCount)
+    }
+
     // ─── Test doubles ─────────────────────────────────────────────────────
 
     data class ScheduledItemReminder(val checklistId: Long, val fillId: Long, val itemId: String, val triggerAtMillis: Long)
@@ -901,14 +1315,27 @@ class ChecklistDetailItemReminderTest {
 
     private class FakeChecklistRepository : ChecklistRepository {
         var storedChecklist: Checklist? = null
+        var lastTemplate: Checklist? = null
         val defaultFillFlow = MutableStateFlow<ChecklistFill?>(null)
         var lastUpdatedFill: ChecklistFill? = null
+
+        /** A read sees the last write; with [emits] the observers hear of it too. */
+        var stores = false
+        var emits = true
+
+        /** Every write waits for it. */
+        var gate: CompletableDeferred<Unit>? = null
+        var failure: Exception? = null
         var activeRemindersCount: Int = 0
 
         override val checklists: Flow<List<Checklist>> = flowOf(emptyList())
         override suspend fun addChecklist(checklist: Checklist): Long = 1L
         override suspend fun updateChecklist(checklist: Checklist) {}
-        override suspend fun updateChecklistTemplate(checklist: Checklist) {}
+        override suspend fun updateChecklistTemplate(checklist: Checklist) {
+            // Room does not start a write for a cancelled caller.
+            currentCoroutineContext().ensureActive()
+            lastTemplate = checklist
+        }
         override suspend fun deleteChecklist(checklist: Checklist) {}
         override suspend fun getChecklistById(id: Long): Checklist? = storedChecklist
         override fun observeChecklistById(id: Long): Flow<Checklist?> = flowOf(storedChecklist)
@@ -920,12 +1347,22 @@ class ChecklistDetailItemReminderTest {
         override suspend fun getActiveReminders(): List<ChecklistReminderInfo> = emptyList()
         override suspend fun getDefaultFillOneShot(checklistId: Long): ChecklistFill? = defaultFillFlow.value
         override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
-        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> = defaultFillFlow
+        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> =
+            if (!stores) defaultFillFlow else flow {
+                // Like Room: a new reader sees what is stored, an observer hears of it later.
+                emit(lastUpdatedFill ?: defaultFillFlow.value)
+                emitAll(defaultFillFlow.drop(1))
+            }
         override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
         override suspend fun getFillById(id: Long): ChecklistFill? = null
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 0
         override suspend fun addFill(fill: ChecklistFill): Long = 1L
-        override suspend fun updateFill(fill: ChecklistFill) { lastUpdatedFill = fill }
+        override suspend fun updateFill(fill: ChecklistFill) {
+            gate?.await()
+            failure?.let { throw it }
+            lastUpdatedFill = fill
+            if (stores && emits) defaultFillFlow.value = fill
+        }
         override suspend fun deleteFill(fill: ChecklistFill) {}
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
         override suspend fun reorderChecklists(orderedIds: List<Long>) {}

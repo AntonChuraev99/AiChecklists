@@ -106,6 +106,21 @@ fun InboxTask.isUndated(): Boolean = item.reminderAt == null && item.repeatRule 
 
 private fun InboxTask.dueAtMillis(): Long? = item.dueAtMillis()
 
+/** The Inbox by day: (done on a day that has passed, for the "Completed" fold) to (all the rest). */
+internal fun splitCompleted(
+    tasks: List<InboxTask>,
+    groupByDate: Boolean,
+    nowMillis: Long,
+    timeZone: TimeZone = TimeZone.currentSystemDefault(),
+): Pair<List<InboxTask>, List<InboxTask>> {
+    if (!groupByDate) return emptyList<InboxTask>() to tasks
+    val today = epochDayOf(nowMillis, timeZone)
+    return tasks.partition { task ->
+        // A series that has run out has no day to stay under.
+        task.item.checked && !task.isUndated() && (task.dueAtMillis()?.let { epochDayOf(it, timeZone) < today } ?: true)
+    }
+}
+
 /**
  * The instant this item is due, or `null` when it is undated (or a repeat whose next occurrence is
  * not computed).
@@ -124,8 +139,7 @@ private fun InboxTask.sectionKind(
     todayEpochDay: Long,
     timeZone: TimeZone,
 ): InboxSectionKind {
-    // A done task keeps its date for an untick, but is not overdue or due today any more.
-    if (checked || isUndated()) return InboxSectionKind.ANYTIME
+    if (isUndated()) return InboxSectionKind.ANYTIME
     // A repeating task whose series has run out (or whose next occurrence has not been computed
     // yet) has a rule but no date. It is NOT undated — the user did schedule it — so it stays out
     // of Anytime and files under Upcoming, which is also the colour its chip already shows.
@@ -133,7 +147,8 @@ private fun InboxTask.sectionKind(
 
     val dueDay = epochDayOf(due, timeZone)
     return when {
-        dueDay < todayEpochDay -> InboxSectionKind.OVERDUE
+        // Done is never overdue. The Inbox folds these away before it groups ([splitCompleted]).
+        dueDay < todayEpochDay -> if (checked) InboxSectionKind.ANYTIME else InboxSectionKind.OVERDUE
         dueDay == todayEpochDay -> InboxSectionKind.TODAY
         else -> InboxSectionKind.UPCOMING
     }

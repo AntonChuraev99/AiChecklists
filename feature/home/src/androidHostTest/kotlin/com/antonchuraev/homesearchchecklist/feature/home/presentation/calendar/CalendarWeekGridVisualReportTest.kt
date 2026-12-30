@@ -210,7 +210,7 @@ class CalendarWeekGridVisualReportTest {
             .toLocalDateTime(TimeZone.currentSystemDefault()).date
         val todayEpochDay = todayDate.toEpochDays().toLong()
         return listOf(
-            AgendaItem.DateHeader(epochDay = todayEpochDay - 1, label = "Yesterday", isPastDue = true),
+            AgendaItem.DateHeader(epochDay = todayEpochDay - 1, isPastDue = true),
             AgendaItem.ReminderRow(
                 TodayReminderInfo.ItemLevel(
                     checklistId = 1L,
@@ -222,7 +222,7 @@ class CalendarWeekGridVisualReportTest {
                     isRecurring = false,
                 ),
             ),
-            AgendaItem.DateHeader(epochDay = todayEpochDay, label = "Today"),
+            AgendaItem.DateHeader(epochDay = todayEpochDay),
             AgendaItem.ReminderRow(
                 TodayReminderInfo.ItemLevel(
                     checklistId = 1L,
@@ -242,7 +242,7 @@ class CalendarWeekGridVisualReportTest {
                     isRecurring = true,
                 ),
             ),
-            AgendaItem.DateHeader(epochDay = todayEpochDay + 2, label = "In two days"),
+            AgendaItem.DateHeader(epochDay = todayEpochDay + 2),
             AgendaItem.ReminderRow(
                 TodayReminderInfo.ItemLevel(
                     checklistId = 3L,

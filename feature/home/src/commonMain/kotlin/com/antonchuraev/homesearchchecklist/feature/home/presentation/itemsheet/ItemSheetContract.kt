@@ -3,7 +3,6 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet
 import androidx.compose.runtime.Immutable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxCustomPickerUi
@@ -20,6 +19,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.Inbo
  *
  * @property canAddAttachment the attachment quota for [item], already resolved against the user's
  *   limits (Remote Config through `UserLimits`), so the host never re-derives a gate.
+ * @property pausedSeries the task as it was before its repeat was switched off in this sheet.
  * @property movePickerOpen the Inbox's own "Move to project" surface; the desk never sets it.
  */
 @Immutable
@@ -37,6 +37,7 @@ data class ItemSheetUi(
     val pendingAttachmentTaskId: String? = null,
     val movePickerOpen: Boolean = false,
     val canAddAttachment: Boolean = true,
+    val pausedSeries: ChecklistFillItem? = null,
 )
 
 /**
@@ -70,7 +71,6 @@ sealed interface ItemSheetAction {
     data class ReminderFullScreenToggled(val enabled: Boolean) : ItemSheetAction
     data object ReminderAddToCalendar : ItemSheetAction
     data object ReminderUpgradeClick : ItemSheetAction
-    data class RepeatTypeSelected(val type: RepeatType) : ItemSheetAction
     data class SmartPresetSelected(val config: PendingRepeatConfig) : ItemSheetAction
     data class RepeatIntervalChanged(val interval: Int) : ItemSheetAction
     data class WeekDayToggled(val dayNumber: Int) : ItemSheetAction

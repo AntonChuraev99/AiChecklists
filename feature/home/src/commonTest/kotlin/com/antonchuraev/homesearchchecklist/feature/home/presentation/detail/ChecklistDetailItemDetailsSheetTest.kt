@@ -438,6 +438,21 @@ class ChecklistDetailItemDetailsSheetTest {
         assertTrue(savedChecklist.items.any { it.text == newText })
     }
 
+    @Test
+    fun tickAfterSavingANewName_keepsTheNameAndTheTick() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnItemTapForDetails(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnStartItemTextEdit(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnItemTextDraftChange("Renamed item"))
+        vm.onIntent(ChecklistDetailIntent.OnConfirmItemTextEdit)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+
+        val saved = assertNotNull(repository.lastUpdatedFill).items.first { it.id == itemNoReminder.id }
+        assertEquals("Renamed item", saved.text)
+        assertTrue(saved.checked)
+    }
+
     // ── OnDismissItemDetailsSheet cancels active edit ─────────────────────
 
     @Test

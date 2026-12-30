@@ -31,16 +31,16 @@ class CreateChecklistFlowTest : BaseUiTest() {
             .assertIsDisplayed()
 
         // When: Click Create Checklist button
-        waitForButton("Create Checklist")
+        waitForButton("Create checklist")
         composeTestRule
-            .onNodeWithText("Create Checklist")
+            .onNodeWithText("Create checklist")
             .performClick()
 
         waitForIdle()
 
         // Then: Templates screen is displayed
         composeTestRule
-            .onNodeWithText("New Checklist")
+            .onNodeWithText("New checklist")
             .assertIsDisplayed()
 
         // And: Bottom action buttons are present
@@ -62,7 +62,7 @@ class CreateChecklistFlowTest : BaseUiTest() {
 
         // Enter checklist name
         composeTestRule
-            .onNode(hasText("e.g., Project Tasks"))
+            .onNode(hasText("For example, project tasks"))
             .performTextInput("My Test Checklist")
 
         waitForIdle()
@@ -94,7 +94,7 @@ class CreateChecklistFlowTest : BaseUiTest() {
         // Should still be on create screen (not saved)
         // The "e.g., Project Tasks" placeholder should still be visible
         composeTestRule
-            .onNode(hasText("e.g., Project Tasks"))
+            .onNode(hasText("For example, project tasks"))
             .assertExists()
     }
 
@@ -119,15 +119,15 @@ class CreateChecklistFlowTest : BaseUiTest() {
         skipOnboardingAndGoToMain()
 
         // Navigate to templates screen
-        waitForButton("Create Checklist")
+        waitForButton("Create checklist")
         composeTestRule
-            .onNodeWithText("Create Checklist")
+            .onNodeWithText("Create checklist")
             .performClick()
         waitForIdle()
 
         // Verify templates screen
         composeTestRule
-            .onNodeWithText("New Checklist")
+            .onNodeWithText("New checklist")
             .assertIsDisplayed()
 
         // Press back

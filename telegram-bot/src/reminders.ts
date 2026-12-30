@@ -524,9 +524,12 @@ async function onDone(
     return;
   }
   const state = itemState(owned.checklist, meta.itemId);
-  // Already ticked → the same «done» edit with no write. toggleItem finds items exactly as itemState
-  // does, so a null from it is the same "item gone".
-  const next = state === "unchecked" ? toggleItem(owned.checklist, meta.itemId, true, deps.now()) : null;
+  // Already ticked → the same «done» edit with no write, unless it repeats: this reminder is of a later
+  // round than that tick, which toggleItem renews. It finds items exactly as itemState does, so a null
+  // from it is the same "item gone". When a ticked task comes back is
+  // decided by firebase-functions/reminder_schedule.py and the app's ItemReminderState.kt; here a tap is a new tick.
+  const again = state === "checked" && !!findFillItem(owned.checklist, meta.itemId)?.repeatRule;
+  const next = state === "unchecked" || again ? toggleItem(owned.checklist, meta.itemId, true, deps.now()) : null;
   if (state === "missing" || (state === "unchecked" && !next)) {
     await answer(s.remItemGone);
     await deps.edit(who.chatId, messageId, closedText(meta, s, s.remItemGone));

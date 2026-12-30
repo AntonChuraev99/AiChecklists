@@ -116,10 +116,23 @@ data class DeskTodayWidgetModel(
     val dayMarks: List<DeskDayMark> = emptyList(),
     val tomorrowMarks: List<DeskDayMark> = emptyList(),
     val doneToday: Int = 0,
+    val undatedCount: Int = 0,
 ) {
+    /** The word beside the number: today's / tomorrow's tasks, tasks without a date, or a mix (no word). */
+    val word: DeskTodayWord?
+        get() = when {
+            heroDay == DeskHeroDay.Tomorrow -> DeskTodayWord.Tomorrow
+            undatedCount == 0 -> DeskTodayWord.Today
+            undatedCount == pendingCount -> DeskTodayWord.NoDate
+            else -> null
+        }
+
     /** Today is over early: something was ticked and nothing is left. The Home tile's own rule. */
     val closed: Boolean get() = empty != null && heroDay == DeskHeroDay.Today && doneToday > 0
 }
+
+/** What stands beside the Today number, when anything does. */
+enum class DeskTodayWord { Today, Tomorrow, NoDate }
 
 /**
  * @param rowCapacity how many 48dp rows fit under the header; 0 = a one-line widget (the 40dp-tall
@@ -138,6 +151,7 @@ fun deskTodayWidgetModel(
     val whole = deskTodaySummary(
         buckets.today, buckets.tomorrow, nowMillis, timeZone,
         visibleRows = Int.MAX_VALUE, overdue = buckets.overdue, completedToday = buckets.completedToday,
+        undated = buckets.undated,
     )
     val pending = whole.rows
     val capacity = rowCapacity.coerceAtLeast(0)
@@ -166,6 +180,7 @@ fun deskTodayWidgetModel(
         dayMarks = whole.dayMarks,
         tomorrowMarks = whole.tomorrowMarks,
         doneToday = whole.done,
+        undatedCount = whole.undatedCount,
     )
 }
 

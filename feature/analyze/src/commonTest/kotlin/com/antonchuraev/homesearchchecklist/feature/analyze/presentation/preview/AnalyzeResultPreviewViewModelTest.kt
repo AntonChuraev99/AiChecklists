@@ -11,6 +11,11 @@ import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavEvent
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigKeys
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.DatesLeftInText
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.ItemDates
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.RecordingAlarms
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.TOMORROW_15
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.itemDatesOver
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJob
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobAnalytics
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.job.AnalysisJobInput
@@ -30,6 +35,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.Dispatchers
@@ -291,7 +297,12 @@ class AnalyzeResultPreviewViewModelTest {
         )
     }
 
-    private fun reviewVm(repo: ProjectsRepository, maxItems: Long = 100L, navigator: AppNavigator = NoOpNavigator()) =
+    private fun reviewVm(
+        repo: ProjectsRepository,
+        maxItems: Long = 100L,
+        navigator: AppNavigator = NoOpNavigator(),
+        itemDates: ItemDates? = null,
+    ) =
         AnalyzeResultPreviewViewModel(
             appNavigator = navigator,
             checklistRepository = repo,
@@ -301,8 +312,54 @@ class AnalyzeResultPreviewViewModelTest {
                 override fun getLong(key: String, defaultValue: Long): Long =
                     if (key == RemoteConfigKeys.MAX_CHECKLIST_ITEMS) maxItems else defaultValue
             },
+            itemDates = itemDates,
             resolveString = { it.key },
         )
+
+    // ── Dates in the review: seen, taken off, set on save ──────────────────────
+
+    @Test
+    fun review_datesAreShown_oneIsTakenOff_theOthersAreSetOnSave() = runTest {
+        seedReview("Dentist tomorrow at 15:00", "Milk", "Call Anna on Tuesday")
+        val repo = ProjectsRepository(groceries)
+        val alarms = RecordingAlarms()
+        val viewModel = reviewVm(repo, itemDates = itemDatesOver(repo, alarms))
+        advanceUntilIdle()
+
+        assertEquals(listOf("Dentist", "Milk", "Call Anna"), viewModel.screenState.value.rows.map { it.title })
+        assertEquals(listOf(true, false, true), viewModel.screenState.value.rows.map { it.date != null })
+
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnTakeDateOff("Call Anna on Tuesday"))
+        advanceUntilIdle()
+        assertEquals("Call Anna on Tuesday", viewModel.screenState.value.rows.last().title)
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        assertEquals(listOf("Oat milk", "Dentist", "Milk", "Call Anna on Tuesday"), repo.template.items.map { it.text })
+        assertEquals(listOf("Oat milk", "Dentist", "Milk", "Call Anna on Tuesday"), repo.fill.items.map { it.text })
+        assertEquals(listOf(null, TOMORROW_15, null, null), repo.fill.items.map { it.reminderAt })
+        assertEquals(listOf(TOMORROW_15), alarms.at)
+    }
+
+    @Test
+    fun review_overTheFreeLimit_theDateStaysInTheText_andTheScreenSaysHowMany() = runTest {
+        seedReview("Dentist tomorrow at 15:00", "Call Anna on Tuesday")
+        val repo = ProjectsRepository(groceries).apply { activeReminders = 6 }
+        val dates = itemDatesOver(repo, RecordingAlarms(), limit = 7)
+        val viewModel = reviewVm(repo, itemDates = dates)
+        advanceUntilIdle()
+
+        val state = viewModel.screenState.value
+        assertEquals(listOf("Dentist", "Call Anna on Tuesday"), state.rows.map { it.title })
+        assertEquals(DatesLeftInText(count = 1, limit = 7), state.datesLeftInText)
+
+        // Leaving the first one out makes room for the second.
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnToggleItem(0))
+        advanceUntilIdle()
+        assertEquals("Call Anna", viewModel.screenState.value.rows.last().title)
+        assertEquals(null, viewModel.screenState.value.datesLeftInText)
+        assertEquals(null, dates.leftInText.value, "said on the screen, not once more in a snackbar")
+    }
 
     @Test
     fun review_sameNameProject_isSuggestedAndItsOpenItemsAreOff() = runTest {
@@ -409,8 +466,29 @@ class AnalyzeResultPreviewViewModelTest {
         assertEquals("Party", repo.added?.name)
     }
 
+    /** Without the time a repeating task would stay done for good; a plain one done by AI has none. */
+    @Test
+    fun fillDefault_aTickOfARepeatingTaskHasItsTime() = runTest {
+        val repo = ProjectsRepository(groceries)
+        val plain = repo.fill.items.single()
+        val tablets = ChecklistFillItem(text = "Tablets", checked = false).withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 540, 1L)
+        repo.fill = repo.fill.copy(items = listOf(plain, tablets))
+        AnalyzeResultHolder.set(
+            items = emptyList(), suggestedName = "", summary = null, isFillMode = true, fillDefault = true, targetChecklistId = 7L,
+            fillDefaultItems = repo.fill.items.map { ChecklistFillItem(text = it.text, checked = true) },
+        )
+        val viewModel = reviewVm(repo)
+        advanceUntilIdle()
+        viewModel.sendIntent(AnalyzeResultPreviewScreenIntent.OnCreateChecklist)
+        advanceUntilIdle()
+
+        assertEquals(listOf(true, true), repo.fill.items.map { it.checked })
+        assertEquals(null, repo.fill.items.first().completedAt)
+        assertNotNull(repo.fill.items.last().completedAt)
+    }
+
     /** One project with its default fill, both writable. */
-    private class ProjectsRepository(project: Checklist) : NoopChecklistRepository() {
+    internal class ProjectsRepository(project: Checklist) : NoopChecklistRepository() {
         var template = project
         var fill = ChecklistFill(
             id = 70L,
@@ -432,6 +510,14 @@ class AnalyzeResultPreviewViewModelTest {
         override suspend fun addChecklist(checklist: Checklist): Long {
             added = checklist
             return 99L
+        }
+        var activeReminders = 0
+        var failOnReorder = false
+        override suspend fun countActiveReminders(): Int = activeReminders
+        override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {
+            if (failOnReorder) error("Room write error")
+            this.fill = fill
+            template = checklist
         }
     }
 
@@ -508,7 +594,7 @@ class AnalyzeResultPreviewViewModelTest {
         override fun navigateToAddToChecklistPicker(text: String, purpose: AddToChecklistPurpose) {}
     }
 
-    private open class NoopChecklistRepository : ChecklistRepository {
+    internal open class NoopChecklistRepository : ChecklistRepository {
         override val checklists: Flow<List<Checklist>> = flowOf(emptyList())
         override suspend fun addChecklist(checklist: Checklist): Long = 1L
         override suspend fun updateChecklist(checklist: Checklist) {}

@@ -22,12 +22,14 @@ import com.antonchuraev.homesearchchecklist.feature.paywall.data.PaywallConfig
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.RevenueCatInitializer
 import com.antonchuraev.homesearchchecklist.notification.ReminderReceiver
 import com.antonchuraev.homesearchchecklist.notification.followReminders
+import com.antonchuraev.homesearchchecklist.notification.newDays
 import com.antonchuraev.homesearchchecklist.notification.rescheduleAllReminders
 import com.antonchuraev.homesearchchecklist.notification.takeDownGoneReminders
 import com.antonchuraev.homesearchchecklist.push.PushNotificationChannels
 import com.antonchuraev.homesearchchecklist.retention.RetentionPrefs
 import com.antonchuraev.homesearchchecklist.retention.RetentionPushScheduler
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetAlarm
+import com.antonchuraev.homesearchchecklist.widget.refreshLauncherWidgets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -314,7 +316,12 @@ open class GistiApplication : Application() {
     private fun rescheduleReminders() {
         applicationScope.launch {
             val koin = GlobalContext.getOrNull() ?: return@launch
-            followReminders(koin) {
+            followReminders(
+                koin = koin,
+                days = newDays(applicationContext),
+                // On its own: drawing takes its time, and the alarms must not wait for it.
+                onReopened = { applicationScope.launch { refreshLauncherWidgets(applicationContext, koin.getOrNull()) } },
+            ) {
                 // The items' too: taking the exact alarm permission away cancels them and kills the process.
                 val items = rescheduleAllReminders(koin)
                 if (koin.getOrNull<ChecklistReminderScheduler>()?.canScheduleExactAlarms() == false) {

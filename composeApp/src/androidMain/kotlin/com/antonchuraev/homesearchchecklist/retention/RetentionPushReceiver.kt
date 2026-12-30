@@ -635,7 +635,7 @@ class RetentionPushReceiver : BroadcastReceiver() {
         const val EXTRA_COMEBACK_FORCE = "gisti.comeback.force"
 
         /** Single notification id so a new retention push replaces the previous one (never stacks). */
-        private const val RETENTION_NOTIFICATION_ID = 990_001
+        internal const val RETENTION_NOTIFICATION_ID = 990_001
 
         private const val AUDIENCE_FUNCTIONAL = "functional"
         private const val AUDIENCE_PROMOTIONAL = "promotional"

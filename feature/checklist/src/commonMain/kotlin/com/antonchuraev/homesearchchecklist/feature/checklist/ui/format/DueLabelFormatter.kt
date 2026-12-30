@@ -3,8 +3,10 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.ui.format
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.due_absolute_date_time
 import aichecklists.core.designsystem.generated.resources.due_date
+import aichecklists.core.designsystem.generated.resources.due_date_year
 import aichecklists.core.designsystem.generated.resources.due_missed
 import aichecklists.core.designsystem.generated.resources.due_overdue_day
+import aichecklists.core.designsystem.generated.resources.due_preset_tomorrow
 import aichecklists.core.designsystem.generated.resources.due_repeat_daily
 import aichecklists.core.designsystem.generated.resources.due_repeat_monthly
 import aichecklists.core.designsystem.generated.resources.due_repeat_weekly
@@ -41,6 +43,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.isoDayNumber
@@ -121,21 +124,27 @@ sealed interface DueLabelForm {
     /** Due in 2–6 days, still nameable by weekday — "Fri 18:00". */
     data class ThisWeek(val isoDayOfWeek: Int, val time: String) : DueLabelForm
 
-    /** Due a week or more out — "Sep 14". The time stops being the interesting part. */
-    data class Date(val monthNumber: Int, val dayOfMonth: Int) : DueLabelForm
+    /**
+     * Due a week or more out — "Sep 14". The time stops being the interesting part.
+     *
+     * [year] here and in the three forms below is null for the current year and is shown otherwise —
+     * "Dec 22, 2027": without it a date a year away reads as this year's.
+     */
+    data class Date(val monthNumber: Int, val dayOfMonth: Int, val year: Int? = null) : DueLabelForm
 
     /** Missed on an earlier day — "Overdue Sep 14". */
-    data class OverdueDate(val monthNumber: Int, val dayOfMonth: Int) : DueLabelForm
+    data class OverdueDate(val monthNumber: Int, val dayOfMonth: Int, val year: Int? = null) : DueLabelForm
 
     /** [DueLabelStyle.Absolute] one-shot in the future — "May 5, 18:00". */
     data class DateTime(
         val monthNumber: Int,
         val dayOfMonth: Int,
         val time: String,
+        val year: Int? = null,
     ) : DueLabelForm
 
     /** [DueLabelStyle.Absolute] one-shot in the past — "Missed (May 5)", date only. */
-    data class Missed(val monthNumber: Int, val dayOfMonth: Int) : DueLabelForm
+    data class Missed(val monthNumber: Int, val dayOfMonth: Int, val year: Int? = null) : DueLabelForm
 
     /** Repeats every day — "Daily 09:00". Identical in both styles, so one form and one key. */
     data class RepeatDaily(val time: String) : DueLabelForm
@@ -227,29 +236,36 @@ fun resolveDueLabel(
     val due = at.toLocalDateTime(timeZone)
     val now = nowMillis.toLocalDateTime(timeZone)
     val time = due.timeOfDay()
+    val year = due.date.yearUnlessOf(now.date)
     val isPast = at < nowMillis
     val daysAway = due.date.toEpochDays().toLong() - now.date.toEpochDays().toLong()
 
     val form = when {
         style == DueLabelStyle.Absolute && isPast ->
-            DueLabelForm.Missed(due.month.number, due.day)
+            DueLabelForm.Missed(due.month.number, due.day, year)
 
         style == DueLabelStyle.Absolute ->
-            DueLabelForm.DateTime(due.month.number, due.day, time)
+            DueLabelForm.DateTime(due.month.number, due.day, time, year)
 
         // Late from the next day on, as on Home and in the Inbox groups.
-        daysAway < 0L -> DueLabelForm.OverdueDate(due.month.number, due.day)
+        daysAway < 0L -> DueLabelForm.OverdueDate(due.month.number, due.day, year)
         daysAway == 0L -> DueLabelForm.Today(time)
         daysAway == 1L -> DueLabelForm.Tomorrow(time)
         // Up to six days out a weekday name is unambiguous; on the seventh it collides with today's
         // own name ("Tue" could be tomorrow-week or a year from now), so the date takes over.
         daysAway <= WEEKDAY_HORIZON_DAYS -> DueLabelForm.ThisWeek(due.dayOfWeek.isoDayNumber, time)
-        else -> DueLabelForm.Date(due.month.number, due.day)
+        else -> DueLabelForm.Date(due.month.number, due.day, year)
     }
 
     val state = if (form is DueLabelForm.Missed) GistiScheduleState.Overdue else scheduleStateOf(at, nowMillis, timeZone)
     return DueLabelSpec(state = state, form = form)
 }
+
+/** A bare calendar date as seen on [today]: "Sep 14", or "Sep 14, 2027" in another year. */
+fun dateForm(date: LocalDate, today: LocalDate): DueLabelForm.Date =
+    DueLabelForm.Date(date.month.number, date.day, date.yearUnlessOf(today))
+
+private fun LocalDate.yearUnlessOf(today: LocalDate): Int? = year.takeIf { it != today.year }
 
 /**
  * [resolveDueLabel] over a domain item — the form both call sites actually use.
@@ -284,18 +300,18 @@ fun DueLabelForm.label(): String = when (this) {
     is DueLabelForm.ThisWeek ->
         stringResource(Res.string.due_weekday, stringResource(weekdayAbbr(isoDayOfWeek)), time)
 
-    is DueLabelForm.Date -> dateText(monthNumber, dayOfMonth)
+    is DueLabelForm.Date -> dateText(monthNumber, dayOfMonth, year)
     is DueLabelForm.OverdueDate ->
-        stringResource(Res.string.due_overdue_day, dateText(monthNumber, dayOfMonth))
+        stringResource(Res.string.due_overdue_day, dateText(monthNumber, dayOfMonth, year))
 
     is DueLabelForm.DateTime -> stringResource(
         Res.string.due_absolute_date_time,
-        dateText(monthNumber, dayOfMonth),
+        dateText(monthNumber, dayOfMonth, year),
         time,
     )
 
     is DueLabelForm.Missed ->
-        stringResource(Res.string.due_missed, dateText(monthNumber, dayOfMonth))
+        stringResource(Res.string.due_missed, dateText(monthNumber, dayOfMonth, year))
 
     is DueLabelForm.RepeatDaily -> stringResource(Res.string.due_repeat_daily, time)
     is DueLabelForm.RepeatWeekly ->
@@ -309,19 +325,75 @@ fun DueLabelForm.label(): String = when (this) {
     is DueLabelForm.RepeatYearly -> stringResource(Res.string.due_repeat_yearly, time)
 }
 
+/** The clock time inside a label, or null when the label is a bare date (or "Someday"). */
+fun DueLabelForm.timePart(): String? = when (this) {
+    DueLabelForm.Someday,
+    is DueLabelForm.Date,
+    is DueLabelForm.OverdueDate,
+    is DueLabelForm.Missed,
+    -> null
+    is DueLabelForm.Today -> time
+    is DueLabelForm.Tomorrow -> time
+    is DueLabelForm.ThisWeek -> time
+    is DueLabelForm.DateTime -> time
+    is DueLabelForm.RepeatDaily -> time
+    is DueLabelForm.RepeatWeekly -> time
+    is DueLabelForm.RepeatWeeklyNamed -> time
+    is DueLabelForm.RepeatWeeklyAny -> time
+    is DueLabelForm.RepeatMonthly -> time
+    is DueLabelForm.RepeatYearly -> time
+}
+
+/** Whether the label states a repeat rule rather than one date. */
+val DueLabelForm.isRepeat: Boolean
+    get() = when (this) {
+        is DueLabelForm.RepeatDaily,
+        is DueLabelForm.RepeatWeekly,
+        is DueLabelForm.RepeatWeeklyNamed,
+        is DueLabelForm.RepeatWeeklyAny,
+        is DueLabelForm.RepeatMonthly,
+        is DueLabelForm.RepeatYearly,
+        -> true
+        else -> false
+    }
+
+/**
+ * The label without its [timePart], for a row that shows the time in a place of its own: "Tomorrow",
+ * "Fri", "Sep 14", "Daily". Null for today, which needs no word, and a bare date without "Overdue" or
+ * "Missed": the row says that itself.
+ */
+@Composable
+fun DueLabelForm.dayPart(): String? = when (this) {
+    is DueLabelForm.Today -> null
+    DueLabelForm.Someday -> stringResource(Res.string.due_someday)
+    is DueLabelForm.Tomorrow -> stringResource(Res.string.due_preset_tomorrow)
+    is DueLabelForm.ThisWeek -> stringResource(weekdayAbbr(isoDayOfWeek))
+    is DueLabelForm.Date -> dateText(monthNumber, dayOfMonth, year)
+    is DueLabelForm.OverdueDate -> dateText(monthNumber, dayOfMonth, year)
+    is DueLabelForm.DateTime -> dateText(monthNumber, dayOfMonth, year)
+    is DueLabelForm.Missed -> dateText(monthNumber, dayOfMonth, year)
+    is DueLabelForm.RepeatWeekly -> weekdayList(isoDaysOfWeek)
+    // The rule's own string with the time left out: one translation for both.
+    is DueLabelForm.RepeatDaily -> stringResource(Res.string.due_repeat_daily, "").trim()
+    is DueLabelForm.RepeatWeeklyNamed ->
+        stringResource(Res.string.due_repeat_weekly_named, weekdayList(isoDaysOfWeek), "").trim()
+    is DueLabelForm.RepeatWeeklyAny -> stringResource(Res.string.due_repeat_weekly_any, "").trim()
+    is DueLabelForm.RepeatMonthly -> stringResource(Res.string.due_repeat_monthly, "").trim()
+    is DueLabelForm.RepeatYearly -> stringResource(Res.string.due_repeat_yearly, "").trim()
+}
+
 /** Last day out that still gets a weekday name instead of a date. */
 private const val WEEKDAY_HORIZON_DAYS = 6L
 
 /** Separator between weekdays in a repeat label. Punctuation, identical in en / ru / hi. */
 private const val WEEKDAY_SEPARATOR = ","
 
-/** "Sep 14" / "14 сент." — the order comes from the translation, not from this concatenation. */
+/** "Sep 14" / "14 сент.", with [year] "Sep 14, 2027" — the order comes from the translation, not from here. */
 @Composable
-private fun dateText(monthNumber: Int, dayOfMonth: Int): String = stringResource(
-    Res.string.due_date,
-    stringResource(monthAbbr(monthNumber)),
-    dayOfMonth.toString(),
-)
+private fun dateText(monthNumber: Int, dayOfMonth: Int, year: Int?): String {
+    val day = stringResource(Res.string.due_date, stringResource(monthAbbr(monthNumber)), dayOfMonth.toString())
+    return if (year == null) day else stringResource(Res.string.due_date_year, day, year.toString())
+}
 
 /**
  * "Mon,Wed" — ISO order, so the list reads the same way the week does.

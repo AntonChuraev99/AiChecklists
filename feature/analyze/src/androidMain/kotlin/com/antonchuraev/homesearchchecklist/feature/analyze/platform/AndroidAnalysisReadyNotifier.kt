@@ -6,6 +6,7 @@ import aichecklists.core.designsystem.generated.resources.analysis_notification_
 import aichecklists.core.designsystem.generated.resources.analysis_notification_failed_title
 import aichecklists.core.designsystem.generated.resources.analysis_notification_fill_ready_title
 import aichecklists.core.designsystem.generated.resources.analysis_notification_tap_to_open
+import aichecklists.core.designsystem.generated.resources.analyze_error_fill_failed
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.core.app.NotificationCompat
@@ -33,7 +34,7 @@ sealed interface AnalysisNotificationCopy {
 
     data class ChecklistReady(override val text: String?) : AnalysisNotificationCopy
     data class FillReady(override val text: String?) : AnalysisNotificationCopy
-    data class Failed(override val text: String?) : AnalysisNotificationCopy
+    data class Failed(override val text: String?, val isFill: Boolean = false) : AnalysisNotificationCopy
 
     companion object {
         /** Null for a job that is not terminal or was cancelled — nothing to announce. */
@@ -43,7 +44,8 @@ sealed interface AnalysisNotificationCopy {
                 is AnalysisJobOutcome.ListReady -> ChecklistReady(outcome.suggestedName.blankToNull())
                 is AnalysisJobOutcome.FillReady -> FillReady((job.target as? AnalysisJobTarget.Fill)?.checklistName.blankToNull())
             }
-            is AnalysisJobStatus.Failed -> Failed(status.failure.serverMessage.blankToNull())
+            is AnalysisJobStatus.Failed ->
+                Failed(status.failure.serverMessage.blankToNull(), isFill = job.target is AnalysisJobTarget.Fill)
             else -> null
         }
 
@@ -92,7 +94,8 @@ class AndroidAnalysisReadyNotifier(
      */
     private suspend fun AnalysisNotificationCopy.localized(job: AnalysisJob): AnalysisNotificationCopy {
         val failure = (job.status as? AnalysisJobStatus.Failed)?.failure ?: return this
-        return AnalysisNotificationCopy.Failed(failure.userFacingMessage())
+        val isFill = job.target is AnalysisJobTarget.Fill
+        return AnalysisNotificationCopy.Failed(failure.userFacingMessage(isFillMode = isFill), isFill)
     }
 
     override fun cancel(jobId: String) {
@@ -112,7 +115,7 @@ class AndroidAnalysisReadyNotifier(
                 getString(Res.string.analysis_notification_fill_ready_title) to
                     (copy.text ?: getString(Res.string.analysis_notification_tap_to_open))
             is AnalysisNotificationCopy.Failed ->
-                getString(Res.string.analysis_notification_failed_title) to
+                getString(if (copy.isFill) Res.string.analyze_error_fill_failed else Res.string.analysis_notification_failed_title) to
                     (copy.text ?: getString(Res.string.analysis_notification_failed_body))
         }
         val builder = NotificationCompat.Builder(appContext, AnalysisNotifications.CHANNEL_RESULTS)

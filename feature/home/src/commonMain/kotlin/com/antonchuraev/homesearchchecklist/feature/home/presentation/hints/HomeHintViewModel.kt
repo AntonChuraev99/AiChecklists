@@ -177,6 +177,7 @@ class HomeHintViewModel(
                 HomeHintId.Switch -> HomeHintEffect.SwitchTo(if (current.hint.view == HomeView.Desk) HomeView.Inbox else HomeView.Desk)
                 HomeHintId.Add -> HomeHintEffect.OpenGallery
                 HomeHintId.Phone -> HomeHintEffect.ExportToday
+                HomeHintId.Cloud -> HomeHintEffect.OpenChat
             },
         )
         viewModelScope.launch {

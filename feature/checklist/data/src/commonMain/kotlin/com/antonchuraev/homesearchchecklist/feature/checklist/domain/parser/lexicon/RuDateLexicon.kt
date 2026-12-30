@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.lex
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.OffsetUnit
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.RepeatKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.WeekdayKey
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.reminder.EVENING_HOUR
 
 /**
  * Russian lexicon for the smart-date parser.
@@ -49,7 +50,7 @@ internal object RuDateLexicon {
     val noonTime = 12 * 60
 
     /** "вечером" → 19:00 */
-    val eveningTime = 19 * 60
+    val eveningTime = EVENING_HOUR * 60
 
     /** "ночью" → 22:00 */
     val nightTime = 22 * 60

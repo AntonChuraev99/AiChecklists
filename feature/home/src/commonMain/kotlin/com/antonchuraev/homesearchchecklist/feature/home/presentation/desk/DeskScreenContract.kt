@@ -29,7 +29,7 @@ enum class HomeView(val storageKey: String) {
     /** The existing v2 Inbox list — what every existing user keeps. */
     Inbox("inbox"),
 
-    /** The widget desk — the default for new installs. */
+    /** The widget desk — a choice in the switch; every install starts on the list. */
     Desk("desk"),
 }
 
@@ -112,6 +112,11 @@ sealed interface DeskScreenState : State {
         val aiWidgetAvailable: Boolean = false,
         /** Making or changing an AI widget; null while [aiWidgetAvailable] is `false`. */
         val aiStudio: DeskAiStudioUi? = null,
+        /**
+         * A new, untouched desk with fewer than four tasks: the plate row and the dashed place wait. The
+         * gallery and ⋮ offer an own widget all the same.
+         */
+        val aiEntryHeld: Boolean = false,
     ) : DeskScreenState
 }
 
@@ -227,6 +232,10 @@ sealed interface DeskTileData {
         val leftCount: Int = 0,
         /** Every open task of tomorrow, whichever day the hero shows (see [DeskTodaySummary.tomorrowMarks]). */
         val tomorrowMarks: List<DeskDayMark> = emptyList(),
+        /** How many of [leftCount] have no date. */
+        val undatedCount: Int = 0,
+        /** The person has more than one list, so a row may say which one its task is from. */
+        val showListNames: Boolean = false,
     ) : DeskTileData
 
     /**
@@ -619,6 +628,9 @@ sealed interface DeskSideEffect : SideEffect {
 
     /** A message from the shared item sheet — the same strings the Inbox shows for the same action. */
     data class ShowSheetMessage(val text: StringResource) : DeskSideEffect
+
+    /** The item sheet refused one more attachment on Free. */
+    data class ShowAttachmentLimit(val freeLimit: Int) : DeskSideEffect
 
     /** "Open externally" in the attachment viewer: a path the platform viewer can read. */
     data class OpenAttachmentExternally(val path: String, val mimeType: String?) : DeskSideEffect

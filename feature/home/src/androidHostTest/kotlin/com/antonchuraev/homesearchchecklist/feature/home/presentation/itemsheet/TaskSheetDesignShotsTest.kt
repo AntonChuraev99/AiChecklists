@@ -192,7 +192,7 @@ class TaskSheetDesignShotsTest(private val frame: Frame) {
                         canAddAttachment = true,
                         showMoveAction = bare,
                         onMoveClick = {},
-                        hostActions = null,
+                        onOpenProject = null,
                         onCheckedChange = if (bare) null else { {} },
                         dueActions = if (bare) null else ItemSheetDueActions({}, {}, {}, {}, {}),
                         project = project,

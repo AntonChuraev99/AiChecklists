@@ -64,6 +64,8 @@ enum class ChoiceKind { CreateChecklist, AddItems, Reminder, Batch, PickList, Mo
  *               one is drawn as list rows instead of chips.
  * @param colorIndex The destination's colour, only if the user chose one.
  * @param emoji  The destination's emoji, only if the user chose one.
+ * @param itemCount How many items the destination has; null when it is not known.
+ * @param detail The day the destination was last changed, only when another option has the same name.
  */
 data class ChoiceOption(
     val id: String,
@@ -74,6 +76,8 @@ data class ChoiceOption(
     val seedId: Long? = null,
     val colorIndex: Int? = null,
     val emoji: String? = null,
+    val itemCount: Int? = null,
+    val detail: String? = null,
 )
 
 /**

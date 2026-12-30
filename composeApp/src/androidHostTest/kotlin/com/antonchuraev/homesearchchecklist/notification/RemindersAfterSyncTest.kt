@@ -29,6 +29,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.RecoverRecurringRemindersUseCase
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +54,7 @@ import org.robolectric.annotation.Config
 import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import java.time.Duration
+import java.time.ZoneOffset
 import java.util.TimeZone
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
@@ -158,6 +160,7 @@ class RemindersAfterSyncTest {
         scope.cancel()
         context.unregisterReceiver(receiver)
         stopKoin()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         assertEquals(emptyList(), errors)
     }
 
@@ -285,6 +288,134 @@ class RemindersAfterSyncTest {
         assertEquals(listOf(now + 4 * HOUR, now - 1_000L + DAY), alarms())
     }
 
+    // ─── A repeating task comes back after its tick ───
+
+    /** "Tablets, every day", ticked yesterday through the write of the screens; the app was not opened since. */
+    @Test
+    fun aRepeatTickedYesterdayIsOpenTodayAndRings() {
+        itIsTwoInTheNight()
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now - DAY + HOUR)
+        syncItems(tablets)
+        tickInTheApp(tablets, at = yesterday)
+        assertEquals(listOf(true), items().map { it.checked }, "done for the rest of its day")
+        assertEquals(listOf(now + HOUR), alarms(), "the next one is set by the tick")
+
+        follow()
+        assertEquals(listOf(false), items().map { it.checked })
+        assertEquals(now + HOUR, items().single().repeatNextAt)
+        assertEquals(listOf(now + HOUR), alarms())
+    }
+
+    @Test
+    fun aRepeatTickedTodayStaysDoneUntilTomorrow() {
+        itIsNoon()
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now + HOUR)
+        syncItems(tablets)
+        follow()
+        tickInTheApp(tablets, at = now)
+        settle()
+        assertEquals(listOf(true), items().map { it.checked })
+        assertEquals(listOf(now + HOUR + DAY), alarms(), "not today any more")
+
+        runBlocking { itemChecks(now).setChecked(LIST, FILL, tablets.id, checked = false, source = "test") }
+        settle()
+        assertEquals(listOf(tablets), items())
+        assertEquals(listOf(now + HOUR), alarms())
+    }
+
+    @Test
+    fun theAlarmOpensTheTaskByItself() {
+        itIsTwoInTheNight()
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now - DAY - 1_000L).withChecked(true, yesterday)
+        syncItems(tablets)
+        ring(ReminderReceiver.ACTION_ITEM_REPEAT_FIRE, tablets)
+        assertEquals(listOf(false), items().map { it.checked })
+        assertEquals(1, notifications.activeNotifications.size)
+        assertEquals(listOf(now + DAY - 1_000L), alarms())
+    }
+
+    /** An alarm of an older version, or one that a sync has overtaken. */
+    @Test
+    fun anAlarmBeforeTheNextDayLeavesTheTaskDone() {
+        itIsNoon()
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now - 1_000L).withChecked(true, now - HOUR)
+        syncItems(tablets)
+        ring(ReminderReceiver.ACTION_ITEM_REPEAT_FIRE, tablets)
+        assertEquals(listOf(tablets), items())
+        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals(listOf(now + DAY - 1_000L), alarms())
+    }
+
+    /** An older version left the tick, and possibly an alarm. */
+    @Test
+    fun aRepeatDoneLongAgoStaysDoneAndSilent_untilItIsUntickedByHand() {
+        itIsNoon()
+        // From before the date on which ticks begin to come back.
+        val days = (now - TICKS_COME_BACK_SINCE) / DAY + 2
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now - days * DAY + HOUR).withChecked(true, now - days * DAY)
+        syncItems(tablets)
+        follow()
+        ring(ReminderReceiver.ACTION_ITEM_REPEAT_FIRE, tablets)
+        assertEquals(listOf(tablets), items())
+        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals(emptyList(), alarms())
+
+        runBlocking { itemChecks(now).setChecked(LIST, FILL, tablets.id, checked = false, source = "test") }
+        settle()
+        assertEquals(listOf(false), items().map { it.checked })
+        assertEquals(now + HOUR, items().single().repeatNextAt)
+        assertEquals(listOf(now + HOUR), alarms())
+    }
+
+    /** An older version or another device sends yesterday's tick again: the same day opens the task the same way. */
+    @Test
+    fun yesterdaysTickFromTheCloudDoesNotStay() {
+        itIsTwoInTheNight()
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now - DAY - HOUR)
+        syncItems(tablets.withRepeatAdvanced(now + DAY - HOUR, 2))
+        follow()
+        syncItems(tablets.withChecked(true, yesterday))
+        settle()
+        assertEquals(listOf(false), items().map { it.checked })
+        assertEquals(now + DAY - HOUR, items().single().repeatNextAt, "today's has passed: in silence to tomorrow")
+        assertEquals(listOf(now + DAY - HOUR), alarms())
+        assertEquals(0, notifications.activeNotifications.size)
+    }
+
+    /** The process lives over midnight, or somebody sets the clock. */
+    @Test
+    fun aNewDayOpensTheTaskInARunningProcess() {
+        itIsTwoInTheNight()
+        val tablets = task("Tablets").withRepeatRule(DAILY, 0, now + 10 * HOUR).withChecked(true, now)
+        syncItems(tablets)
+        var redrawn = 0
+        followNewDays { redrawn++ }
+        assertEquals(listOf(true), items().map { it.checked })
+        assertEquals(0, redrawn)
+
+        // The next occurrence, tomorrow at 1:00 here, is today at 23:00 two hours further west.
+        syncItems(tablets.withChecked(false, null).withChecked(true, yesterday).withRepeatAdvanced(now + 23 * HOUR, 1))
+        settle()
+        assertEquals(listOf(true), items().map { it.checked })
+        setZone(((TimeZone.getDefault().rawOffset - 2 * HOUR) / MINUTE).toInt())
+        context.sendBroadcast(Intent(Intent.ACTION_TIMEZONE_CHANGED))
+        settle()
+        assertEquals(listOf(false), items().map { it.checked })
+        assertEquals(1, redrawn)
+    }
+
+    @Test
+    fun openingATaskIsNotAnEditToUpload() {
+        itIsTwoInTheNight()
+        syncItems(task("Tablets").withRepeatRule(DAILY, 0, now - DAY).withChecked(true, yesterday))
+        val before = rows.getValue(FILL)
+        runBlocking { assertEquals(true, repository.reopenDoneRepeats(now)) }
+        assertEquals(before.copy(items = items()), rows.getValue(FILL))
+        assertEquals(false, items().single().checked)
+        assertEquals(0, listWrites.value)
+        runBlocking { assertEquals(false, repository.reopenDoneRepeats(now)) }
+    }
+
     // ─── An old alarm comes before the process has followed anything ───
 
     @Test
@@ -395,6 +526,30 @@ class RemindersAfterSyncTest {
         settle()
     }
 
+    /** Local noon, so that a few hours to either side are the same day. */
+    private fun itIsNoon() = setZone(12 * 60 - (now % DAY / MINUTE).toInt())
+
+    /** Yesterday evening is a few hours ago then, and never before the date from which ticks come back. */
+    private fun itIsTwoInTheNight() = setZone((2 * 60 - (now % DAY / MINUTE).toInt()).let { if (it < -12 * 60) it + 24 * 60 else it })
+    private val yesterday = now - 3 * HOUR
+
+    private fun setZone(offsetMinutes: Int) {
+        TimeZone.setDefault(TimeZone.getTimeZone(ZoneOffset.ofTotalSeconds(offsetMinutes * 60)))
+    }
+
+    private fun itemChecks(at: Long) = ItemCheckWriter(repository, scheduler, proxy { _, _ -> Unit }, Logger()) { at }
+
+    private fun tickInTheApp(item: ChecklistFillItem, at: Long) {
+        runBlocking { itemChecks(at).setChecked(LIST, FILL, item.id, checked = true, source = "test") }
+    }
+
+    private fun followNewDays(onReopened: () -> Unit) {
+        scope.launch {
+            followReminders(GlobalContext.get(), newDays(context), { onReopened() }) { rescheduleAllReminders(GlobalContext.get()) }
+        }
+        settle()
+    }
+
     private fun watchGone() {
         scope.launch { takeDownGoneReminders(context, checklistDao, fillDao, Logger()) }
         settle()
@@ -456,6 +611,7 @@ class RemindersAfterSyncTest {
         const val MINUTE = 60_000L
         const val HOUR = 60 * MINUTE
         const val DAY = 24 * HOUR
+        const val TICKS_COME_BACK_SINCE = 1_798_243_200_000L // 2026-12-26T00:00:00Z
         val DAILY = ReminderRepeatRule(RepeatType.DAILY)
         val ACTIONS = listOf(
             ReminderReceiver.ACTION_REMINDER_FIRE,

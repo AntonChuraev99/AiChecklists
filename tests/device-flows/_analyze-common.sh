@@ -61,7 +61,7 @@ launch() {
 # One-off sheets this app shows over Inbox / checklist detail (widget promo, CSAT, reminder offer).
 dismiss_sheets() {
   tap_if_present '"text":"Not now"' 'text=/^Not now$/'
-  tap_if_present '"text":"Not Now"' 'text=/^Not Now$/'
+  tap_if_present '"text":"Not now"' 'text=/^Not now$/'
   tap_if_present '"content-desc":"Close sheet"' 'desc=/^Close sheet$/'
 }
 
@@ -112,7 +112,7 @@ open_analyze_door() {
   done
   expect_text "Or create a checklist from:"
   tap "text=/^${pill}\$/"
-  expect_text "AI Analysis"
+  expect_text "Make a list"
 }
 
 # Credits number shown in Inbox / Analyze cost row, e.g. 80.

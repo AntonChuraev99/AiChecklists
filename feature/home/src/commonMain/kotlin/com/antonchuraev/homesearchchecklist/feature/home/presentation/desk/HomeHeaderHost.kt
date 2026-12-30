@@ -30,8 +30,8 @@ class HomeHeaderHost internal constructor() {
     /** The desk, null until it is composed for the first time; it stays while the list shows. */
     internal var desk: HomeDeskHeader? by mutableStateOf(null)
 
-    /** Row 1 has no room for any form of the date: the list's count line carries it. */
-    internal var listDateMoved: Boolean by mutableStateOf(false)
+    /** The desk's "All tasks as a list" line; null = no list to go to, the line draws its ⋮ alone. */
+    internal var openList: (() -> Unit)? by mutableStateOf(null)
 
     /** The user switched to the desk: it opens at the top. Consumed by [DeskRoute]. */
     internal var deskToTop: Boolean by mutableStateOf(false)
@@ -92,8 +92,9 @@ internal class HomeDeskHeader(
     /** The sheets [DeskRoute] keeps to itself: Home settings and the manual export. */
     var ownSheetOpen: Boolean by mutableStateOf(false)
     var snackbar: SnackbarHostState? by mutableStateOf(null)
+    var questionShown: Boolean by mutableStateOf(false)
 
-    /** No place for a hint: [busy], another sheet, an offer, or a widget being built. */
-    val engaged: Boolean get() = busy || ownSheetOpen || content?.pinOffer == true ||
+    /** No place for a hint: [busy], another sheet, a question, an offer, or a widget being built. */
+    val engaged: Boolean get() = busy || ownSheetOpen || questionShown || content?.pinOffer == true ||
             content?.aiStudio?.let { it.open || it.onStage || it.notice != null } == true
 }

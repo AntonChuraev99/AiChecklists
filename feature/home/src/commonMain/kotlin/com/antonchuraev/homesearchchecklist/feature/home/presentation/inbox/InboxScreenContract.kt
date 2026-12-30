@@ -12,7 +12,6 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
@@ -23,11 +22,11 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.Cap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueUiState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuAction
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuSettings
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.ProjectMenuStep
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.isWithinFreeLimit
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
 
 /**
  * One task row of the v2 Inbox pager.
@@ -100,7 +99,6 @@ data class InboxItemReminderUi(
     val lockedAtLimit: Int? = null,
     val fullScreen: Boolean = false,
     val pendingRepeatConfig: PendingRepeatConfig? = null,
-    val repeatRuleSummary: String? = null,
     val showEndConditionPicker: Boolean = false,
 ) {
     val locked: Boolean get() = lockedAtLimit != null
@@ -122,11 +120,17 @@ data class InboxCustomPickerUi(
 
 /** Something is open over the list, being typed, or a banner stands in it (DESIGN_SPEC home-hints-2026-12-23 §3, §5). */
 internal fun InboxScreenState.Content.leavesNoRoomForHint(): Boolean =
-    sheetForTaskId != null || movePickerOpen || noteDraft != null || reminderSheet != null || customPicker != null ||
-        notificationPermissionOpen || attachmentViewerFor != null || listMenuOpen || projectMenu != null || renameDraft != null ||
+    sheetForTaskId != null || itemSheet.movePickerOpen || itemSheet.noteDraft != null || itemSheet.reminder != null ||
+        itemSheet.customPicker != null || itemSheet.notificationPermissionOpen || itemSheet.attachmentViewerFor != null ||
+        listMenuOpen || projectMenu != null || renameDraft != null ||
         deleteConfirmationOpen || displayOptionsOpen || draft.text.isNotBlank() ||
-        notificationsBanner != null || telegramPromoVisible ||
-        capturePickerOpen || projectLook != null || carryOver != null || reminderAskAt != null
+        (notificationsBanner != null && hasTimedTask()) || telegramPromoVisible ||
+        capturePickerOpen || projectLook != null || carryOver != null
+
+/** An open task on any page has a time, so a silent reminder would be a loss: the one rule for the "off" banner. */
+internal fun List<InboxPage>.hasTimedTask(): Boolean = any { page -> page.tasks.any { !it.checked && !it.isUndated() } }
+
+internal fun InboxScreenState.Content.hasTimedTask(): Boolean = pages.hasTimedTask()
 
 sealed interface InboxScreenState : State {
 
@@ -190,42 +194,15 @@ sealed interface InboxScreenState : State {
          */
         val due: DraftDueUiState = DraftDueUiState(),
         val sheetForTaskId: String? = null,
-        val movePickerOpen: Boolean = false,
         val moveTargets: List<InboxPage> = emptyList(),
+        /** The name of the project being created for the open task; null = not being created. */
+        val moveNewProjectName: String? = null,
 
-        // ── Item sheet sub-surfaces ──────────────────────────────────────────────────────────
-        /** Inline rename inside the item sheet (the sheet's headline turns into a text field). */
-        val sheetTextEditing: Boolean = false,
-        val sheetTextDraft: String = "",
-        /** Non-null while the note dialog is up; holds the draft, seeded with the current note. */
-        val noteDraft: String? = null,
-        /** Non-null while the reminder/repeat sheet is up over the open task. */
-        val reminderSheet: InboxItemReminderUi? = null,
-        /** Non-null while the custom date+time picker is up. */
-        val customPicker: InboxCustomPickerUi? = null,
-        val notificationPermissionOpen: Boolean = false,
-        /** Attachment id the fullscreen viewer opened on; null = viewer closed. */
-        val attachmentViewerFor: String? = null,
         /**
-         * One-shot flags the screen turns into a picker launch, cleared straight back through
-         * [InboxIntent.OnImagePickerLaunched] / [InboxIntent.OnFilePickerLaunched] so a recomposition
-         * cannot re-open the picker. Same contract as the detail screen's.
+         * The open task and everything raised over its sheet, exactly as the sheet draws it. Built only by
+         * `ItemSheetState.toUi`, as on every other host: a copy of its fields here once lost one of them.
          */
-        val triggerImagePicker: Boolean = false,
-        val triggerFilePicker: Boolean = false,
-        /**
-         * The row the picker was launched FOR. Separate from [sheetForTaskId] because the picker is
-         * another app: the result arrives after this process has been backgrounded, and the sheet may
-         * be gone by then.
-         */
-        val pendingAttachmentTaskId: String? = null,
-        /**
-         * Drives the attachment quota shown in the sheet. Held as the resolved boolean rather than the
-         * whole `UserLimits` so the screen never re-derives a limit — see the CLAUDE.md rule about
-         * stale local mirrors of RC limits.
-         */
-        val isPremium: Boolean = false,
-        val maxAttachmentsPerItem: Int = AttachmentLimitGate.FALLBACK_FREE_LIMIT,
+        val itemSheet: ItemSheetUi = ItemSheetUi(),
 
         /** The ⋮ of the system Inbox page: display options alone. A project page opens [projectMenu]. */
         val listMenuOpen: Boolean = false,
@@ -296,12 +273,12 @@ sealed interface InboxScreenState : State {
         /** Project picked in the open capture dock; null = the page on screen. */
         val captureTargetId: Long? = null,
         val capturePickerOpen: Boolean = false,
+        /** The hand-over [draft] has taken in, until the route says the dock has shown it. */
+        val handedOver: InboxIntent.OnDraftHandedOver? = null,
         /** Non-null while the "Colour and emoji" sheet is up. */
         val projectLook: ProjectLookUi? = null,
         /** The "stayed from yesterday" card of the Inbox page; null = not shown. */
         val carryOver: CarryOverUi? = null,
-        /** Due time in "Remind you at …?"; null = no question. */
-        val reminderAskAt: Long? = null,
     ) : InboxScreenState {
 
         /** Where the capture dock puts the next task. */
@@ -311,10 +288,6 @@ sealed interface InboxScreenState : State {
         /** The project the rename and delete dialogs are about. */
         val dialogPage: InboxPage?
             get() = if (dialogTargetId == null) pages.getOrNull(selectedPage) else pages.firstOrNull { it.checklistId == dialogTargetId }
-
-        /** Whether one more attachment fits on an item that already has [currentCount] of them. */
-        fun canAddAttachment(currentCount: Int): Boolean =
-            isWithinFreeLimit(isPremium, currentCount, maxAttachmentsPerItem)
     }
 }
 
@@ -352,6 +325,12 @@ sealed interface InboxIntent : Intent {
     /** The chat holds [text] as a message now, so the draft may go, unless it was edited since. */
     data class OnDraftHandedToChat(val text: String) : InboxIntent
 
+    /** Text left on another screen for this dock, with its chips ([chips] = `TaskDraft.chipsToWire`). */
+    data class OnDraftHandedOver(val text: String, val chips: String?) : InboxIntent
+
+    /** The dock has shown the handed over text; the same text can be handed over anew. */
+    data object OnHandedDraftShown : InboxIntent
+
     // ─── Project colour and emoji ─────────────────────────────────────────────
     /** @param checklistId null = the page on screen (the menu row); the tab's long press names its own. */
     data class OnProjectLookClick(val checklistId: Long? = null) : InboxIntent
@@ -368,14 +347,7 @@ sealed interface InboxIntent : Intent {
     data object OnCarryOverHide : InboxIntent
     data class OnCarryOverUndo(val moves: List<CarryOverMove>) : InboxIntent
 
-    // ─── "Remind you at …?" ───────────────────────────────────────────────────
-    data class OnReminderAskYes(
-        val action: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionAction,
-    ) : InboxIntent
-    data class OnReminderAskResult(
-        val result: com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.NotificationPermissionResult,
-    ) : InboxIntent
-    data object OnReminderAskNotNow : InboxIntent
+    data class OnUndoDeleteCompleted(val removed: RemovedTasks) : InboxIntent
 
     /**
      * One of the "Try one of these" rows of the empty Inbox. The host raises the capture dock, the
@@ -436,7 +408,7 @@ sealed interface InboxIntent : Intent {
         val source: AiEntrySource,
     ) : InboxIntent
 
-    /** @param fromNextCard the tick came from the next-task card, not from a row (analytics source). */
+    /** @param fromNextCard the tick came from the nearest task's row, not from a row (analytics source). */
     data class OnTaskCheckedChanged(
         val taskId: String,
         val checked: Boolean,
@@ -450,6 +422,12 @@ sealed interface InboxIntent : Intent {
     data object OnMovePickerOpen : InboxIntent
     data object OnMovePickerDismiss : InboxIntent
     data class OnMoveToProject(val targetChecklistId: Long) : InboxIntent
+
+    // There is no project to move the task to yet: name one, and the task goes into it.
+    data object OnMoveNewProjectOpen : InboxIntent
+    data class OnMoveNewProjectNameChanged(val name: String) : InboxIntent
+    data object OnMoveNewProjectConfirm : InboxIntent
+    data object OnMoveNewProjectDismiss : InboxIntent
 
     data object OnToggleImportant : InboxIntent
     data object OnDeleteTask : InboxIntent
@@ -486,7 +464,6 @@ sealed interface InboxIntent : Intent {
     data object OnReminderAddToCalendar : InboxIntent
     data object OnReminderUpgradeClick : InboxIntent
 
-    data class OnRepeatTypeSelected(val type: RepeatType) : InboxIntent
     data class OnSmartPresetSelected(val config: PendingRepeatConfig) : InboxIntent
     data class OnRepeatIntervalChanged(val interval: Int) : InboxIntent
     data class OnWeekDayToggled(val dayNumber: Int) : InboxIntent
@@ -638,7 +615,12 @@ sealed interface InboxIntent : Intent {
  * it easy to leak a literal.
  */
 sealed interface InboxSideEffect : SideEffect {
-    data class ShowMessage(val text: String) : InboxSideEffect
+    /** @property undo sent when [actionLabel] is tapped. */
+    data class ShowMessage(
+        val text: String,
+        val actionLabel: String? = null,
+        val undo: InboxIntent? = null,
+    ) : InboxSideEffect
 
     /** Tasks were moved; tapping [actionLabel] sends [InboxIntent.OnCarryOverUndo] with [moves]. */
     data class ShowMoved(

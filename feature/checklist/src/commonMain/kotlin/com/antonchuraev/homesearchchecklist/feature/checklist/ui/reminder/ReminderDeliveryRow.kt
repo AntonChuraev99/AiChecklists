@@ -1,71 +1,50 @@
 package com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.reminder_arrives_both
+import aichecklists.core.designsystem.generated.resources.reminder_arrives_phone
+import aichecklists.core.designsystem.generated.resources.reminder_arrives_telegram
+import aichecklists.core.designsystem.generated.resources.reminder_change
 import aichecklists.core.designsystem.generated.resources.reminder_channel_caption
 import aichecklists.core.designsystem.generated.resources.reminder_channel_collapsed_sd
-import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_body
 import aichecklists.core.designsystem.generated.resources.reminder_channel_connect_title
 import aichecklists.core.designsystem.generated.resources.reminder_channel_expanded_sd
 import aichecklists.core.designsystem.generated.resources.reminder_channel_hide_options
 import aichecklists.core.designsystem.generated.resources.reminder_channel_save_failed_short
 import aichecklists.core.designsystem.generated.resources.reminder_channel_show_options
-import aichecklists.core.designsystem.generated.resources.reminder_channel_title
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_both
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_push
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_option_telegram_body
-import aichecklists.core.designsystem.generated.resources.telegram_reminders_save_failed
 import aichecklists.core.designsystem.generated.resources.telegram_reminders_saving_cd
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.TextUnitType
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.ReminderChannel
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.TelegramLogo
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
@@ -73,26 +52,12 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotio
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/**
- * From this font scale on, the trailing chevron / arrow is not composed (spec §7): at 320dp × 2.0 RU
- * «Напоминания» overflowed under it. Expanded / collapsed stays conveyed by the content below the
- * header and by `stateDescription`.
- */
-private const val TRAILING_HIDE_FONT_SCALE = 1.5f
-
-/** The leading icon column and the radio control slot share this width, so they line up (frame C1). */
-private val LeadingSlot = 24.dp
-private val SpinnerSize = 20.dp
-private val SpinnerStroke = 2.dp
-
-/** Android / iOS option order — the same as the Telegram screen (addendum §2.1). */
+/** Android / iOS option order — the same as the Telegram screen. */
 private val ChannelOptions = listOf(ReminderChannel.Push, ReminderChannel.Telegram, ReminderChannel.Both)
 
 /**
- * "Where all reminders go" row of the reminder sheet (spec
- * `docs/designs/telegram-channel-banner-2026-11-21/spec.md` §3): [ReminderDeliveryRowUi.Connect]
- * leads to the Telegram screen, [ReminderDeliveryRowUi.Choice] is a card that expands in place into
- * the channel radio group. [expanded] is the sheet's UI-local state.
+ * Where reminders arrive. Without Telegram it is the offer to connect it; with it, "Arrives on this
+ * phone" + "Change", which opens the three channels in place. [expanded] is the sheet's UI-local state.
  */
 @Composable
 internal fun ReminderDeliveryRow(
@@ -102,298 +67,121 @@ internal fun ReminderDeliveryRow(
     callbacks: ReminderDeliveryCallbacks,
 ) {
     when (row) {
-        is ReminderDeliveryRowUi.Connect -> DeliveryConnectRow(onClick = callbacks.onConnectClick)
-        is ReminderDeliveryRowUi.Choice -> DeliveryChoiceCard(
-            row = row,
-            expanded = expanded,
-            onExpandedChange = onExpandedChange,
-            callbacks = callbacks,
+        is ReminderDeliveryRowUi.Connect -> ReminderRow(
+            title = stringResource(Res.string.reminder_channel_connect_title),
+            leading = { TelegramLogo(size = 24.dp) },
+            modifier = Modifier
+                .testTag("reminder_sheet_delivery_connect")
+                .clickable(role = Role.Button, onClick = callbacks.onConnectClick),
+            trailing = { FirstLine { RowChevron() } },
         )
-    }
-}
-
-/** Not linked: the anatomy of `CalendarActionRow`, top-aligned for a wrapped two-line text column. */
-@Composable
-private fun DeliveryConnectRow(onClick: () -> Unit) {
-    val titleStyle = MaterialTheme.typography.bodyLarge
-    val iconPad = firstLinePad(LeadingSlot, titleStyle)
-    // AppCard(onClick) carries no role of its own (see AppCard) — TalkBack must hear "button".
-    AppCard(
-        onClick = onClick,
-        modifier = Modifier
-            .semantics { role = Role.Button }
-            .testTag("reminder_sheet_delivery_connect"),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-        ) {
-            TelegramLogo(modifier = Modifier.padding(top = iconPad), size = LeadingSlot)
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(Res.string.reminder_channel_connect_title),
-                    style = titleStyle,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = stringResource(Res.string.reminder_channel_connect_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (showTrailing()) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = iconPad).size(LeadingSlot),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DeliveryChoiceCard(
-    row: ReminderDeliveryRowUi.Choice,
-    expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
-    callbacks: ReminderDeliveryCallbacks,
-) {
-    val reducedMotion = LocalReducedMotion.current
-    AppCard(
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.testTag("reminder_sheet_delivery_card"),
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            ChoiceHeader(
-                row = row,
-                expanded = expanded,
-                onToggle = { onExpandedChange(!expanded) },
-                reducedMotion = reducedMotion,
-            )
+        is ReminderDeliveryRowUi.Choice -> Column(modifier = Modifier.fillMaxWidth().testTag("reminder_sheet_delivery_card")) {
+            ArrivesRow(row, expanded, onToggle = { onExpandedChange(!expanded) })
+            val still = LocalReducedMotion.current
             AnimatedVisibility(
                 visible = expanded,
-                enter = if (reducedMotion) {
+                enter = if (still) {
                     EnterTransition.None
                 } else {
                     expandVertically(AppMotion.spatialDefaultTween()) + fadeIn(AppMotion.effectsDefaultTween())
                 },
-                exit = if (reducedMotion) {
+                exit = if (still) {
                     ExitTransition.None
                 } else {
                     shrinkVertically(AppMotion.spatialDefaultTween()) + fadeOut(AppMotion.effectsDefaultTween())
                 },
             ) {
-                ChoiceOptions(row = row, callbacks = callbacks)
+                ChannelOptionRows(row, callbacks.onChannelClick)
             }
         }
     }
 }
 
+/** While a save runs a small progress stands in the place of "Change"; a failed one is a red line under it. */
 @Composable
-private fun ChoiceHeader(
-    row: ReminderDeliveryRowUi.Choice,
-    expanded: Boolean,
-    onToggle: () -> Unit,
-    reducedMotion: Boolean,
-) {
-    val titleStyle = MaterialTheme.typography.bodyLarge
-    val iconPad = firstLinePad(LeadingSlot, titleStyle)
+private fun ArrivesRow(row: ReminderDeliveryRowUi.Choice, expanded: Boolean, onToggle: () -> Unit) {
     val clickLabel = stringResource(
         if (expanded) Res.string.reminder_channel_hide_options else Res.string.reminder_channel_show_options,
     )
     val stateText = stringResource(
         if (expanded) Res.string.reminder_channel_expanded_sd else Res.string.reminder_channel_collapsed_sd,
     )
-    val arrowRotation by animateFloatAsState(
-        targetValue = if (expanded) 180f else 0f,
-        animationSpec = if (reducedMotion) snap() else AppMotion.effectsDefaultTween(),
-        label = "deliveryArrow",
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onToggle)
-            .semantics { stateDescription = stateText }
-            .testTag("reminder_sheet_delivery_header")
-            .padding(AppDimens.CardPadding),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-    ) {
-        // One spinner on screen, never two: collapsed → here; expanded → in the tapped radio slot.
-        Box(
-            modifier = Modifier.padding(top = iconPad).size(LeadingSlot),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (row.saving != null && !expanded) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(SpinnerSize).clearAndSetSemantics { },
-                    strokeWidth = SpinnerStroke,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                TelegramLogo(size = LeadingSlot)
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(Res.string.reminder_channel_title),
-                style = titleStyle,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            // Collapsed after a failed save, the value line reports it (until the next tap); the
-            // expanded card reports it under the radio group instead, so the header stays the value.
-            val failedHere = row.failed && !expanded
-            Text(
-                text = if (failedHere) {
-                    stringResource(Res.string.reminder_channel_save_failed_short)
-                } else {
-                    stringResource(row.valueRes())
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (failedHere) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        if (showTrailing()) {
-            Icon(
-                imageVector = Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .padding(top = iconPad)
-                    .size(LeadingSlot)
-                    .rotate(arrowRotation),
-            )
-        }
+    val action: @Composable () -> Unit = {
+        if (row.saving != null) SavingMark() else ChangeWord()
     }
+    // At a large font "Change" would take the width the title needs.
+    val stacked = isLargeFont()
+    ReminderRow(
+        title = stringResource(row.confirmed.arrivesRes()),
+        icon = Icons.Outlined.NotificationsNone,
+        supporting = if (row.failed) stringResource(Res.string.reminder_channel_save_failed_short) else null,
+        supportingColor = MaterialTheme.colorScheme.error,
+        supportingIsLive = true,
+        below = action.takeIf { stacked },
+        modifier = Modifier
+            .testTag("reminder_sheet_delivery_header")
+            .clickable(role = Role.Button, onClickLabel = clickLabel, onClick = onToggle)
+            .semantics { stateDescription = stateText },
+        trailing = if (stacked) null else ({ FirstLine { action() } }),
+    )
 }
 
 @Composable
-private fun ChoiceOptions(row: ReminderDeliveryRowUi.Choice, callbacks: ReminderDeliveryCallbacks) {
-    // Where the header's text column starts: the radio titles and the caption align to it.
-    val textStart = AppDimens.CardPadding + LeadingSlot + AppDimens.SpacingMd
+private fun ChangeWord() = Text(
+    text = stringResource(Res.string.reminder_change),
+    style = MaterialTheme.typography.labelLarge,
+    color = MaterialTheme.colorScheme.primary,
+    maxLines = 1,
+    softWrap = false,
+)
+
+@Composable
+private fun SavingMark() {
+    val saving = stringResource(Res.string.telegram_reminders_saving_cd)
+    CircularProgressIndicator(
+        modifier = Modifier.size(20.dp).semantics { contentDescription = saving },
+        strokeWidth = 2.dp,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+/** The tapped channel is ticked at once; [ArrivesRow] says that it is still being saved, or was not. */
+@Composable
+private fun ChannelOptionRows(row: ReminderDeliveryRowUi.Choice, onChannelClick: (ReminderChannel) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        HorizontalDivider(
-            modifier = Modifier.padding(start = textStart),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
         Text(
             text = stringResource(Res.string.reminder_channel_caption),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = textStart, end = AppDimens.CardPadding, top = AppDimens.SpacingSm),
+            modifier = Modifier.padding(horizontal = AppDimens.SpacingLg),
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .selectableGroup()
-                .padding(horizontal = AppDimens.CardPadding),
-        ) {
-            val saving = row.saving
+        Column(modifier = Modifier.fillMaxWidth().selectableGroup()) {
             ChannelOptions.forEach { option ->
-                DeliveryOptionRow(
-                    title = stringResource(option.titleRes()),
+                val selected = (row.saving ?: row.confirmed) == option
+                ReminderChoiceRow(
+                    title = stringResource(option.optionRes()),
                     supporting = if (option == ReminderChannel.Telegram) {
                         stringResource(Res.string.telegram_reminders_option_telegram_body)
                     } else {
                         null
                     },
-                    selected = saving == null && row.confirmed == option,
-                    saving = saving == option,
-                    onClick = { callbacks.onChannelClick(option) },
-                    modifier = Modifier.testTag("reminder_sheet_delivery_${option.name.lowercase()}"),
-                )
-            }
-        }
-        if (row.failed) {
-            Text(
-                text = stringResource(Res.string.telegram_reminders_save_failed),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier
-                    .padding(start = textStart, end = AppDimens.CardPadding, bottom = AppDimens.SpacingMd)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-        }
-    }
-}
-
-/**
- * One radio row (the addendum's option row, without the group skin — the rows already sit inside a
- * card). The whole row is the click target (≥ 48dp); the RadioButton itself is not clickable.
- * [saving] swaps the radio for a spinner in the same 24dp slot and announces "Saving".
- */
-@Composable
-private fun DeliveryOptionRow(
-    title: String,
-    supporting: String?,
-    selected: Boolean,
-    saving: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val titleStyle = MaterialTheme.typography.bodyLarge
-    val controlPad = firstLinePad(LeadingSlot, titleStyle)
-    val savingCd = stringResource(Res.string.telegram_reminders_saving_cd)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = AppDimens.MinTouchTarget)
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .then(if (saving) Modifier.semantics { stateDescription = savingCd } else Modifier)
-            .padding(vertical = AppDimens.SpacingMd),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd),
-    ) {
-        Box(
-            modifier = Modifier.padding(top = controlPad).size(LeadingSlot),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (saving) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(SpinnerSize).clearAndSetSemantics { },
-                    strokeWidth = SpinnerStroke,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                RadioButton(selected = selected, onClick = null)
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = titleStyle, color = MaterialTheme.colorScheme.onSurface)
-            if (supporting != null) {
-                Text(
-                    text = supporting,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selected = selected,
+                    onClick = { onChannelClick(option) },
+                    tag = "reminder_sheet_delivery_${option.name.lowercase()}",
+                    trailing = { AppRoundCheckbox(checked = selected) },
                 )
             }
         }
     }
 }
 
-@Composable
-private fun showTrailing(): Boolean = LocalDensity.current.fontScale < TRAILING_HIDE_FONT_SCALE
-
-/**
- * Top padding that puts the centre of a [leading]-tall element on the centre of the first line of
- * [style] text (the text keeps its own top). At fontScale 1.0 bodyLarge's line is 24dp → 0; at 2.0
- * it is 48dp → 12dp. Never negative: a line shorter than the element leaves the element on top.
- */
-@Composable
-private fun firstLinePad(leading: Dp, style: TextStyle): Dp {
-    val lineHeight = style.lineHeight
-    if (lineHeight.type != TextUnitType.Sp) return 0.dp
-    val line = with(LocalDensity.current) { lineHeight.toDp() }
-    return ((line - leading) / 2).coerceAtLeast(0.dp)
+private fun ReminderChannel.arrivesRes(): StringResource = when (this) {
+    ReminderChannel.Push -> Res.string.reminder_arrives_phone
+    ReminderChannel.Telegram -> Res.string.reminder_arrives_telegram
+    ReminderChannel.Both -> Res.string.reminder_arrives_both
 }
 
-/** The collapsed value line: the confirmed channel. */
-private fun ReminderDeliveryRowUi.Choice.valueRes(): StringResource = confirmed.titleRes()
-
-private fun ReminderChannel.titleRes(): StringResource = when (this) {
+private fun ReminderChannel.optionRes(): StringResource = when (this) {
     ReminderChannel.Push -> Res.string.telegram_reminders_option_push
     ReminderChannel.Telegram -> Res.string.telegram_reminders_option_telegram
     ReminderChannel.Both -> Res.string.telegram_reminders_option_both

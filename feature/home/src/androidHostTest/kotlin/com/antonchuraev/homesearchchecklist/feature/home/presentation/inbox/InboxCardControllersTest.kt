@@ -16,18 +16,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
-import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import org.junit.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Instant
@@ -38,7 +34,7 @@ private const val DAY = 24 * HOUR
 /** 2026-12-25 08:00 UTC. */
 private val Now = Instant.parse("2026-12-25T08:00:00Z").toEpochMilliseconds()
 
-/** The Inbox's "stayed from yesterday" card and its "Remind you at …?" question. */
+/** The Inbox's "stayed from yesterday" card. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class InboxCardControllersTest {
 
@@ -167,91 +163,6 @@ class InboxCardControllersTest {
         source.restored = 1
         card.undo(moved.single().second)
         assertEquals(1, failures)
-    }
-
-    // ── Remind you at …? ──────────────────────────────────────────────────────
-
-    private fun may(
-        supported: Boolean = true,
-        enabled: Boolean = false,
-        settingsRequired: Boolean = false,
-        dueAt: Long = Now + HOUR,
-        declines: Int = 0,
-        lastDeclinedAt: Long = 0L,
-    ) = mayAskForReminder(supported, enabled, settingsRequired, dueAt, Now, declines, lastDeclinedAt)
-
-    @Test
-    fun `asked only when a reminder is possible, wanted and not yet allowed`() {
-        assertTrue(may())
-        assertFalse(may(supported = false))
-        assertFalse(may(enabled = true))
-        assertFalse(may(settingsRequired = true))
-        assertFalse(may(dueAt = Now), "nothing to remind about any more")
-    }
-
-    @Test
-    fun `not now rests for seven days, the second refusal is final`() {
-        assertFalse(may(declines = 1, lastDeclinedAt = Now - 7 * DAY + 1))
-        assertTrue(may(declines = 1, lastDeclinedAt = Now - 7 * DAY))
-        assertFalse(may(declines = 2, lastDeclinedAt = Now - 365 * DAY))
-    }
-
-    @Test
-    fun `the question names the day of the task`() {
-        fun day(due: String) = reminderAskDay(Instant.parse(due).toEpochMilliseconds(), Now, TimeZone.UTC)
-        assertEquals(ReminderAskDay.Today, day("2026-12-25T20:00:00Z"))
-        assertEquals(ReminderAskDay.Tomorrow, day("2026-12-26T00:00:00Z"))
-        assertEquals(ReminderAskDay.On(LocalDate(2026, 12, 27)), day("2026-12-27T09:00:00Z"))
-    }
-
-    private fun TestScope.ask(enabled: () -> Boolean = { false }) =
-        ReminderAskController(backgroundScope, store, clock, supported = true, enabled = enabled, logger = NoOpAppLogger)
-
-    @Test
-    fun `asked about the first task, kept through the second, gone with its time`() = runTest(UnconfinedTestDispatcher()) {
-        val ask = ask()
-        ask.onTimedTaskAdded(Now + HOUR, Now)
-        ask.onTimedTaskAdded(Now + 5 * HOUR, Now)
-        assertEquals(Now + HOUR, ask.dueAt.first())
-
-        clock.value = Now + HOUR
-        assertNull(ask.dueAt.first())
-    }
-
-    @Test
-    fun `a refusal is remembered across screens`() = runTest(UnconfinedTestDispatcher()) {
-        val first = ask()
-        first.onTimedTaskAdded(Now + HOUR, Now)
-        first.onDeclined(Now)
-        assertNull(first.dueAt.first())
-
-        val next = ask()
-        next.onTimedTaskAdded(Now + HOUR, Now)
-        assertNull(next.dueAt.first())
-
-        val later = Now + 7 * DAY
-        clock.value = later
-        next.onTimedTaskAdded(later + HOUR, later)
-        assertNotNull(next.dueAt.first())
-        next.onDeclined(later)
-        next.onTimedTaskAdded(later + 30 * DAY, later + 8 * DAY)
-        assertNull(next.dueAt.first(), "twice is enough")
-    }
-
-    @Test
-    fun `allowed or settings only - the question is void and is not a refusal`() = runTest(UnconfinedTestDispatcher()) {
-        var enabled = false
-        val ask = ask { enabled }
-        ask.onTimedTaskAdded(Now + HOUR, Now)
-        ask.onStatusCheck(settingsRequired = true)
-        assertNull(ask.dueAt.first())
-
-        ask.onStatusCheck(settingsRequired = false)
-        ask.onTimedTaskAdded(Now + HOUR, Now)
-        assertNotNull(ask.dueAt.first(), "nothing was refused")
-        enabled = true
-        ask.onStatusCheck(settingsRequired = false)
-        assertNull(ask.dueAt.first())
     }
 
     // ── Fakes ─────────────────────────────────────────────────────────────────

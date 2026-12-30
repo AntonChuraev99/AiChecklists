@@ -37,19 +37,36 @@ object AnalyticsEvents {
         // Since 2026-11-17 step 2 is one screen per choice (Write / Attach / Talk); spec:
         // docs/designs/onboarding-steps-2026-11-17/FEATURE_SPEC.md §7.
 
+        // Since 2026-12-26 step 1 is the person's own first task, and every event carries FLOW_VERSION: 2, then 3
+        // with the tiles. Specs: docs/designs/first-minutes-2026-12-25/SPEC.md §16 and
+        // docs/designs/onboarding-best-2026-12-26/SPEC.md §3.
+
         /**
-         * A step became visible. Params: STEP (showcase/write/attach/talk; `try_it` before 2026-11-17),
-         * STEP_INDEX (1/2/2/2), STEP_COUNT (2).
+         * A step became visible. Params: STEP (first_task/example/write/attach/talk; `showcase` before 2026-12-26,
+         * `try_it` before 2026-11-17),
+         * STEP_INDEX (1/1/2/2/2), STEP_COUNT (2).
          */
         const val STEP_VIEWED = "onboarding_step_viewed"
 
-        /** A Showcase tile. Params: MODE (write/attach/talk; `default` = the removed CTA, before 2026-11-17). */
+        /**
+         * Another way to start. Params: MODE (write/attach/talk; `default` = the removed CTA, before
+         * 2026-11-17), SOURCE (tile/sheet/band/example, since flow 3).
+         */
         const val MODE_SELECTED = "onboarding_mode_selected"
 
-        /** The bundled sample was started. Params: ORIGIN (card/ai_error/showcase). No AI, no credits. */
+        /**
+         * The example was opened. Params: ORIGIN (first_screen/card/ai_error/start_sheet, once showcase). No AI,
+         * no credits; since flow 3 no list either.
+         */
         const val SAMPLE_USED = "onboarding_sample_used"
 
-        /** A starter chip created its preset list. Params: KEY (WelcomeStarterTemplate.key). */
+        /** A way on from the example. Params: CHOICE (own_photo/write). */
+        const val SAMPLE_NEXT = "onboarding_sample_next"
+
+        /**
+         * A starter chip created its preset list (KEY = WelcomeStarterTemplate.key), or an example of the
+         * first screen went into the field (KEY = OnboardingExample.key, `example_…`).
+         */
         const val CHIP_TAPPED = "onboarding_chip_tapped"
 
         /**
@@ -65,7 +82,7 @@ object AnalyticsEvents {
         const val STARTER_TAPPED = "onboarding_starter_tapped"
 
         /**
-         * One mic press on the Write / Talk composer ended. Params: SCREEN (write/talk), OUTCOME
+         * One mic press beside a field ended. Params: SCREEN (first_task/write/talk), OUTCOME
          * (transcribed / cancelled / too_short / permission_denied / permission_just_granted /
          * recorder_error / empty / insufficient_credits / network_error / service_error /
          * not_registered / file_missing). A transcription (1 credit) ran for every outcome after
@@ -78,6 +95,19 @@ object AnalyticsEvents {
 
         /** An action of the AI-failure box. Params: ACTION (sample/plain_list). */
         const val FALLBACK_ACTION = "onboarding_fallback_action"
+
+        /** "How do you want to start?" opened: where the first screen has no room for its tiles. */
+        const val START_SHEET_OPENED = "onboarding_start_sheet_opened"
+
+        /** "Do we have a deal?" is on screen. Params: HAS_TASK_TIME, HAS_MORNING, SEED. */
+        const val PACT_SHOWN = "onboarding_pact_shown"
+        const val PACT_ACCEPTED = "onboarding_pact_accepted"
+
+        /** Params: HOW (button = "Without notifications" / skip). */
+        const val PACT_DECLINED = "onboarding_pact_declined"
+
+        /** "I have an account" ended. Params: RESULT (lists / no_lists / cancelled / offline / failed). */
+        const val SIGNIN_RESULT = "onboarding_signin_result"
         const val FIRST_CHECKLIST_AUTO_CREATED = "first_checklist_auto_created"
 
         /**
@@ -209,7 +239,7 @@ object AnalyticsEvents {
      *   -> [Checklist.CREATED] with [AnalyticsParams.SOURCE] = "gallery"   (success)
      *   -> [DEEPLINK_FAILED] with [AnalyticsParams.REASON]                 (failure)
      *
-     * opened = created(gallery) + failed. A gap between them means slugs are resolving to
+     * opened = created(gallery) + reopened + failed. A gap between them means slugs are resolving to
      * nothing (stale gallery page / Firestore drift) — invisible before these events existed.
      * Every event carries [AnalyticsParams.TEMPLATE_SLUG] plus any utm_* captured off the
      * deep-link, so organic traffic is attributable to the exact landing page.
@@ -232,9 +262,16 @@ object AnalyticsEvents {
         /**
          * The deep-link arrived but no checklist was created. Param [AnalyticsParams.REASON]:
          * "not_found" (unknown/stale slug — the gallery page and Firestore have drifted apart)
-         * | "error" (fetch/persist failure — carries [AnalyticsParams.ERROR_MESSAGE]).
+         * | "error" (fetch/persist failure — carries [AnalyticsParams.ERROR_MESSAGE];
+         * [ERROR_FREE_LIMIT] there = refused by the free checklist limit, the app opened the paywall).
          */
         const val DEEPLINK_FAILED = "gallery_deeplink_failed"
+
+        /** [AnalyticsParams.ERROR_MESSAGE] of a link refused by the free limit; the web app sends the same. */
+        const val ERROR_FREE_LIMIT = "free_checklist_limit"
+
+        /** The link's list was already there and was opened instead of a second copy. */
+        const val DEEPLINK_REOPENED = "gallery_deeplink_reopened"
     }
 
     // ─── Checklist detail — items & menus ────────────────────────────────────
@@ -249,6 +286,9 @@ object AnalyticsEvents {
         const val WEEKLY_ADDED = "weekly_item_added"
         const val WEEKLY_MOVED = "weekly_item_moved"
         const val WIDGET_TOGGLED = "widget_item_toggled"
+
+        /** The capture dock's microphone; `source` inbox / calendar / detail, `outcome` text / no_text / cancelled / not_recorded. */
+        const val CAPTURE_VOICE_RECORDED = "capture_voice_recorded"
     }
 
     object DetailUi {
@@ -274,6 +314,32 @@ object AnalyticsEvents {
         const val RECURRING_ENDED = "recurring_reminder_ended"
         const val RECURRING_RECOVERED = "recurring_reminder_recovered"
         const val RECURRING_CANCELLED = "recurring_reminder_cancelled"
+
+        /**
+         * A button of a reminder's notification, or the same button on the full-screen reminder, did its
+         * work. Params: [AnalyticsParams.ACTION] and [PARAM_TARGET], never the text of the task. The app
+         * is not opened for it: always send it with `eventOutOfSession`, and keep it marked Inactive in
+         * Amplitude, or it will look like a visit.
+         */
+        const val ACTION = "reminder_action"
+        const val PARAM_TARGET = "target"
+
+        // ── Values of [AnalyticsParams.ACTION] on [ACTION] ──
+        const val ACTION_DONE = "done"
+        const val ACTION_IN_1_HOUR = "in_1_hour"
+        const val ACTION_TOMORROW = "tomorrow"
+        const val ACTION_PUT_BACK = "put_back"
+        const val ACTION_UNDO = "undo"
+
+        // ── Values of [PARAM_TARGET] on [ACTION] ──
+        const val TARGET_TASK = "task"
+        const val TARGET_REPEATING_TASK = "repeating_task"
+        const val TARGET_FOLDER = "folder"
+        const val TARGET_LIST = "list"
+        const val TARGET_REPEATING_LIST = "repeating_list"
+
+        /** [AnalyticsParams.SOURCE] of the tick and reminder events that these buttons cause. */
+        const val SOURCE_NOTIFICATION = "reminder_notification"
 
         // ── Values of [AnalyticsParams.SOURCE] on [RECURRING_LIMIT_HIT] / [REPEAT_SCHEDULE_SET] ──
         /**
@@ -451,6 +517,9 @@ object AnalyticsEvents {
         const val VARIANT_SECOND_CHECKLIST = "second_checklist"
         const val VARIANT_DESK_FIRST_TICK = "desk_first_tick"
 
+        /** Onboarding, after "Without notifications" or "Don't allow". */
+        const val VARIANT_ONBOARDING_REFUSED = "onboarding_refused"
+
         /** `widget_added.source`: where a placed desk widget came from (FEATURE_SPEC §12). */
         const val SOURCE_DESK_EXPORT = "desk_export"
         const val SOURCE_LAUNCHER_PICKER = "launcher_picker"
@@ -552,6 +621,34 @@ object AnalyticsEvents {
 
         /** "Add to home screen" on a virtual Example: the list is created first so the launcher gets it. */
         const val TRIGGER_EXPORT = "export"
+    }
+
+    /**
+     * The question cards above the capture field or the bottom plate (SPEC first-minutes-2026-12-25, section 16).
+     * Both carry [AnalyticsParams.KIND] = when | morning | tomorrow and [AnalyticsParams.SURFACE] = dock | list | desk |
+     * my_day. Never the task's text.
+     */
+    object CaptureQuestion {
+        /** Once per question, however many surfaces it moves over. */
+        const val SHOWN = "question_shown"
+        const val ANSWERED = "question_answered"
+
+        /**
+         * when: first | second | other_time (sent when that time is saved) | picker_closed | no_need.
+         * morning: yes | other_time | picker_closed | no_need. tomorrow: add.
+         */
+        const val PARAM_ANSWER = "answer"
+        const val KIND_WHEN = "when"
+
+        /** "Send your plan at 8:00?" */
+        const val KIND_MORNING = "morning"
+
+        /** "What about tomorrow?" */
+        const val KIND_TOMORROW = "tomorrow"
+        const val SURFACE_MY_DAY = "my_day"
+
+        /** The steps after the first task: the same questions, asked before Home. */
+        const val SURFACE_ONBOARDING = "onboarding"
     }
 
     /** Hints on Home (`docs/designs/home-hints-2026-12-23/`). All three carry hint, view, group, day_number. */
@@ -1298,6 +1395,12 @@ object AnalyticsEvents {
 object NotificationPermissionSource {
     const val ACTIVATION_SHEET = "activation_sheet"
     const val BANNER = "banner"
+
+    /** "When should I remind you?", or a task written with its time. */
+    const val QUESTION = "question"
+
+    /** "Deal" at the end of onboarding. */
+    const val ONBOARDING_PACT = "onboarding_pact"
     const val CHECKLIST_REMINDER = "checklist_reminder"
     const val ITEM_REMINDER = "item_reminder"
     const val INBOX = "inbox"
@@ -1335,7 +1438,7 @@ object AnalyticsParams {
     const val INPUT_TYPE = "input_type"
 
     // ── onboarding (ai_welcome) dimensions ────────────────────────────────────────────────────
-    /** Onboarding step wire name: showcase | try_it (pre-2026-11-04 builds sent the old enum names). */
+    /** Onboarding step wire name, see [AnalyticsEvents.Onboarding.STEP_VIEWED]. */
     const val STEP = "step"
 
     /** 1-based onboarding step number, an Int — funnels by position without parsing [STEP]. */
@@ -1347,8 +1450,11 @@ object AnalyticsParams {
     /** How Try it was entered: default | write | attach | talk. */
     const val MODE = "mode"
 
-    /** Where the sample was started from: card | ai_error. */
+    /** Where the example was opened from: first_screen | card | ai_error | start_sheet. */
     const val ORIGIN = "origin"
+
+    /** What was chosen under the example: own_photo | write. */
+    const val CHOICE = "choice"
 
     /** Whether the chat opened with the typed text in its composer ("true"/"false"). */
     const val PREFILLED = "prefilled"
@@ -1361,6 +1467,27 @@ object AnalyticsParams {
 
     /** How onboarding was finished (OnboardingSeed.wire) on onboarding_completed. */
     const val SEED = "seed"
+
+    /** Which layout of the first run sent an `onboarding_*` event: 3 = with the tiles, 2 = the first screen takes a task; absent = the showcase. */
+    const val FLOW_VERSION = "flow_version"
+
+    /** Something was typed on the screen that was left. The text itself is never sent. */
+    const val HAS_TEXT = "has_text"
+
+    /** The first task went in with a time or a repeat. */
+    const val HAS_TIME = "has_time"
+
+    /** "true" when the morning plan is part of what was agreed on in onboarding. */
+    const val HAS_MORNING = "has_morning"
+
+    /** "true" when the onboarding agreement names a task that will ring. */
+    const val HAS_TASK_TIME = "has_task_time"
+
+    /** How something was declined: "button" | "skip". */
+    const val HOW = "how"
+
+    /** How an action ended, as a stable word. */
+    const val RESULT = "result"
 
     /** Whether onboarding left the user with starter content ("true"/"false"). */
     const val CHECKLIST_CREATED = "checklist_created"
@@ -1780,7 +1907,7 @@ enum class ChecklistSource(val wire: String) {
     /** Recurring weekly checklist spawned from its parent — a Premium feature. */
     WEEKLY("weekly"),
 
-    /** Onboarding "Try with this note": the bundled sample saved as a real list, no AI. */
+    /** Not sent since flow 3: the example saves nothing. Until then, the bundled sample saved as a real list. */
     ONBOARDING_SAMPLE("onboarding_sample"),
 
     /** Onboarding starter chip: a preset list, no AI. */
@@ -1792,7 +1919,7 @@ enum class ChecklistSource(val wire: String) {
      */
     ONBOARDING_AI("onboarding_ai"),
 
-    /** Onboarding AI-failure box "Save as a plain list": the typed text as a name, tips as items. */
+    /** Onboarding AI-failure box "Save as a plain list": the typed lines as items, a single line as the name. */
     ONBOARDING_PLAIN("onboarding_plain"),
 
     /** Keep of an AI widget that proposed a list of its own: an empty list with the proposed name. */

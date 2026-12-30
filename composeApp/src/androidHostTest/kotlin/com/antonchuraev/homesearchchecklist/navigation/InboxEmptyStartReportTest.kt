@@ -1,9 +1,8 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.empty_first_row
+import aichecklists.core.designsystem.generated.resources.empty_inbox_title
 import aichecklists.core.designsystem.generated.resources.inbox_add_task_row
-import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -19,14 +18,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.desingsystem.components.SourceTileRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.PlateRowDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
@@ -161,13 +164,12 @@ class InboxEmptyStartReportTest {
         Locale.setDefault(locale)
         RuntimeEnvironment.setQualifiers("w${w}dp-h${h}dp-normal-long-notround-any-420dpi-keyshidden-nonav")
         var addTaskLabel = ""
-        var pillLabel = ""
         composeTestRule.setContent {
-            // An empty page adds through its first row, a page with tasks through the plate's button.
+            // An empty page adds through its first row, a page with tasks through the plate's button, whose
+            // visible word may be the short "Add": its accessible name is always the full one.
             addTaskLabel = stringResource(
-                if (tasks.isEmpty()) Res.string.empty_first_row else Res.string.inbox_add_task_row,
+                if (tasks.isEmpty()) Res.string.empty_inbox_title else Res.string.inbox_add_task_row,
             )
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder).take(PILL_PREFIX)
             Themed(dark, fontScale) {
                 V2NavigationShell(
                     selectedTab = V2Destination.Inbox,
@@ -180,6 +182,7 @@ class InboxEmptyStartReportTest {
                     overlayContent = null,
                     onOpenChatVoice = {},
                     onStartVoiceCall = null,
+                    onAddTask = {},
                     content = {
                         InboxScreen(
                             state = InboxScreenState.Content(
@@ -211,16 +214,15 @@ class InboxEmptyStartReportTest {
         assertEquals(
             "$name: \"Add task\" controls on the page",
             expectedAddTask,
-            composeTestRule.onAllNodesWithText(addTaskLabel).fetchSemanticsNodes().size,
+            composeTestRule.onAllNodes(hasText(addTaskLabel) or hasContentDescription(addTaskLabel))
+                .fetchSemanticsNodes().size,
         )
         if (addTaskAboveChrome) {
-            // The chrome plate starts SpacingMd+ above the Ask pill's own top edge (see the 320 shell
-            // golden), so the pill top minus that is the visible top of the bottom chrome.
+            // The chrome plate starts PlateRowDefaults.PaddingTop above its own "Add task".
             val addBottom = composeTestRule.onAllNodesWithText(addTaskLabel)
                 .fetchSemanticsNodes().single().boundsInRoot.bottom
-            val pillTop = composeTestRule.onAllNodesWithText(pillLabel, substring = true)
-                .fetchSemanticsNodes().minOf { it.boundsInRoot.top }
-            val plateTop = pillTop - with(composeTestRule.density) { AppDimens.SpacingMd.toPx() }
+            val rowTop = composeTestRule.onNodeWithTag("plate_add_task").fetchSemanticsNode().boundsInRoot.top
+            val plateTop = rowTop - with(composeTestRule.density) { PlateRowDefaults.PaddingTop.toPx() }
             assertTrue(
                 "$name: Add task (bottom=$addBottom) must end above the bottom chrome (top≈$plateTop)",
                 addBottom <= plateTop,
@@ -286,9 +288,6 @@ class InboxEmptyStartReportTest {
     private companion object {
         const val REPORT_DIR = "build/ux-report/inbox-empty-start"
         const val NOW = 1_750_000_000_000L
-
-        /** The pill label is ellipsized at 320dp; its first characters are always on screen. */
-        const val PILL_PREFIX = 8
         val RU: Locale = Locale.forLanguageTag("ru")
         val HI: Locale = Locale.forLanguageTag("hi")
     }

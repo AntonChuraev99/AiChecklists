@@ -17,6 +17,8 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation.Pen
  * @property pendingChoice  The choice block shown as the last item, or null.
  * @property creditBalance  Remaining AI credits: the live wallet, updated optimistically from
  *                          server responses.
+ * @property isBalanceKnown False until the user is registered: [creditBalance] is then a default, not
+ *                          a wallet.
  * @property isPremium      Firestore half of `premium = revenueCat || firestore`.
  * @property deepThinkingEnabled Persisted Deep Thinking toggle (mirrored from DataStore).
  * @property isProcessing   True while a turn is classifying / dispatching (a new turn is refused).
@@ -29,6 +31,7 @@ data class ChatSessionState(
     val messages: List<ChatMessage> = emptyList(),
     val pendingChoice: PendingChoice? = null,
     val creditBalance: Int = 0,
+    val isBalanceKnown: Boolean = false,
     val isPremium: Boolean = false,
     val deepThinkingEnabled: Boolean = false,
     val isProcessing: Boolean = false,

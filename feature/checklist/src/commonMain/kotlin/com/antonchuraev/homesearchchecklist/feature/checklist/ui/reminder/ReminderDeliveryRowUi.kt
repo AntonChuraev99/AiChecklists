@@ -4,9 +4,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.ReminderChannel
 import com.antonchuraev.homesearchchecklist.core.common.api.TelegramLinkKnowledge
 
 /**
- * The reminder sheet's "Where all reminders go" row (spec
- * `docs/designs/telegram-channel-banner-2026-11-21/spec.md` §3). Null in [ReminderSheetState.delivery]
- * = no row, the sheet exactly as before.
+ * The reminder sheet's "Arrives on this phone" row. Null in [ReminderSheetState.delivery] = no row.
  */
 sealed interface ReminderDeliveryRowUi {
 
@@ -16,13 +14,11 @@ sealed interface ReminderDeliveryRowUi {
     /**
      * Linked and the server reports a channel.
      *
-     * @param confirmed the last value the server confirmed — the collapsed value line shows it, also
-     *   while saving.
-     * @param saving non-null while a save runs: the tapped option shows a spinner and NO option
-     *   shows a selected radio (addendum §4).
-     * @param failed the last save failed and [confirmed] was restored: the collapsed value line shows
-     *   `reminder_channel_save_failed_short`, the expanded card the error line. Cleared by the next
-     *   tap and the next sheet open.
+     * @param confirmed the last value the server confirmed — the row's title says it, also while saving.
+     * @param saving non-null while a save runs: that option is ticked and a small progress stands in
+     *   the place of "Change".
+     * @param failed the last save failed and [confirmed] was restored: a red line under the title says
+     *   so. Cleared by the next tap and the next sheet open.
      */
     data class Choice(
         val confirmed: ReminderChannel,

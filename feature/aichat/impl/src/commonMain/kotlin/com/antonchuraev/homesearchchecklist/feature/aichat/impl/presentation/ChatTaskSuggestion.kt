@@ -3,14 +3,16 @@ package com.antonchuraev.homesearchchecklist.feature.aichat.impl.presentation
 import androidx.compose.runtime.Immutable
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.titleWithoutDate
 import kotlin.time.Clock
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 
 /**
  * The draft read as a task: the card above the composer offers to add it without the AI.
  *
  * @property input the field's text this was built from; the card is stale once the field differs.
- * @property text the task, without the words of [date].
+ * @property text the task, without the words of [date] unless they may be part of its name.
  */
 @Immutable
 data class ChatTaskSuggestion(
@@ -23,6 +25,7 @@ data class ChatTaskSuggestion(
  * A date found in the draft: the words [start]..<[end] ([phrase]) mean [at].
  *
  * @property keepWords the words also belong to the task ("Plan my evening"), so they stay in its text.
+ * @property titleOf the task's name in a text that still has these words. A function, because the person types on.
  */
 @Immutable
 data class ChatTaskDate(
@@ -31,6 +34,7 @@ data class ChatTaskDate(
     val end: Int,
     val at: Long,
     val keepWords: Boolean = false,
+    val titleOf: (String) -> String,
 ) {
     internal fun isStillIn(input: String): Boolean =
         end <= input.length && input.regionMatches(start, phrase, 0, phrase.length)
@@ -49,12 +53,15 @@ class ChatTaskCapture(
      */
     internal fun dateIn(input: String): ChatTaskDate? {
         val nowMillis = now()
-        val token = dateParser.parse(input, nowMillis, TimeZone.currentSystemDefault()) ?: return null
+        val timeZone = TimeZone.currentSystemDefault()
+        val token = dateParser.parse(input, nowMillis, timeZone) ?: return null
         val at = token.reminderAt?.takeIf { token.repeatRule == null && it > nowMillis } ?: return null
         val end = phraseEnd(input, token.startIndex, token.endIndex, at, nowMillis)
         val phrase = input.substring(token.startIndex, end)
         val onlyPartOfDay = token.display is ChipDisplay.AbsoluteTime && phrase.none { it.isDigit() }
-        return ChatTaskDate(phrase, token.startIndex, end, at, keepWords = onlyPartOfDay)
+        return ChatTaskDate(phrase, token.startIndex, end, at, keepWords = onlyPartOfDay) { text ->
+            titleWithoutDate(text, token, dateParser, Instant.fromEpochMilliseconds(nowMillis), timeZone)
+        }
     }
 
     /**
@@ -88,11 +95,8 @@ internal fun chatTaskSuggestion(input: String, date: ChatTaskDate?): ChatTaskSug
     val whole = input.trim()
     if (date == null || !date.isStillIn(input)) return ChatTaskSuggestion(input, whole)
     if (date.keepWords) return ChatTaskSuggestion(input, whole, date)
-    val rest = input.removeRange(date.start, date.end).replace(Spaces, " ").replace(" ,", ",").trim(' ', ',', '.', ';', ':', '-')
-    return ChatTaskSuggestion(input, rest.ifEmpty { whole }, date)
+    return ChatTaskSuggestion(input, date.titleOf(input), date)
 }
-
-private val Spaces = Regex("\\s+")
 
 /** A word with the space before it, without the punctuation after it. */
 private val Word = Regex("\\s*[^\\s,.;!]+")

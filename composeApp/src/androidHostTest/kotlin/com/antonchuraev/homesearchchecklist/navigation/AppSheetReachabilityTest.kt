@@ -85,7 +85,7 @@ class AppSheetReachabilityTest(private val window: Window, private val sheet: Sh
     enum class Sheet(val last: String, val show: @Composable () -> Unit) {
         WidgetPromo("Not now", { WidgetPromoSheet({}, {}, {}) }),
         VoiceSpeed("Slower", { VoiceSpeedSheet(slower = false, onSelect = {}, onDismiss = {}) }),
-        Csat("Submit", { CsatBottomSheet(CsatState(showBottomSheet = true, selectedRating = CsatRating.NotGood), {}) }),
+        Csat("Send", { CsatBottomSheet(CsatState(showBottomSheet = true, selectedRating = CsatRating.NotGood), {}) }),
         // App.kt hosts it in a raw sheet; the scroll is the overlay's own.
         WidgetInstruction("Got it", { AdaptiveSheetOrDialog(onDismiss = {}, scrollable = false) { WidgetInstructionOverlay({}) } }),
         AddWidget("Got it", {

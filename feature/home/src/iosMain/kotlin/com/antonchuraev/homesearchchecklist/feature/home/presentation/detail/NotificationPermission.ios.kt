@@ -10,6 +10,7 @@ actual fun rememberNotificationPermissionRequester(
 /** No OS push permission on this platform: the ask always resolves as enabled. */
 @Composable
 actual fun rememberNotificationPermissionController(
+    openSettingsWhenBlocked: Boolean,
     onResult: (NotificationPermissionResult) -> Unit,
 ): NotificationPermissionController = NotificationPermissionController(
     nextAction = { NotificationPermissionAction.AlreadyEnabled },

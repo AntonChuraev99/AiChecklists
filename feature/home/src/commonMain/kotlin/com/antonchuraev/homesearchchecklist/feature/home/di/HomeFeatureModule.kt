@@ -18,8 +18,13 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.De
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.DeskAiWidgetApiImpl
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ai.deskAiLanguage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.HomeViewHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.fills.Fill
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.StoredHomeHintFacts
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.DayTicks
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.asSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsViewModel
@@ -40,12 +46,43 @@ import androidx.compose.runtime.snapshotFlow
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.module
+import org.koin.dsl.bind
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.MorningPlanOffer
+import com.antonchuraev.homesearchchecklist.core.common.api.TaskReminderQuestion
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeHintGroup
+import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeHintRecord
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.epochDayOf
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.TimeZone
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskItemSheetDeps
+import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
+
+/** Which tab this is; null = no tab. A list opened over Home is not one: the person is on the way back. */
+private fun AppNavRoute?.tab(): AppNavRoute? = when (this) {
+    AppNavRoute.Inbox, AppNavRoute.Projects, AppNavRoute.Calendar, AppNavRoute.Today, AppNavRoute.Overview -> this
+    else -> null
+}
+
+/** Not known yet counts too: the group is written on the first visit to Home. */
+private fun HomeHintRecord.isFirstDay(): Boolean = group == null ||
+    group == HomeHintGroup.New && groupDay == epochDayOf(kotlin.time.Clock.System.now().toEpochMilliseconds(), TimeZone.currentSystemDefault())
 
 val homeFeatureModule = module {
     single<DeskAiWidgetApi> { DeskAiWidgetApiImpl(transport = get(), logger = get()) }
+    single { DayTicks() }
     viewModelOf(::MainScreenViewModel)
-    viewModelOf(::TodayViewModel)
+    // Explicit, not viewModelOf: that one would ask Koin for the clock too.
+    viewModel {
+        TodayViewModel(
+            get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
+            get(), get(), get(), get(), get(), get(),
+            fullScreenAsk = get(),
+            dayTicks = get(),
+        )
+    }
     // v2 Inbox tab. Constructor-injected only (no runtime parameters), so viewModelOf resolves every
     // dependency (repository, use case, reminder scheduler, display prefs, navigator, analytics,
     // logger) from the aggregated appModule. Registered unconditionally: the entry is always present
@@ -66,6 +103,64 @@ val homeFeatureModule = module {
             reminderCoordinator = get(),
             homeHints = get(),
             carryOver = get<CarryOverUseCase>().asSource(),
+            captureQuestion = get(),
+            exactAlarmAsk = get(),
+            fullScreenAsk = get(),
+            computeContext = Dispatchers.Default,
+        )
+    }
+    // One per process: onboarding raises the question before Home exists, and the list, the desk and the capture dock
+    // show the same one.
+    single {
+        val navigator = get<AppNavigator>()
+        val limits = get<GetUserLimitsUseCase>()
+        CaptureQuestionHolder(
+            repository = get(),
+            coordinator = get(),
+            datastore = get(),
+            supported = get<ChecklistReminderScheduler>().supportsSystemNotifications,
+            limits = { limits().first() },
+            session = get(),
+            analytics = get(),
+            logger = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            // Home and My day both ask, each about its own capture: any change of tab ends the question. The first tab is
+            // no change, the question of the onboarding is waiting for it.
+            otherTab = snapshotFlow { (navigator.backStack.lastOrNull() as? AppNavRoute).tab() }
+                .filterNotNull().distinctUntilChanged().drop(1).map { true },
+            firstDay = get<HintsRepository>().homeHints.map { it.isFirstDay() },
+            exactAlarm = { get<ExactAlarmAsk>().afterReminderSaved() },
+            plan = MorningPlanOffer(
+                summary = get(),
+                repository = get(),
+                datastore = get(),
+                allowed = {
+                    get<ChecklistReminderScheduler>().areNotificationsEnabled() &&
+                        get<ExactAlarmAsk>().phase.value == ExactAlarmAsk.Phase.Idle
+                },
+            ),
+        )
+    } bind TaskReminderQuestion::class
+    // One per process: a time is set on many screens, the person is asked once. App.kt creates it at start, while
+    // "onboarding is not passed" still tells the first launch.
+    single {
+        val users = get<UserDataRepository>()
+        ExactAlarmAsk(
+            scheduler = get(),
+            coordinator = get(),
+            datastore = get(),
+            logger = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            firstLaunch = { !users.getUserData().isOnboardingPassed },
+        )
+    }
+    // One per process: the full-screen switch is on the list, the Inbox, the Calendar and the desk. App.kt draws its sheet.
+    single {
+        FullScreenAsk(
+            scheduler = get(),
+            datastore = get(),
+            logger = get(),
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
         )
     }
     // v2 Projects tab. Registered unconditionally for the same reason as InboxViewModel: the entry
@@ -111,6 +206,8 @@ val homeFeatureModule = module {
                     attachmentStorage = get(),
                     calendarEventLauncher = get(),
                     userLimits = get<GetUserLimitsUseCase>().invoke(),
+                    exactAlarm = { get<ExactAlarmAsk>().afterReminderSaved() },
+                    fullScreenAsk = get(),
                 ),
                 waitsForVisit = true,
                 ai = get<LanguageRepository>().let { languages ->
@@ -123,6 +220,7 @@ val homeFeatureModule = module {
                     )
                 },
                 hints = get(),
+                captureQuestion = get(),
             ),
         )
     }
@@ -140,7 +238,7 @@ val homeFeatureModule = module {
             onHome = snapshotFlow { navigator.backStack.lastOrNull() is AppNavRoute.Inbox },
         )
     }
-    viewModel { CalendarViewModel(get(), get(), get()) }
+    viewModel { CalendarViewModel(get(), get(), get(), dayTicks = get()) }
     viewModel { (checklistId: Long, currentFolderId: String?) ->
         // Last get() = the app-wide CoroutineScope (core:common:impl) — confirmFolderDelete needs a
         // scope that outlives this entry, because it pops itself before the delete is persisted.
@@ -149,6 +247,8 @@ val homeFeatureModule = module {
             notificationsBannerSession = get(),
             activationCoordinator = get(),
             reminderCoordinator = get(),
+            exactAlarmAsk = get(),
+            fullScreenAsk = get(),
         )
     }
     // One per process: session flags of the notifications-off banner. App.kt drives its

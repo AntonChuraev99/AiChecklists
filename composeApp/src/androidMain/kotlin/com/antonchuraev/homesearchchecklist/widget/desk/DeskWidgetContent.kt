@@ -1,5 +1,6 @@
 package com.antonchuraev.homesearchchecklist.widget.desk
 
+import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.drawscope.inset
@@ -153,11 +154,17 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
     val phrase = when {
         tomorrow -> context.resources.getQuantityString(R.plurals.desk_widget_things, model.pendingCount, model.pendingCount)
         onlyOverdue -> overdueText
-        model.pendingCount > 0 -> context.getString(R.string.desk_widget_phrase_left, model.pendingCount)
+        model.pendingCount > 0 -> tasksLeft(context, frame, model.pendingCount)
         model.empty == DeskTodayEmpty.AllClear -> context.getString(R.string.desk_widget_all_clear)
         else -> context.getString(R.string.desk_widget_free_day)
     }
-    val day = context.getString(if (tomorrow) R.string.desk_widget_word_tomorrow else R.string.desk_widget_word_today).takeIf { !onlyOverdue }
+    // Whose tasks the number counts; a mix of dated and undated ones has no word.
+    val day = when (model.word) {
+        DeskTodayWord.Tomorrow -> context.getString(R.string.desk_widget_word_tomorrow)
+        DeskTodayWord.Today -> context.getString(R.string.desk_widget_word_today)
+        DeskTodayWord.NoDate -> context.getString(R.string.desk_widget_word_no_date)
+        null -> null
+    }.takeIf { !onlyOverdue }
     val chip = overdueText.takeIf { model.overdueCount > 0 && !onlyOverdue }
     val dayStart = dayStartMillis(now, zone)
     val doneToday = if (model.closed) context.getString(R.string.desk_widget_done_today, model.doneToday) else null
@@ -176,7 +183,9 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         DeskWidgetRow(task.item.text, meta, toggleAction(context, task, DeskTileKind.Today), openChecklist(task.checklistId), large, late, time?.takeIf { narrow }?.let { frame.rowDateSp(it, large) }, liveTick(context, task, DeskTileKind.Today, fillId = null))
     }
     val nextTime = model.next?.dueAtMillis?.takeIf { model.overdueRowCount == 0 }?.let { timeLabel(context, it) }
-    val open = openDestination(context, DeskWidgetIntents.Destination.Today)
+    // Only tasks without a date are left: "Today" would show none of them.
+    val destination = if (model.word == DeskTodayWord.NoDate) DeskWidgetIntents.Destination.Inbox else DeskWidgetIntents.Destination.Today
+    val open = openDestination(context, destination)
     val arc: @Composable (Float, Float, GlanceModifier) -> Unit = { w, h, modifier ->
         Drawn(w, h, listOf(sky, model.dayMarks, model.tomorrowMarks, model.closed, zone, now), modifier, description = ahead) {
             // An overdue ring sits on the horizon and reaches under it.
@@ -269,7 +278,7 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         else -> Field(colors, open, horizontal = 8.dp, top = 8.dp) {
             val dayDp = if (tomorrow && day != null) frame.line(12.5f) else 0f
             val arcDp = if (chip != null) frame.line(12f) + 10f else 48f + dayDp
-            val headDp = if (narrow) frame.line(26f) + arcDp else 44f
+            val headDp = if (narrow) frame.line(26f) + arcDp else TODAY_HEAD_DP
             if (narrow) {
                 val head = GlanceModifier.padding(horizontal = 6.dp)
                 Phrase(frame, phrase, frame.widthDp - 28f, 26f, head)
@@ -280,7 +289,8 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
                     arc(frame.widthDp - 24f, 42f, GlanceModifier.fillMaxWidth().height(48.dp).padding(bottom = 6.dp))
                 }
             } else {
-                TodayHeader(frame, colors, phrase, day, chip, arc, dayMatters = tomorrow)
+                // Things without a date have no place on the arc: it gives way to the words that say so.
+                TodayHeader(frame, colors, phrase, day, chip, arc, dayMatters = tomorrow || model.word == DeskTodayWord.NoDate)
             }
             // On two columns a title needs its second line.
             val rowDp = (if (large) deskTwoLineRowDp(frame.fontScale, ROW_TITLE_LARGE_SP, ROW_META_LARGE_SP) else deskTwoLineRowDp(frame.fontScale)) + if (narrow) frame.line(ROW_TITLE_SP) * 0.75f else 0f
@@ -293,6 +303,23 @@ private fun TodayTile(tasks: List<DeskTask>, now: Long) {
         }
     }
 }
+
+/** "2 tasks left" where it stands whole in large letters next to what takes [beside] dp, else the short "2 left". */
+internal fun tasksLeft(context: Context, frame: DeskWidgetFrame, count: Int, beside: Float = frame.besideTodayDp()): String {
+    val long = context.resources.getQuantityString(R.plurals.desk_widget_phrase_left_tasks, count, count)
+    return long.takeIf { frame.fits(it, TASKS_LEFT_SP, frame.widthDp - 28f - beside) }
+        ?: context.getString(R.string.desk_widget_phrase_left, count)
+}
+
+/** The arc of the Today tile, or the rest of its only line. */
+private fun DeskWidgetFrame.besideTodayDp(): Float = when {
+    height == DeskWidgetHeight.Line -> if (width == DeskWidgetWidth.Wide) 200f else widthDp
+    width == DeskWidgetWidth.Wide -> 120f
+    width == DeskWidgetWidth.Narrow -> 0f
+    else -> 80f
+}
+
+private const val TASKS_LEFT_SP = 22f
 
 /** Two lines of one text in lines: the font padding between them is not there. */
 private const val TWO_LINES = 1.88f
@@ -344,12 +371,12 @@ private fun TodayHeader(
     val textWidth = inner - arcWidth - 8f
     val sp = frame.phraseSp(phrase, textWidth, phraseMax)
     val rest = textWidth - frame.width(phrase, sp) - 6f
-    Row(modifier = GlanceModifier.fillMaxWidth().height(44.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = GlanceModifier.fillMaxWidth().height(TODAY_HEAD_DP.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(modifier = GlanceModifier.defaultWeight(), verticalAlignment = Alignment.CenterVertically) {
             Label(phrase, sp, AppTilePalette.Ink, weight = FontWeight.Bold)
-            // A word that does not fit whole is dropped, not cut.
+            // A word that does not fit whole stands in the smaller letters or is dropped, not cut.
             val beside = chip?.let { frame.chip(it, rest) }
-            val said = day?.takeIf { chip == null }?.let { if (dayMatters) frame.fitSp(it, rest, daySp) else daySp.takeIf { sp -> frame.fits(it, sp, rest) } }
+            val said = day?.takeIf { chip == null }?.let { if (dayMatters) frame.fitSp(it, rest, daySp) else listOf(daySp, 12.5f).firstOrNull { sp -> frame.fits(it, sp, rest) } }
             when {
                 beside != null -> {
                     Spacer(GlanceModifier.width(6.dp))

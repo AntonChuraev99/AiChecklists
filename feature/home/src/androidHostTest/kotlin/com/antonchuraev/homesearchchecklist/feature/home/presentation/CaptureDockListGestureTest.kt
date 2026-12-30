@@ -36,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentOpener
 import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockBodyTag
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarContentTag
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.CalendarScreen
@@ -336,7 +337,7 @@ class CaptureDockListGestureTest {
             AppTheme {
                 CalendarScreen(
                     todayState = TodayScreenState.Success(
-                        dateLabel = "Thursday, Dec 10",
+                        epochDay = kotlinx.datetime.LocalDate(2026, 12, 10).toEpochDays(),
                         pastDue = emptyList(),
                         today = (1..TaskCount).map { n ->
                             val name = "Reminder ${n.toString().padStart(2, '0')}"
@@ -555,13 +556,15 @@ class CaptureDockListGestureTest {
     /**
      * Bottom of an Inbox task row, whose semantics are NOT merged into one row node: rows are uniform
      * and single-line with the text vertically centred, so `centre(text) + pitch / 2`, where the pitch
-     * is the distance from [previous]'s text to [text]'s.
+     * is the distance from [previous]'s text to [text]'s. The last row also carries the card's own air
+     * below it ([AppDensity.GroupEdgePadding]): the item ends where the card does, not where the row does.
      */
     private fun centredRowBottom(text: String, previous: String): Float? {
         val last = composeTestRule.onAllNodes(hasText(text), useUnmergedTree = true)
             .fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: return null
         val prevTop = topOf(previous) ?: return null
-        return last.center.y + (last.top - prevTop) / 2f
+        val cardEdge = with(composeTestRule.density) { AppDensity.GroupEdgePadding.toPx() }
+        return last.center.y + (last.top - prevTop) / 2f + cardEdge
     }
 
     /** Dispatches a [navPx]-tall navigation-bar inset to the window; returns it. */
@@ -663,8 +666,8 @@ private const val SnackText = "Task added"
 /** A docked keyboard's height, roughly Gboard's on the owner's Pixel 9. */
 private const val KeyboardDp = 300f
 
-/** The v2 shell's Compact plate (Ask pill band + bottom bar), which leaves while the dock is up. */
-private val shellPlate = 144.dp
+/** `V2ShellMetrics.PlateHeight` (action row + tabs), which leaves while the dock is up. */
+private val shellPlate = 126.dp
 
 /** The owner's Pixel 9: 375 × 843dp at 460dpi. */
 private const val OwnerPixel9 = "w375dp-h843dp-normal-notlong-notround-any-460dpi-keyshidden-nonav"

@@ -69,19 +69,26 @@ fun decideHomeHint(input: HomeHintInput): HomeHintId? = with(input) {
 /** The user's hints in their order; none before the group is known, on a new user's first day and after two ×. */
 fun homeHintOrder(record: HomeHintRecord, today: Long): List<HomeHintId> = when {
     record.dismissStreak >= HOME_HINT_MAX_DISMISS_STREAK -> emptyList()
-    record.group == HomeHintGroup.New && today > (record.groupDay ?: today) -> listOf(HomeHintId.Add, HomeHintId.Phone, HomeHintId.Switch)
-    record.group == HomeHintGroup.LongTime -> listOf(HomeHintId.Switch, HomeHintId.Phone, HomeHintId.Add)
+    // No hint about the views for a new user: the desk says it with its "All tasks as a list" line.
+    record.group == HomeHintGroup.New && today > (record.groupDay ?: today) -> listOf(HomeHintId.Add, HomeHintId.Phone)
+    record.group == HomeHintGroup.LongTime -> 
+        listOf(HomeHintId.Cloud, HomeHintId.Switch, HomeHintId.Phone, HomeHintId.Add)
     else -> emptyList()
 }
 
+/** The cloud is news of one update: said once. */
+private val HomeHintId.maxDays: Int get() = if (this == HomeHintId.Cloud) 1 else HOME_HINT_MAX_DAYS
+
 /** Never again: done, closed, or seen on enough days. */
 fun HomeHintRecord.isOver(id: HomeHintId): Boolean =
-    id.key in done || id.key in closed || daysOf(id.key).size >= HOME_HINT_MAX_DAYS
+    id.key in done || id.key in closed || daysOf(id.key).size >= id.maxDays
 
 /** False = skipped now, without being counted; the next one in the order takes its place. */
 private fun HomeHintInput.makesSense(id: HomeHintId): Boolean = when (id) {
     HomeHintId.Switch -> view == if (record.group == HomeHintGroup.New) HomeView.Desk else HomeView.Inbox
     HomeHintId.Add -> view == HomeView.Desk && freeList
+    // The plate with the cloud stands under both views.
+    HomeHintId.Cloud -> true
     // Its own first show takes the offer, so with a day behind it the offer is its own.
     HomeHintId.Phone -> view == HomeView.Desk && canPinToday && (!widgetOfferTaken || record.daysOf(id.key).isNotEmpty())
 }

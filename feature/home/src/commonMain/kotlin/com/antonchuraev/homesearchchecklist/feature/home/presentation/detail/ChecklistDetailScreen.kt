@@ -1,300 +1,298 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.detail
 
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import aichecklists.core.designsystem.generated.resources.*
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.chat_dispatch_completed_items_removed
+import aichecklists.core.designsystem.generated.resources.chat_dispatch_no_completed_items
+import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
+import aichecklists.core.designsystem.generated.resources.project_done_count
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.AnchoredDraggableState
+import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
-import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.ChecklistRtl
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Link
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
-import androidx.compose.material3.rememberSwipeToDismissBoxState
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Note
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.AttachFile
-import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.ChecklistRtl
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.material.icons.outlined.WbTwilight
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.border
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material.icons.filled.DragIndicator
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.layout
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.zIndex
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
-import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
-import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
-import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetDueActions
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.isReminderMissed
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.rememberEditModeWiggle
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureActionRow
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
-import kotlin.math.roundToInt
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.Tab
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonDestructive
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
-import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.FillOptionsSheet
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiChecklistAction
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.animateTo
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockAnchor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockFullExpandState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiGlassChatDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.rememberDockFullExpandState
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiAttachButton
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiChecklistPromptChips
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatDockItemCreateOverride
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipRow
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipStyle
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiItemCreatePromptChips
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCardDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppItemMetaChip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLinearProgressIndicator
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppRoundCheckbox
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureChipStrip
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
+import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureVoice
 import com.antonchuraev.homesearchchecklist.desingsystem.components.EmptyState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
+import com.antonchuraev.homesearchchecklist.desingsystem.components.ProjectLookSheet
+import com.antonchuraev.homesearchchecklist.desingsystem.components.QuickCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.TokenChipPreview
+import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.ChatDockItemCreateOverride
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockAnchor
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.DockFullExpandState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.FillOptionsSheet
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiChecklistAction
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiGlassChatDock
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiPromptChips
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiSelectableChipStyle
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiChecklistPromptChips
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiDockColor
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.gistiItemCreatePromptChips
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.rememberDockFullExpandState
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupEdgePadding
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
+import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
+import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDensity
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTextStyles
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.util.asWholeUrl
 import com.antonchuraev.homesearchchecklist.desingsystem.util.displayDomain
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.GistiColors
 import com.antonchuraev.homesearchchecklist.desingsystem.util.rememberLinkifiedText
-import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabelStyle
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.displayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dueLabelSpec
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.containsRepeat
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
-import com.antonchuraev.homesearchchecklist.desingsystem.components.TokenChipPreview
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.WeeklyChecklistDetailContent
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetState
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
-import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.buildRepeatSummary
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.formatReminderDateTime
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.rememberReminderDelivery
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.withDelivery
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
-import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.notif_granted_snackbar
-import aichecklists.core.designsystem.generated.resources.*
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.containsRepeat
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.smartadd.resolveChipLabel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AllDoneCard
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.CompletedFold
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.GroupedRowText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InlineStar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InlineStarRoom
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowAttachments
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.WordCutText
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberRowTextAnchor
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rowSpeech
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.taskWhen
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureCloud
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureDictationSurface
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureGistiSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureStar
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureWhenChips
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.TaskDraft
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.rememberCaptureDictation
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.smartAddHighlightRange
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.MoveToDayBottomSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.weekly.WeeklyChecklistDetailContent
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.LocalReminderAskShown
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.AskGistiRequest
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheet
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemDetailsSheetRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetDueActions
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.TaskSheetIcons
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.isReminderMissed
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.rememberEditModeWiggle
+import com.antonchuraev.homesearchchecklist.feature.paywall.domain.gate.AttachmentLimitGate
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.launch
+import kotlinx.datetime.*
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
-import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
-import kotlin.time.Clock
-import kotlin.time.Instant
-import kotlinx.coroutines.launch
-import kotlinx.datetime.*
-import sh.calvin.reorderable.ReorderableItem
-import sh.calvin.reorderable.rememberReorderableLazyListState
-import androidx.compose.ui.platform.testTag
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockOverlay
-import com.antonchuraev.homesearchchecklist.desingsystem.components.CaptureDockScrim
-import com.antonchuraev.homesearchchecklist.desingsystem.components.aboveCaptureDock
-import com.antonchuraev.homesearchchecklist.desingsystem.components.detectCaptureDockDismissTap
-import com.antonchuraev.homesearchchecklist.desingsystem.components.rememberDockReservePadding
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.projectStartTapped
-import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+import kotlin.math.roundToInt
+import kotlin.time.Clock
+import kotlin.time.Instant
 
 /** Gap between the blocks of the v2 (redesign B) Standard list: header card → groups → Ask row. */
 private val DetailGroupGap = 12.dp
@@ -306,6 +304,8 @@ internal const val DetailContentTag = "detail_content"
 fun ChecklistDetailScreen(
     checklistId: Long,
     focusItemId: String? = null,
+    /** Come with the reminder sheet of the project open: "Remind" in the project sheet of the Inbox tab. */
+    openReminder: Boolean = false,
     /**
      * Folder drill-down level: id of the FOLDER node whose children are shown. null = checklist root.
      * Forwarded from the [com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavRoute.ChecklistDetail]
@@ -381,12 +381,10 @@ fun ChecklistDetailScreen(
     val analyticsTracker: AnalyticsTracker = koinInject()
     LaunchedEffect(Unit) { analyticsTracker.screenView(AnalyticsScreens.CHECKLIST_DETAIL) }
 
-    // Detect return from exact alarm settings
     // Notifications state is re-read on every resume (the user may come back from settings, or the
     // system dialog just closed) — never cached. This controller only answers nextAction().
     val statusPermission = rememberNotificationPermissionController { }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.handleReturnedFromSettings()
         viewModel.sendIntent(
             ChecklistDetailIntent.OnNotificationsStatusCheck(
                 settingsRequired = statusPermission.nextAction() == NotificationPermissionAction.Settings,
@@ -403,6 +401,13 @@ fun ChecklistDetailScreen(
             onDelete = { viewModel.sendIntent(ChecklistDetailIntent.OnDeleteCorruptedChecklist) },
         )
         is ChecklistDetailState.Content -> {
+            var reminderAsked by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(openReminder) {
+                if (openReminder && !reminderAsked) {
+                    reminderAsked = true
+                    viewModel.sendIntent(ChecklistDetailIntent.OnReminderClick)
+                }
+            }
             // Display name, not the stored one: the chat shows it as the list it is talking about.
             val checklistTitle = currentState.checklist.displayName()
             ChecklistDetailContent(
@@ -446,6 +451,17 @@ fun ChecklistDetailScreen(
                         )
                     }
                 },
+                captureVoice = { snackbars, open ->
+                    rememberCaptureDictation(
+                        surface = CaptureDictationSurface.DETAIL,
+                        open = open,
+                        listId = currentState.checklist.id,
+                        listName = checklistTitle,
+                        draft = currentState.pendingItemInput,
+                        onText = { viewModel.sendIntent(ChecklistDetailIntent.OnItemInputChanged(it)) },
+                        snackbars = snackbars,
+                    )
+                },
             )
         }
     }
@@ -474,6 +490,7 @@ fun ChecklistDetailContent(
     onCallClick: (() -> Unit)? = null,
     projectStart: ProjectStartActions? = null,
     onAskGisti: ((String) -> Unit)? = null,
+    captureVoice: CaptureVoice? = null,
 ) {
     ChecklistDetailContent(
         state = state,
@@ -487,6 +504,7 @@ fun ChecklistDetailContent(
         onCallClick = onCallClick,
         projectStart = projectStart,
         onAskGisti = onAskGisti,
+        captureVoice = captureVoice?.let { { _, _ -> it } },
     )
 }
 
@@ -640,6 +658,8 @@ private fun ChecklistDetailContent(
     onCallClick: (() -> Unit)? = null,
     projectStart: ProjectStartActions? = null,
     onAskGisti: ((String) -> Unit)? = null,
+    /** Dictation of the open dock, reporting to this screen's snackbar; null = no microphone. */
+    captureVoice: (@Composable (SnackbarHostState, open: Boolean) -> CaptureVoice?)? = null,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     // The name every title slot below prints. The system Inbox opens here like any checklist, and
@@ -753,12 +773,12 @@ private fun ChecklistDetailContent(
     // (whitespace-only edits don't dismiss — they haven't changed the parser-visible content).
     val smartAddHintTriggerInput = remember { mutableStateOf<String?>(null) }
 
-    // Snackbar message from ViewModel (exact alarm, Smart Add hints, and attachment feedback)
-    val exactGrantedMessage = stringResource(Res.string.reminder_exact_alarm_granted)
-    val exactDeniedMessage = stringResource(Res.string.reminder_exact_alarm_denied)
+    // Snackbar message from ViewModel (Smart Add hints, and attachment feedback)
     val smartAddHintAddText = stringResource(Res.string.smart_add_hint_add_item_text)
     val smartAddHintAddTime = stringResource(Res.string.smart_add_hint_add_time)
-    val attachmentPremiumLimitMsg = stringResource(Res.string.attachment_premium_limit_reached_snackbar)
+    val freeAttachmentLimit = state.userLimits?.maxAttachmentsPerItem ?: AttachmentLimitGate.FALLBACK_FREE_LIMIT
+    val attachmentPremiumLimitMsg =
+        pluralStringResource(Res.plurals.attachment_premium_limit_reached_snackbar, freeAttachmentLimit, freeAttachmentLimit)
     val attachmentLoadErrorMsg = stringResource(Res.string.attachment_load_error)
     val attachmentTooLargeMsg = stringResource(Res.string.attachment_size_too_large_snackbar)
     val attachmentDeletedMsg = stringResource(Res.string.attachment_deleted_snackbar)
@@ -768,6 +788,7 @@ private fun ChecklistDetailContent(
     val notificationsOnMsg = stringResource(Res.string.notif_granted_snackbar)
     val projectLookFailedMsg = stringResource(Res.string.project_look_failed)
     val itemUpdateFailedMsg = stringResource(Res.string.inbox_task_update_failed)
+    val nothingToDeleteMsg = stringResource(Res.string.chat_dispatch_no_completed_items, checklistTitle)
     val reminderInPastMsg = stringResource(Res.string.inbox_reminder_time_in_past)
     val reminderPermissionDeniedMsg = stringResource(Res.string.inbox_reminder_permission_denied)
     LaunchedEffect(state.snackbarMessage) {
@@ -775,8 +796,6 @@ private fun ChecklistDetailContent(
         val isSmartAddHint = message == ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TEXT ||
             message == ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TIME
         val text = when (message) {
-            ChecklistDetailViewModel.SNACKBAR_EXACT_GRANTED -> exactGrantedMessage
-            ChecklistDetailViewModel.SNACKBAR_EXACT_DENIED -> exactDeniedMessage
             ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TEXT -> smartAddHintAddText
             ChecklistDetailViewModel.SNACKBAR_SMART_ADD_HINT_ADD_TIME -> smartAddHintAddTime
             ChecklistDetailViewModel.SNACKBAR_ATTACHMENT_PREMIUM_LIMIT -> attachmentPremiumLimitMsg
@@ -789,6 +808,7 @@ private fun ChecklistDetailContent(
             ChecklistDetailViewModel.SNACKBAR_NOTIFICATIONS_ON -> notificationsOnMsg
             ChecklistDetailViewModel.SNACKBAR_PROJECT_LOOK_FAILED -> projectLookFailedMsg
             ChecklistDetailViewModel.SNACKBAR_ITEM_UPDATE_FAILED -> itemUpdateFailedMsg
+            ChecklistDetailViewModel.SNACKBAR_NOTHING_TO_DELETE -> nothingToDeleteMsg
             ChecklistDetailViewModel.SNACKBAR_REMINDER_PERMISSION_DENIED -> reminderPermissionDeniedMsg
             ChecklistDetailViewModel.SNACKBAR_REMINDER_IN_PAST -> reminderInPastMsg
             else -> message
@@ -829,6 +849,22 @@ private fun ChecklistDetailContent(
         if (result == SnackbarResult.ActionPerformed) {
             onIntent(ChecklistDetailIntent.OnUndoDeleteItem)
         }
+    }
+
+    LaunchedEffect(state.pendingUndoCompleted) {
+        val removed = state.pendingUndoCompleted ?: return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = getString(Res.string.chat_dispatch_completed_items_removed, removed.count.toString(), checklistTitle),
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Long,
+        )
+        onIntent(
+            if (result == SnackbarResult.ActionPerformed) {
+                ChecklistDetailIntent.OnUndoDeleteCompleted
+            } else {
+                ChecklistDetailIntent.OnUndoCompletedDismissed
+            },
+        )
     }
 
     // ── Attachment: FilePicker launchers ────────────────────────────────────────
@@ -968,8 +1004,11 @@ private fun ChecklistDetailContent(
     // One-shot guard: scroll happens only once per screen entry, not on every
     // recomposition or back-stack restore. rememberSaveable survives configuration change.
     var didFocusScroll by rememberSaveable { mutableStateOf(false) }
-    // Completed rows of the Standard list. A deeplink to one of them opens the group first.
-    var completedExpanded by rememberSaveable { mutableStateOf(true) }
+    // Completed rows of the Standard list. v2 folds them while something is open; a deeplink to one of them
+    // opens the group first.
+    var completedExpanded by rememberSaveable {
+        mutableStateOf(!v2Standard || state.defaultFill?.items.orEmpty().all { it.checked })
+    }
 
     // Fade out the highlight after 1 s
     LaunchedEffect(highlightedItemId) {
@@ -1159,15 +1198,25 @@ private fun ChecklistDetailContent(
     // does not restart the gesture.
     val latestDismissPlate by rememberUpdatedState(dismissPlate)
 
-    // "Ask Gisti about this list": seed the chat with THIS checklist, then open it. An empty project
-    // offers the same door as "Let Gisti write the list", so not twice.
-    val emptyStartAsksGisti = isLevelEmpty && state.currentFolderTitle == null && projectStart?.onAskGisti != null
-    val askAboutList: (() -> Unit)? = (onOpenChat ?: onCloudClick)?.takeUnless { emptyStartAsksGisti }?.let { open ->
+    // The plate's cloud, "Ask Gisti about this list": seed the chat with THIS checklist, then open it.
+    val askAboutList: (() -> Unit)? = (onCloudClick ?: onOpenChat)?.let { open ->
         {
             onOpenChatSheet?.invoke()
             open()
         }
     }
+
+    val voice = captureVoice?.invoke(snackbarHostState, plateOpen)
+
+    val askGisti: (() -> Unit)? = onAskGisti?.let { ask ->
+        {
+            dismissPlate()
+            ask(state.pendingItemInput.trim())
+        }
+    }
+    // The cloud's sheet; it belongs to the open plate and closes with it.
+    var gistiSheetOpen by rememberSaveable { mutableStateOf(false) }
+    if (!plateOpen && gistiSheetOpen) SideEffect { gistiSheetOpen = false }
 
     // Root Box wraps the AppScaffold so the top-bar scrim can be a sibling ABOVE the scaffold chrome.
     // Bottom sheets / dialogs stay OUTSIDE this Box (below) so they are never dimmed and float on top.
@@ -1184,12 +1233,12 @@ private fun ChecklistDetailContent(
                     state = state,
                     title = checklistTitle,
                     onIntent = onIntent,
-                    onAskGisti = onAskGisti?.let { ask ->
-                        {
-                            dismissPlate()
-                            ask(state.pendingItemInput.trim())
-                        }
-                    },
+                    // An empty field: the chat opens at once, nothing is sent. With a text a circle without
+                    // words must not send a paid request, so the sheet names it first.
+                    onCloud = askGisti?.let { ask -> { if (state.pendingItemInput.isBlank()) ask() else gistiSheetOpen = true } },
+                    sheetOpen = gistiSheetOpen || state.itemCreateRepeatSheetOpen ||
+                        (state.showCustomPicker && state.customPickerForItemCreate),
+                    voice = voice,
                 )
             }
         }
@@ -1238,7 +1287,6 @@ private fun ChecklistDetailContent(
         bottomBar = {
             if (showPlate) {
                 DetailBottomPlate(
-                    listName = state.currentFolderTitle ?: checklistTitle,
                     onAsk = askAboutList,
                     onAdd = openPlate,
                     onMicClick = onMicClick,
@@ -1295,12 +1343,7 @@ private fun ChecklistDetailContent(
                     )
                 }
             } else if (v2Standard) {
-                DetailActions(
-                    hasSchedule = state.checklist.reminderAt != null || state.checklist.repeatRule != null,
-                    onShare = { onIntent(ChecklistDetailIntent.OnShareClick) },
-                    onReminder = { onIntent(ChecklistDetailIntent.OnReminderClick) },
-                    onMore = { onIntent(ChecklistDetailIntent.OnOverflowMenuClick) },
-                )
+                DetailActions(onMore = { onIntent(ChecklistDetailIntent.OnOverflowMenuClick) })
             } else {
                 // Normal mode: regular toolbar actions.
                 // Visual order right→left (as the user reads the bar): settings · notifications ·
@@ -1594,8 +1637,6 @@ private fun ChecklistDetailContent(
                 mutableStateOf(sourceNodes)
             }
 
-            val card = DetailCard(localNodes.size, completedItems.size, completedExpanded)
-
             val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
                 // Offset = number of LazyColumn items BEFORE the reorderable list: ProgressHeader (1)
                 // + optional ViewAllFillsCard. Folders now live IN the reorderable list, so they no
@@ -1629,7 +1670,7 @@ private fun ChecklistDetailContent(
                     // the plate body (platePageReservePx) — an imePadding here would count the
                     // keyboard a second time.
                     .then(if (v2Standard) Modifier else Modifier.imePadding())
-                    .adaptiveContentWidth()
+                    .then(if (v2Standard) Modifier.plateContentWidth() else Modifier.adaptiveContentWidth())
                     .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
                 // v2 Standard: rows of one group touch (the group draws its own dividers); the gaps
                 // between blocks are explicit paddings.
@@ -1677,7 +1718,13 @@ private fun ChecklistDetailContent(
                                 emoji = if (look != null) look.emoji else state.checklist.emoji,
                                 done = checkedCount,
                                 total = totalCount,
+                                reminder = if (inFolder) {
+                                    emptyList()
+                                } else {
+                                    state.checklist.reminderForms(currentTimeMillis())
+                                },
                                 onMarkClick = { onIntent(ChecklistDetailIntent.OnProjectLookClick) }.takeUnless { inFolder },
+                                onReminderClick = { onIntent(ChecklistDetailIntent.OnReminderClick) },
                                 onTitleBottomChanged = { headerTitleBottomPx = it },
                             )
                         }
@@ -1707,7 +1754,14 @@ private fun ChecklistDetailContent(
                                 enter = fadeIn() + expandVertically(),
                                 exit = fadeOut() + shrinkVertically(),
                             ) {
-                                CompletionBanner()
+                                if (v2Standard) {
+                                    AllDoneCard(
+                                        caption = stringResource(Res.string.project_done_count, checkedCount),
+                                        modifier = Modifier.testTag("detail_all_done"),
+                                    )
+                                } else {
+                                    CompletionBanner()
+                                }
                             }
                             if (isLevelEmpty && v2Standard) {
                                 ProjectEmptyStart(
@@ -1771,7 +1825,7 @@ private fun ChecklistDetailContent(
                         key = node.reorderId,
                         enabled = isEditMode,
                     ) { isDragging ->
-                        // v2 Standard: each row paints its own segment of ONE grouped container
+                        // v2 Standard: each open row paints its own segment of ONE light card
                         // (re-segmented live from localNodes order while a row is dragged). The
                         // dragged row lifts out as a single 16dp card with a 2dp primary ring.
                         val segment = when {
@@ -1781,7 +1835,10 @@ private fun ChecklistDetailContent(
                                 .background(AppSurface.card(), MaterialTheme.shapes.medium)
                                 .border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
                                 .clip(MaterialTheme.shapes.medium)
-                            else -> Modifier.groupSegment(groupPositionOf(index, card.size))
+                            else -> {
+                                val position = groupPositionOf(index, localNodes.size)
+                                Modifier.groupSegment(position).groupEdgePadding(position)
+                            }
                         }
                         val rowContainer = if (v2Standard) RowContainer.Grouped else RowContainer.Card
                         when (node) {
@@ -1866,12 +1923,11 @@ private fun ChecklistDetailContent(
                 if (state.separateCompleted && completedItems.isNotEmpty()) {
                     item(key = "completed_header", contentType = "completed_header") {
                         CompletedSectionHeader(
-                            // Moves with the rows around it: they are one card.
-                            modifier = if (v2Standard) Modifier.animateItem() else Modifier,
+                            // Moves with the rows around it, clear of the card above.
+                            modifier = if (v2Standard) Modifier.animateItem().padding(top = AppDimens.SpacingSm) else Modifier,
                             completedCount = completedItems.size,
                             expanded = completedExpanded,
-                            // v2 Standard: a quiet row of the same card.
-                            groupPosition = groupPositionOf(card.toggleIndex, card.size).takeIf { v2Standard },
+                            quiet = v2Standard,
                             onToggle = {
                                 val newExpanded = !completedExpanded
                                 completedExpanded = newExpanded
@@ -1898,12 +1954,14 @@ private fun ChecklistDetailContent(
                                     hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onIntent(ChecklistDetailIntent.OnSwipeDeleteItem(item.id))
                                 },
-                                // v2 Standard: the same card goes on; fade + place on expand /
-                                // collapse / check.
+                                // v2 Standard: done rows have their own card, under the card of what is
+                                // left; fade + place on expand / collapse / check.
                                 modifier = if (v2Standard) {
+                                    val position = groupPositionOf(index, completedItems.size)
                                     Modifier
                                         .animateItem()
-                                        .groupSegment(groupPositionOf(card.completedIndex(index), card.size))
+                                        .groupSegment(position)
+                                        .groupEdgePadding(position)
                                 } else {
                                     Modifier
                                 },
@@ -2143,7 +2201,7 @@ private fun ChecklistDetailContent(
         state.defaultFill?.items?.firstOrNull { it.id == id }
     }
     // A surface raised from the task sheet replaces it, so two sheets never stack; closing it returns here.
-    val coveredByOwnSurface = state.showCustomPicker || state.showNotificationPermissionSheet || state.showExactAlarmSheet
+    val coveredByOwnSurface = state.showCustomPicker || state.showNotificationPermissionSheet || LocalReminderAskShown.current
     if (detailsItem != null && !coveredByOwnSurface) {
         val isEditingThisItem = state.editingItemTextFor == detailsItem.id
         ItemDetailsSheet(
@@ -2181,6 +2239,7 @@ private fun ChecklistDetailContent(
                 onRepeatClick = { onIntent(ChecklistDetailIntent.OnItemRepeatClick(detailsItem.id)) },
                 onAlarmChange = { enabled -> onIntent(ChecklistDetailIntent.OnItemAlarmChange(detailsItem.id, enabled)) },
             ),
+            pausedSeries = state.pausedSeries,
         )
     }
 
@@ -2340,7 +2399,6 @@ private fun ChecklistDetailContent(
                 activeTab = state.activeReminderTab,
                 currentReminder = state.checklist.reminderAt,
                 currentRepeatRule = state.checklist.repeatRule,
-                repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.reminderSheetLocked },
@@ -2352,7 +2410,6 @@ private fun ChecklistDetailContent(
                 onPresetSelected = { onIntent(ChecklistDetailIntent.OnReminderPresetSelected(it)) },
                 onCustomDateRequested = { onIntent(ChecklistDetailIntent.OnCustomDateRequested) },
                 onRemoveReminder = { onIntent(ChecklistDetailIntent.OnRemoveReminder) },
-                onRepeatTypeSelected = { onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(ChecklistDetailIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(ChecklistDetailIntent.OnWeekDayToggled(it)) },
@@ -2367,7 +2424,8 @@ private fun ChecklistDetailContent(
                 onDismiss = { onIntent(ChecklistDetailIntent.OnDismissReminderUI) },
                 onUpgradeClick = { onIntent(ChecklistDetailIntent.OnReminderUpgradeClick) },
                 onFullScreenToggled = { onIntent(ChecklistDetailIntent.OnChecklistReminderFullScreenToggled(it)) },
-            ).withDelivery(delivery)
+            ).withDelivery(delivery),
+            covered = LocalReminderAskShown.current,
         )
     }
 
@@ -2385,7 +2443,6 @@ private fun ChecklistDetailContent(
                 // Intentionally no fallback to raw enum name (e.g. "DAILY"):
                 // prefer hiding CurrentRepeatCard entirely over showing meaningless
                 // text. The card has a `summary != null` guard.
-                repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.itemReminderSheetLocked },
@@ -2407,7 +2464,6 @@ private fun ChecklistDetailContent(
                         onIntent(ChecklistDetailIntent.OnRemoveItemReminder(itemReminderItem.id))
                     }
                 },
-                onRepeatTypeSelected = { onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(ChecklistDetailIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(ChecklistDetailIntent.OnWeekDayToggled(it)) },
@@ -2422,7 +2478,7 @@ private fun ChecklistDetailContent(
                         val rule = config.toRule()
                         val timeMinutes = config.timeHour * 60 + config.timeMinute
                         onIntent(ChecklistDetailIntent.OnSaveItemReminder(
-                            itemReminderItem.id, null, rule, timeMinutes, state.itemReminderFullScreen
+                            itemReminderItem.id, null, rule, timeMinutes, state.itemReminderFullScreen, config.startAt
                         ))
                     }
                 },
@@ -2439,11 +2495,22 @@ private fun ChecklistDetailContent(
                 onFullScreenToggled = { onIntent(ChecklistDetailIntent.OnItemReminderFullScreenToggled(it)) },
                 onDismiss = { onIntent(ChecklistDetailIntent.OnDismissItemReminderSheet) },
                 onUpgradeClick = { onIntent(ChecklistDetailIntent.OnItemReminderUpgradeClick) },
-            ).withDelivery(delivery)
+            ).withDelivery(delivery),
+            covered = LocalReminderAskShown.current,
         )
     }
 
-    // Item-create repeat / reminder sheet (opened by the "🔁 Repeat" chip in item-create mode).
+    if (gistiSheetOpen && plateOpen && askGisti != null) {
+        CaptureGistiSheet(aboutText = true, onAskGisti = askGisti, onSource = null, onDismiss = { gistiSheetOpen = false })
+    }
+
+    // The plate says "when" in one pill, as the Inbox does: a date takes the place of a repeat and the other
+    // way round, or the one out of sight would still ring. The classic chips show both and keep both.
+    val replaceItemCreateRepeat = {
+        if (plateOpen && state.itemCreateRepeat != null) onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved)
+    }
+
+    // Item-create repeat / reminder sheet (opened by the calendar of the v2 dock and by the classic "🔁 Repeat" chip).
     // Reuses the shared ReminderSheet; Save stages the repeat onto the item-create chip state instead
     // of persisting to an existing item. The ONCE tab stays functional (one-shot reminder for the new
     // item) so neither tab is dead.
@@ -2454,17 +2521,18 @@ private fun ChecklistDetailContent(
                 activeTab = state.activeReminderTab,
                 currentReminder = state.itemCreateReminderAt,
                 currentRepeatRule = state.itemCreateRepeat?.toRule(),
-                repeatRuleSummary = state.repeatRuleSummary,
                 pendingRepeatConfig = state.pendingRepeatConfig,
                 showEndConditionPicker = state.showEndConditionPicker,
                 lockedAtLimit = state.freeReminderLimit.takeIf { state.itemCreateRepeatSheetLocked },
             ).withDelivery(delivery),
             callbacks = ReminderSheetCallbacks(
                 onTabSelected = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(it)) },
-                onPresetSelected = { triggerAt -> onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(triggerAt)) },
+                onPresetSelected = { triggerAt ->
+                    replaceItemCreateRepeat()
+                    onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(triggerAt))
+                },
                 onCustomDateRequested = { onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested) },
                 onRemoveReminder = { onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) },
-                onRepeatTypeSelected = { onIntent(ChecklistDetailIntent.OnRepeatTypeSelected(it)) },
                 onSmartPresetSelected = { onIntent(ChecklistDetailIntent.OnSmartPresetSelected(it)) },
                 onRepeatIntervalChanged = { onIntent(ChecklistDetailIntent.OnRepeatIntervalChanged(it)) },
                 onWeekDayToggled = { onIntent(ChecklistDetailIntent.OnWeekDayToggled(it)) },
@@ -2473,7 +2541,12 @@ private fun ChecklistDetailContent(
                 onEndConditionClick = { onIntent(ChecklistDetailIntent.OnEndConditionClick) },
                 onEndConditionSelected = { onIntent(ChecklistDetailIntent.OnEndConditionSelected(it)) },
                 onDismissEndCondition = { onIntent(ChecklistDetailIntent.OnDismissEndConditionPicker) },
-                onSaveRepeat = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved) },
+                onSaveRepeat = {
+                    onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+                    if (plateOpen && state.itemCreateReminderAt != null) {
+                        onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null))
+                    }
+                },
                 onRemoveRepeat = { onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved) },
                 onDismiss = { onIntent(ChecklistDetailIntent.OnDismissItemCreateRepeatSheet) },
                 onUpgradeClick = { onIntent(ChecklistDetailIntent.OnReminderUpgradeClick) },
@@ -2490,39 +2563,27 @@ private fun ChecklistDetailContent(
             isTimeInPast = state.isCustomTimeInPast,
             onDateSelected = { onIntent(ChecklistDetailIntent.OnDateSelected(it)) },
             onTimeChanged = { hour, minute -> onIntent(ChecklistDetailIntent.OnCustomTimeChanged(hour, minute)) },
-            onTimeSelected = { hour, minute -> onIntent(ChecklistDetailIntent.OnTimeSelected(hour, minute)) },
+            onTimeSelected = { hour, minute ->
+                if (state.customPickerForItemCreate) replaceItemCreateRepeat()
+                onIntent(ChecklistDetailIntent.OnTimeSelected(hour, minute))
+            },
             onDismiss = { onIntent(ChecklistDetailIntent.OnDismissReminderUI) }
-        )
-    }
-
-    // Exact alarm permission instruction sheet
-    if (state.showExactAlarmSheet) {
-        ExactAlarmInstructionSheet(
-            dontShowAgain = state.exactAlarmDontShowAgain,
-            onDontShowAgainChanged = { onIntent(ChecklistDetailIntent.OnExactAlarmDontShowChanged(it)) },
-            onOpenSettings = { onIntent(ChecklistDetailIntent.OnExactAlarmOpenSettings) },
-            onSkip = { onIntent(ChecklistDetailIntent.OnExactAlarmSkip) },
-            onDismiss = { onIntent(ChecklistDetailIntent.OnDismissExactAlarmSheet) }
-        )
-    }
-
-    // Full-screen-intent (alarm-style) permission instruction sheet
-    if (state.showFullScreenIntentSheet) {
-        FullScreenIntentInstructionSheet(
-            dontShowAgain = state.fsiDontShowAgain,
-            onDontShowAgainChanged = { onIntent(ChecklistDetailIntent.OnFsiDontShowChanged(it)) },
-            onOpenSettings = { onIntent(ChecklistDetailIntent.OnFsiOpenSettings) },
-            onSkip = { onIntent(ChecklistDetailIntent.OnFsiSkip) },
-            onDismiss = { onIntent(ChecklistDetailIntent.OnDismissFsiSheet) }
         )
     }
 
     // Overflow menu bottom sheet
     if (state.showOverflowSheet) {
         OverflowMenuSheet(
+            header = ProjectSheetHeader(
+                checklistId = state.checklist.id,
+                name = state.checklist.displayName(),
+                colorIndex = state.checklist.colorIndex,
+                emoji = state.checklist.emoji,
+                mark = useInlineAddRow && state.currentFolderId == null && !state.checklist.isInbox,
+            ),
             separateCompleted = state.separateCompleted,
             autoDeleteCompleted = state.autoDeleteCompleted,
-            hasCompletedItems = state.defaultFill?.items?.any { it.checked } == true,
+            completedCount = state.deletableCount,
             foldersEnabled = state.foldersEnabled,
             insideFolder = state.currentFolderId != null,
             isWeeklyMode = state.checklist.viewMode == ChecklistViewMode.Weekly,
@@ -2545,18 +2606,15 @@ private fun ChecklistDetailContent(
                 onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
                 showFillSheet = true
             },
-            // v2 only: Share left the toolbar to keep the bar at three icons. Null in control, where
-            // the toolbar button is still there.
-            // v2 Standard has it in the header capsule.
-            onShareClick = if (useInlineAddRow && !v2Standard) {
-                {
-                    // Dismiss first, like Edit and Fill: OnShareClick navigates away, and a sheet
-                    // left open behind the navigation is still there on the way back.
-                    onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
-                    onIntent(ChecklistDetailIntent.OnShareClick)
-                }
-            } else {
-                null
+            // Dismiss first, like Edit and Fill: OnShareClick navigates away, and a sheet left open behind
+            // the navigation is still there on the way back.
+            onShareClick = {
+                onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
+                onIntent(ChecklistDetailIntent.OnShareClick)
+            },
+            onReminderClick = {
+                onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
+                onIntent(ChecklistDetailIntent.OnReminderClick)
             },
             onCreateFolder = {
                 onIntent(ChecklistDetailIntent.OnDismissOverflowSheet)
@@ -2637,6 +2695,8 @@ internal fun RecurringNudgeCard(
         onDismiss = onDismiss,
         dismissLabel = stringResource(Res.string.recurring_nudge_dismiss),
         modifier = modifier,
+        // The secondary button's grey label read as a disabled one; this action is always available.
+        actionColor = MaterialTheme.colorScheme.primary,
     )
 }
 
@@ -2894,7 +2954,7 @@ internal fun ChecklistItemCard(
     /**
      * [RowContainer.Card] (default) keeps today's outlined card byte-for-byte — v1, Weekly and every
      * other caller. [RowContainer.Grouped] (v2 Standard, redesign B) draws NO container: the caller
-     * paints the row's segment with `Modifier.groupSegment` (fill, hairline, inset divider, clip).
+     * paints the row's segment with `Modifier.groupSegment`, or leaves it on the page.
      * Grouped swaps the M3 checkbox for the visual-only [AppRoundCheckbox], shows priority as the
      * amber ring + an inline read-only star (instead of the meta-row chip), and gives the 30% check
      * zone `Role.Checkbox` semantics, since the round checkbox has none of its own.
@@ -2942,7 +3002,7 @@ internal fun ChecklistItemCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = if (grouped) AppDensity.RowMinHeightComfortable else 64.dp),
+                .heightIn(min = if (grouped) AppDensity.GroupRowMinHeight else 64.dp),
         ) {
             // ── Highlight overlay: drawn first (behind content), fades in/out ──
             if (highlightColor != Color.Transparent) {
@@ -2953,19 +3013,19 @@ internal fun ChecklistItemCard(
                 )
             }
             // ── Visual layer: Checkbox + Text at original positions ──
+            val textAnchor = rememberRowTextAnchor()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.Center)
                     .padding(
                         horizontal = if (grouped) AppDensity.GroupRowPaddingHorizontal else AppDimens.SpacingMd,
-                        vertical = AppDimens.SpacingSm
+                        vertical = if (grouped) AppDensity.GroupRowPaddingVertical else AppDimens.SpacingSm
                     ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (grouped) {
-                    // Same 24dp column in both modes so the text keeps its x (and stays on the
-                    // group's divider inset): round checkbox normally, a drag glyph in edit mode.
+                    // Same 24dp column in both modes so the text keeps its x: round checkbox normally, a drag glyph in edit mode.
                     if (isEditMode) {
                         Icon(
                             imageVector = Icons.Filled.DragIndicator,
@@ -2974,7 +3034,7 @@ internal fun ChecklistItemCard(
                             modifier = Modifier.size(AppDensity.RoundCheckboxBox),
                         )
                     } else {
-                        AppRoundCheckbox(checked = item.checked, important = item.priority > 0)
+                        AppRoundCheckbox(checked = item.checked, important = item.priority > 0, modifier = textAnchor.follower)
                     }
                     Spacer(modifier = Modifier.width(AppDensity.GroupRowGap))
                 } else if (!isEditMode) {
@@ -2984,10 +3044,7 @@ internal fun ChecklistItemCard(
                         modifier = Modifier.padding(end = AppDimens.SpacingSm)
                     )
                 }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs)
-                ) {
+                val itemLines: @Composable () -> Unit = {
                     // Item text. If the whole line is a single URL, show a compact read-only
                     // "🔗 domain" tag instead of the long raw URL; if a URL sits among words,
                     // render it inline as a colored domain token (read-only — opening is offered
@@ -3006,36 +3063,31 @@ internal fun ChecklistItemCard(
                             modifier = textStartPadding,
                         )
                     } else {
-                        val itemText: @Composable (Modifier) -> Unit = { textModifier ->
-                            Text(
-                                text = rememberLinkifiedText(
-                                    raw = item.text,
-                                    linkColor = MaterialTheme.colorScheme.primary,
-                                ),
-                                style = if (grouped) AppTextStyles.taskTitle else MaterialTheme.typography.bodyLarge,
-                                color = if (item.checked) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                } else {
-                                    MaterialTheme.colorScheme.onSurface
-                                },
-                                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
-                                modifier = textModifier.then(textStartPadding)
-                            )
-                        }
+                        val itemText = rememberLinkifiedText(raw = item.text, linkColor = MaterialTheme.colorScheme.primary)
+                        val itemColor =
+                            if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+                        val itemDecoration = if (item.checked) TextDecoration.LineThrough else null
                         if (grouped && item.priority > 0) {
-                            // Inline, READ-ONLY star after the text (no clickable — rule
-                            // ui-card-patterns); described with the sheet's own "Important" label.
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                itemText(Modifier.weight(1f, fill = false))
-                                Icon(
-                                    imageVector = Icons.Filled.Star,
-                                    contentDescription = stringResource(Res.string.item_priority_action),
-                                    tint = GistiColors.star,
-                                    modifier = Modifier.padding(start = 6.dp).size(16.dp),
-                                )
-                            }
+                            // Read-only star right after the last word (no clickable — rule ui-card-patterns).
+                            WordCutText(
+                                text = itemText,
+                                style = AppTextStyles.taskTitle.copy(textDecoration = itemDecoration),
+                                color = itemColor,
+                                maxLines = Int.MAX_VALUE,
+                                mark = { InlineStar() },
+                                markSize = InlineStarRoom,
+                                onTextLayout = textAnchor.onTitleLayout,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         } else {
-                            itemText(Modifier.fillMaxWidth())
+                            Text(
+                                text = itemText,
+                                style = if (grouped) AppTextStyles.taskTitle else MaterialTheme.typography.bodyLarge,
+                                color = itemColor,
+                                textDecoration = itemDecoration,
+                                onTextLayout = textAnchor.onTitleLayout,
+                                modifier = Modifier.fillMaxWidth().then(textStartPadding),
+                            )
                         }
                     }
 
@@ -3065,9 +3117,26 @@ internal fun ChecklistItemCard(
                         }
                     }
 
-                    if (!isEditMode) {
-                        // Grouped: priority is the amber ring + the star, so the chip would repeat it.
-                        ItemMetaRow(item = item, showPriority = !grouped)
+                }
+                if (grouped) {
+                    // The same second line and time as in the Inbox. Priority is the ring + the star.
+                    GroupedRowText(
+                        due = if (isEditMode) null else item.taskWhen(currentTimeMillis()),
+                        anchor = textAnchor,
+                        extras = if (isEditMode || item.attachments.isEmpty()) {
+                            null
+                        } else {
+                            { RowAttachments(item.attachments.size) }
+                        },
+                        title = itemLines,
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingXs)
+                    ) {
+                        itemLines()
+                        if (!isEditMode) ItemMetaRow(item = item)
                     }
                 }
                 // Priority is now shown as a chip inside ItemMetaRow (below item text).
@@ -3080,6 +3149,13 @@ internal fun ChecklistItemCard(
             if (!isEditMode) {
                 val checkInteractionSource = remember { MutableInteractionSource() }
                 val tapInteractionSource = remember { MutableInteractionSource() }
+                // The zones cover the words under them, so they say them.
+                val spoken = rowSpeech(
+                    title = item.text,
+                    due = item.taskWhen(currentTimeMillis()),
+                    important = item.priority > 0,
+                    attachments = item.attachments.size,
+                )
                 Row(modifier = Modifier.matchParentSize()) {
                     Box(
                         modifier = Modifier
@@ -3091,16 +3167,11 @@ internal fun ChecklistItemCard(
                                 onClick = { onCheckedChange(!item.checked) },
                                 onLongClick = onLongClick
                             )
-                            .then(
-                                if (grouped) {
-                                    Modifier.semantics {
-                                        role = Role.Checkbox
-                                        toggleableState = ToggleableState(item.checked)
-                                    }
-                                } else {
-                                    Modifier
-                                },
-                            )
+                            .semantics {
+                                role = Role.Checkbox
+                                toggleableState = ToggleableState(item.checked)
+                                contentDescription = item.text
+                            }
                     )
                     Box(
                         modifier = Modifier
@@ -3112,6 +3183,7 @@ internal fun ChecklistItemCard(
                                 onClick = onItemTap,
                                 onLongClick = onLongClick
                             )
+                            .semantics { contentDescription = spoken }
                     )
                 }
             }
@@ -3167,9 +3239,8 @@ internal fun ChecklistItemCard(
 private fun ItemMetaRow(
     item: ChecklistFillItem,
     modifier: Modifier = Modifier,
-    showPriority: Boolean = true,
 ) {
-    val hasPriority = showPriority && item.priority > 0
+    val hasPriority = item.priority > 0
     // A done item keeps its reminder for an untick, but nothing will ring and nothing is missed.
     val hasReminder = item.hasActiveReminder && !item.checked
     val hasAttachments = item.attachments.isNotEmpty()
@@ -3847,204 +3918,16 @@ private fun NotificationFeatureRow(
 }
 
 @Composable
-private fun FullScreenIntentInstructionSheet(
-    dontShowAgain: Boolean,
-    onDontShowAgainChanged: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit,
-    onSkip: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        title = { Text(stringResource(Res.string.reminder_fsi_title)) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                .padding(bottom = AppDimens.SpacingXxl),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-        ) {
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-
-            // Steps
-            StepRow(number = 1, text = stringResource(Res.string.reminder_fsi_step1))
-            StepRow(number = 2, text = stringResource(Res.string.reminder_fsi_step2))
-            StepRow(number = 3, text = stringResource(Res.string.reminder_fsi_step3))
-
-            // Description
-            Text(
-                text = stringResource(Res.string.reminder_fsi_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AppDimens.SpacingXs)
-            )
-
-            // Don't show again checkbox
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
-                    checked = dontShowAgain,
-                    onCheckedChange = onDontShowAgainChanged
-                )
-                Text(
-                    text = stringResource(Res.string.reminder_fsi_dont_show),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            // Buttons
-            AppButton(
-                text = stringResource(Res.string.reminder_fsi_open_settings),
-                onClick = onOpenSettings,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppButtonText(
-                text = stringResource(Res.string.reminder_fsi_skip),
-                onClick = onSkip,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun ExactAlarmInstructionSheet(
-    dontShowAgain: Boolean,
-    onDontShowAgainChanged: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit,
-    onSkip: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    AdaptiveSheetOrDialog(
-        onDismiss = onDismiss,
-        title = { Text(stringResource(Res.string.reminder_exact_alarm_title)) },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
-                .padding(bottom = AppDimens.SpacingXxl),
-            verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-        ) {
-
-            Spacer(modifier = Modifier.height(AppDimens.SpacingXs))
-
-            // Steps
-            StepRow(number = 1, text = stringResource(Res.string.reminder_exact_alarm_step1))
-            StepRow(number = 2, text = stringResource(Res.string.reminder_exact_alarm_step2))
-            StepRow(number = 3, text = stringResource(Res.string.reminder_exact_alarm_step3))
-
-            // Description
-            Text(
-                text = stringResource(Res.string.reminder_exact_alarm_description),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = AppDimens.SpacingXs)
-            )
-
-            // Don't show again checkbox
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Checkbox(
-                    checked = dontShowAgain,
-                    onCheckedChange = onDontShowAgainChanged
-                )
-                Text(
-                    text = stringResource(Res.string.reminder_exact_alarm_dont_show),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-            }
-
-            // Buttons
-            AppButton(
-                text = stringResource(Res.string.reminder_exact_alarm_open_settings),
-                onClick = onOpenSettings,
-                modifier = Modifier.fillMaxWidth()
-            )
-            AppButtonText(
-                text = stringResource(Res.string.reminder_exact_alarm_skip),
-                onClick = onSkip,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun StepRow(number: Int, text: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = number.toString(),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f)
-        )
-    }
-}
-
-@Composable
 private fun CompletedSectionHeader(
     completedCount: Int,
     expanded: Boolean,
     onToggle: () -> Unit,
-    /** v2 Standard: the row's place in the list card. Null = the classic layout's own header. */
-    groupPosition: GroupPosition? = null,
+    /** v2 Standard: one quiet line on the page. False = the classic layout's own header. */
+    quiet: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    if (groupPosition != null) {
-        val chevronRotation by animateFloatAsState(
-            targetValue = if (expanded) 0f else 180f,
-            animationSpec = AppMotion.spatialDefault,
-            label = "completed_chevron",
-        )
-        Row(
-            modifier = modifier
-                .fillMaxWidth()
-                .groupSegment(groupPosition)
-                .toggleable(value = expanded, role = Role.Button, onValueChange = { onToggle() })
-                .heightIn(min = 48.dp)
-                .padding(horizontal = AppDimens.SpacingLg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(Res.string.detail_completed_count, completedCount),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                imageVector = Icons.Filled.ExpandLess,
-                contentDescription = stringResource(if (expanded) Res.string.collapse else Res.string.expand),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp).graphicsLayer { rotationZ = chevronRotation },
-            )
-        }
+    if (quiet) {
+        CompletedFold(completedCount, expanded, onToggle, modifier)
         return
     }
     Row(
@@ -4301,9 +4184,12 @@ private fun DetailCaptureDock(
     state: ChecklistDetailState.Content,
     title: String,
     onIntent: (ChecklistDetailIntent) -> Unit,
-    onAskGisti: (() -> Unit)?,
+    onCloud: (() -> Unit)?,
+    /** A sheet or a picker of the new task is up: the keyboard goes and comes back with the field. */
+    sheetOpen: Boolean,
+    voice: CaptureVoice?,
 ) {
-    val onAdd = { if (state.pendingItemInput.isNotBlank()) onIntent(ChecklistDetailIntent.OnAddItemWithParse) }
+    val onAdd = { if (state.pendingItemInput.isNotBlank()) onIntent(ChecklistDetailIntent.OnAddItemFromPlate) }
     // A typed val, not `if` inline in the argument: a lambda produced by an expression branch is
     // not reliably typed @Composable, and KSP fails on it ("No fir element for KtParameter").
     val attachmentsSlot: (@Composable () -> Unit)? =
@@ -4330,33 +4216,101 @@ private fun DetailCaptureDock(
         // so a stale or shifted parse never tints the wrong words.
         highlightRange = TaskDraft(
             text = state.pendingItemInput,
-            parsedToken = state.parsedToken,
+            parsedToken = state.actingToken(),
         ).smartAddHighlightRange(),
-        // Redesign B pass 2: staged files at the top of the composer card, the same chip set
-        // under the text row. Visual only — same intents, same state.
         attachments = attachmentsSlot,
-        attributes = {
-            ItemCreateChipsRow(
-                state = state,
-                onIntent = onIntent,
-                horizontalPadding = AppDimens.SpacingSm,
-                soft = true,
+        inputSuspended = sheetOpen,
+        fieldLeading = { CaptureAttachLead { onIntent(ChecklistDetailIntent.OnItemCreateAttachClick) } },
+        voice = voice,
+        chips = { DetailCaptureChips(state, onIntent, onCloud) },
+    )
+}
+
+/** The Inbox's line under the field, see `CaptureChips`: "when" as one pill, the star and Gisti as circles. */
+@Composable
+private fun DetailCaptureChips(
+    state: ChecklistDetailState.Content,
+    onIntent: (ChecklistDetailIntent) -> Unit,
+    onCloud: (() -> Unit)?,
+) = CaptureChipStrip(
+    end = {
+        CaptureStar(state.itemCreateImportant) { onIntent(ChecklistDetailIntent.OnItemCreateImportantToggled) }
+        // Staged files belong to a task: the chat message could not carry them.
+        if (onCloud != null && state.itemCreatePendingAttachments.isEmpty()) CaptureCloud(onCloud)
+    },
+) {
+    val repeat = state.itemCreateRepeat
+    val typed = state.actingToken()
+    CaptureWhenChips(
+        draft = TaskDraft(
+            text = state.pendingItemInput,
+            parsedToken = typed?.takeIf { repeat == null && it.repeatRule == null },
+            reminderPreset = state.itemCreateReminderPreset,
+            reminderAt = state.itemCreateReminderAt,
+            // A repeat of the words is named as a repeat: its first date alone would hide that it comes back.
+            repeat = repeat ?: typed?.asRepeatConfig(),
+        ),
+        onPreset = { onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(it)) },
+        onOpen = {
+            onIntent(
+                if (repeat != null) {
+                    ChecklistDetailIntent.OnItemCreateRepeatRequested
+                } else {
+                    ChecklistDetailIntent.OnItemCreateReminderSheetRequested
+                },
             )
         },
-        actionRow = {
-            CaptureActionRow(
-                canAdd = state.pendingItemInput.isNotBlank(),
-                onAdd = onAdd,
-                // Staged files belong to a task: the chat message could not carry them.
-                onAskGisti = onAskGisti.takeIf { state.itemCreatePendingAttachments.isEmpty() },
-            ) {
-                GistiAttachButton(
-                    onClick = { onIntent(ChecklistDetailIntent.OnItemCreateAttachClick) },
-                    contentDescription = stringResource(Res.string.attachment_add_file_button),
-                )
-            }
+        onClear = when {
+            repeat != null -> ({ onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved) })
+            state.itemCreateReminderAt != null -> ({ onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(null)) })
+            // A date read from the words goes away with the words.
+            else -> null
         },
+        nowMillis = currentTimeMillis(),
     )
+}
+
+/**
+ * The words of the date that Send from the plate will act on. A typed repeat is not set without an hour,
+ * and gives way to a date or a repeat picked by hand.
+ */
+private fun ChecklistDetailState.Content.actingToken(): ParsedDateToken? = parsedToken?.takeIf {
+    it.repeatRule == null ||
+        (it.timeOfDayMinutes != null && itemCreateReminderAt == null && itemCreateRepeat == null)
+}
+
+private fun ParsedDateToken.asRepeatConfig(): PendingRepeatConfig? {
+    val rule = repeatRule ?: return null
+    val minutes = timeOfDayMinutes ?: return null
+    return PendingRepeatConfig(
+        type = rule.type,
+        interval = rule.interval,
+        weekDays = rule.weekDays.orEmpty(),
+        timeHour = minutes / 60,
+        timeMinute = minutes % 60,
+    )
+}
+
+/** The paperclip at the start of the field: files for the task being written. */
+@Composable
+private fun CaptureAttachLead(onClick: () -> Unit) {
+    val name = stringResource(Res.string.attachment_add_file_button)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .testTag("capture_attach")
+            .size(AppDimens.MinTouchTarget)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name },
+    ) {
+        Icon(
+            imageVector = TaskSheetIcons.Clip,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+    }
 }
 
 /** `ai_entry_tapped` from an empty list's own screen, beside the Inbox tab's `project_empty`. */

@@ -1,92 +1,89 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation
 
+import aichecklists.core.designsystem.generated.resources.*
+import aichecklists.core.designsystem.generated.resources.Res
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.PictureAsPdf
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Stop
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import kotlin.uuid.ExperimentalUuidApi
-import kotlin.uuid.Uuid
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
-import kotlinx.coroutines.delay
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeEntryArgs
+import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
+import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.AudioRecorderErrorCodes
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioPlayerLauncher
+import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioRecorderLauncher
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonSecondary
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButtonText
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppCard
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTextField
-import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
-import com.antonchuraev.homesearchchecklist.desingsystem.components.StartActionRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.PlatformBackHandler
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
+import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.feature.analyze.domain.model.InputDataType
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.FilePickerType
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.picker.rememberFilePickerLauncher
-import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.AudioRecorderErrorCodes
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioRecorderLauncher
-import com.antonchuraev.homesearchchecklist.core.filepicker.api.recorder.rememberAudioPlayerLauncher
-import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.*
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TopAppBarDefaults
-import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
-import com.antonchuraev.homesearchchecklist.core.common.api.AiEntrySource
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeEntryArgs
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
-import com.antonchuraev.homesearchchecklist.core.common.api.AnalyzeInputKind
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -102,6 +99,8 @@ fun AnalyzeScreen(
     initialInputKind: AnalyzeInputKind? = null,
     /** Which affordance opened this screen — stamped onto the `ai_analyze_*` events. */
     entrySource: AiEntrySource? = null,
+    /** Starts the app's sign-in: the way to credits for a web guest ([CreditsWayOut.SignIn]). */
+    onRequestSignIn: () -> Unit = {},
     viewModel: AnalyzeViewModel = koinViewModel(
         // Both new arguments are part of the KEY. Without them, opening Photo and then Voice from
         // the dock would resolve the SAME cached ViewModel and the second tap would land on the
@@ -133,8 +132,8 @@ fun AnalyzeScreen(
     }
 
     // Opened ON a material → open that material's picker, don't ask for the material a second time.
-    // The capture dock's "Photo" pill already said what the source is; the "Choose Photo" button
-    // underneath is then a tap for a decision the user has already made.
+    // The door already said what the source is; the row underneath is then a tap for a decision the
+    // user has already made.
     //
     // Resolved from THIS SCREEN'S ARGUMENTS by [resolveEntryMaterial] — the same function that seeds
     // the ViewModel — so the prefill precedence still rules (shared text opens as RAW_TEXT even when
@@ -171,35 +170,68 @@ fun AnalyzeScreen(
     AnalyzeScreenContent(
         screenState = screenState,
         onIntent = viewModel::sendIntent,
+        onRequestSignIn = onRequestSignIn,
     )
 }
 
 /** On-screen time after which the Waiting subtitle switches once to "Large files can take up to a minute". */
 internal const val SLOW_WAITING_HINT_AFTER_MS = 15_000L
 
+/** What the page shows; the body crossfades only between these. */
+private data class AnalyzePage(val kind: Kind, val shown: InputDataType? = null) {
+    enum class Kind { Form, Job, Failed }
+}
+
+private fun AnalyzeScreenState.page(): AnalyzePage = when (jobPhase) {
+    AnalyzeJobPhase.Editing -> AnalyzePage(AnalyzePage.Kind.Form, shownInput)
+    is AnalyzeJobPhase.Waiting, AnalyzeJobPhase.Delivering -> AnalyzePage(AnalyzePage.Kind.Job)
+    is AnalyzeJobPhase.Failed -> AnalyzePage(AnalyzePage.Kind.Failed)
+}
+
+/** What is pinned under the page; Waiting(network → online) keeps its dock. */
+private enum class AnalyzeDockKind { None, MakeList, CreditsWayOut, Waiting, Failed }
+
+private fun AnalyzeScreenState.dockKind(): AnalyzeDockKind = when (jobPhase) {
+    AnalyzeJobPhase.Editing -> when {
+        // The recorder's own check mark is the one thing to press.
+        shownInput == InputDataType.VOICE && isRecording -> AnalyzeDockKind.None
+        creditsWayOut != null -> AnalyzeDockKind.CreditsWayOut
+        shownInput != null -> AnalyzeDockKind.MakeList
+        else -> AnalyzeDockKind.None
+    }
+    is AnalyzeJobPhase.Waiting -> AnalyzeDockKind.Waiting
+    // Less than a second until the navigation lands: nothing to press.
+    AnalyzeJobPhase.Delivering -> AnalyzeDockKind.None
+    is AnalyzeJobPhase.Failed -> AnalyzeDockKind.Failed
+}
+
+/** The last state that belonged to this page: a page fading out must not redraw itself as the next one. */
+@Composable
+private fun rememberOwnState(state: AnalyzeScreenState, own: Boolean): AnalyzeScreenState {
+    val last = remember { arrayOf(state) }
+    if (own) last[0] = state
+    return last[0]
+}
+
 /**
- * Stateless Analyze screen: top bar, bottom CTA, body and error dialog, rendered from [screenState]
+ * Stateless Analyze screen: top bar, pinned actions, body and message dialog, rendered from [screenState]
  * with every action reported through [onIntent].
  *
  * [AnalyzeScreen] is the production caller and passes its ViewModel's `sendIntent`; this entry exists
  * so the screen can be drawn from fixed state (store-listing screenshots) without Koin.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalAnimationApi::class, ExperimentalTime::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalTime::class)
 @Composable
 fun AnalyzeScreenContent(
     screenState: AnalyzeScreenState,
     onIntent: (AnalyzeScreenIntent) -> Unit,
     /** Previews pass 0 to draw the "slow" Waiting subtitle without waiting 15 s. */
     slowWaitingHintAfterMs: Long = SLOW_WAITING_HINT_AFTER_MS,
+    onRequestSignIn: () -> Unit = {},
 ) {
-    val title = if (screenState.isFillMode) {
-        stringResource(Res.string.analyze_fill_title)
-    } else {
-        stringResource(Res.string.analyze_title)
-    }
-
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val phase = screenState.jobPhase
+    val pickers = rememberSourcePickers(onIntent)
 
     // The Waiting subtitle switches ONCE to "Large files can take up to a minute" after 15 s on screen.
     // The phase-entry time is saveable, so a rotation does not restart the count.
@@ -216,56 +248,53 @@ fun AnalyzeScreenContent(
         }
     }
 
+    // The system back makes the same step as the arrow, where that step stays on this screen.
+    PlatformBackHandler(
+        enabled = phase is AnalyzeJobPhase.Failed ||
+            (phase == AnalyzeJobPhase.Editing && screenState.shownInput != null),
+        onBack = { onIntent(AnalyzeScreenIntent.OnBackClick) },
+    )
+
     AppScaffold(
-        title = title,
+        title = stringResource(if (screenState.isFillMode) Res.string.analyze_fill_title else Res.string.analyze_title),
+        subtitle = screenState.targetChecklist?.name?.takeIf { screenState.isFillMode && it.isNotBlank() },
+        startAlignedTitle = true,
+        titleOnPlate = true,
         onBackButtonClick = { onIntent(AnalyzeScreenIntent.OnBackClick) },
         scrollBehavior = scrollBehavior,
         bottomBar = {
             AnimatedContent(
-                targetState = phase,
-                contentKey = { it.dockKey(screenState.selectedInputType != null) },
+                targetState = screenState.dockKind(),
                 transitionSpec = {
                     fadeIn(AppMotion.effectsDefault) togetherWith fadeOut(AppMotion.effectsDefault)
                 },
                 label = "analyze-dock",
-            ) { dockPhase ->
-                when (dockPhase) {
-                    AnalyzeJobPhase.Editing -> if (screenState.selectedInputType != null) {
-                        AnalyzeDock { EditingDockContent(screenState, onIntent) }
-                    }
-                    is AnalyzeJobPhase.Waiting -> AnalyzeDock {
-                        WaitingDockContent(
-                            canCancel = dockPhase.canCancel,
-                            showNotificationRationale = screenState.askNotificationPermission,
-                            onContinueInBackground = { onIntent(AnalyzeJobIntent.OnContinueInBackgroundClick) },
-                            onCancel = { onIntent(AnalyzeJobIntent.OnCancelWaitingClick) },
-                        )
-                    }
-                    // Less than a second until the navigation lands: nothing to press.
-                    AnalyzeJobPhase.Delivering -> Unit
-                    is AnalyzeJobPhase.Failed -> AnalyzeDock {
-                        FailedDockContent(
-                            cta = dockPhase.cta,
-                            onRetry = { onIntent(AnalyzeJobIntent.OnRetryClick) },
-                            onBackToEditing = { onIntent(AnalyzeJobIntent.OnBackToEditingClick) },
-                            onUpgrade = { onIntent(AnalyzeJobIntent.OnUpgradeClick) },
-                        )
-                    }
+            ) { dock ->
+                val state = rememberOwnState(screenState, own = screenState.dockKind() == dock)
+                when (dock) {
+                    AnalyzeDockKind.None -> Unit
+                    AnalyzeDockKind.MakeList, AnalyzeDockKind.CreditsWayOut -> EditingDock(state, onIntent, onRequestSignIn)
+                    AnalyzeDockKind.Waiting -> AnalyzeDock { WaitingDockContent(state, onIntent) }
+                    AnalyzeDockKind.Failed -> AnalyzeDock { FailedDockContent(state, onIntent) }
                 }
             }
         }
     ) {
-        updateTransition(phase, label = "analyze-body").Crossfade(
+        Crossfade(
+            targetState = screenState.page(),
             animationSpec = AppMotion.effectsDefault,
-            contentKey = { it.bodyKey() },
-        ) { bodyPhase ->
-            if (bodyPhase == AnalyzeJobPhase.Editing) {
+            label = "analyze-body",
+        ) { page ->
+            val state = rememberOwnState(screenState, own = screenState.page() == page)
+            if (page.kind == AnalyzePage.Kind.Form) {
                 AnalyzeContent(
-                    screenState = screenState,
-                    onIntent = onIntent
+                    screenState = state,
+                    onIntent = onIntent,
+                    onPickPhoto = pickers.photo,
+                    onPickDocument = pickers.document,
                 )
             } else {
-                JobStatusBody(phase = bodyPhase, slowHint = slowHint)
+                JobStatusBody(state = state, slowHint = slowHint, onIntent = onIntent)
             }
         }
 
@@ -282,273 +311,195 @@ fun AnalyzeScreenContent(
     }
 }
 
-/** Body crossfades only between these three; Waiting ⇄ network ⇄ Delivering swap in place. */
-private fun AnalyzeJobPhase.bodyKey(): Int = when (this) {
-    AnalyzeJobPhase.Editing -> 0
-    is AnalyzeJobPhase.Waiting, AnalyzeJobPhase.Delivering -> 1
-    is AnalyzeJobPhase.Failed -> 2
-}
-
-/** Dock fades between these; a Waiting(network → online) change keeps the same dock. */
-private fun AnalyzeJobPhase.dockKey(hasSource: Boolean): Int = when (this) {
-    AnalyzeJobPhase.Editing -> if (hasSource) 0 else -1
-    is AnalyzeJobPhase.Waiting -> 1
-    AnalyzeJobPhase.Delivering -> -1
-    is AnalyzeJobPhase.Failed -> 2
-}
-
-/** Editing dock: cost row, "Analyze", and the "Not enough credits" barrier. */
+/** The price over the one button; a price that does not fit in two lines stands on the page instead. */
 @Composable
-private fun ColumnScope.EditingDockContent(
-    screenState: AnalyzeScreenState,
+private fun EditingDock(
+    state: AnalyzeScreenState,
     onIntent: (AnalyzeScreenIntent) -> Unit,
+    onRequestSignIn: () -> Unit,
 ) {
-    // All users (including premium) need enough credits; unknown cost is not gated.
-    val hasEnoughCredits = screenState.hasEnoughCredits
-
-    CostInfoRow(
-        balance = (screenState.aiCredits - screenState.creditsReservedByRunningJobs).coerceAtLeast(0),
-        aiActionCost = screenState.aiActionCost,
-        balanceIsEnough = hasEnoughCredits,
-    )
-
-    AppButton(
-        text = stringResource(Res.string.analyze_button),
-        onClick = { onIntent(AnalyzeScreenIntent.OnAnalyzeClick) },
-        modifier = Modifier.fillMaxWidth().testTag("analyze_analyze_button"),
-        enabled = hasEnoughCredits
-    )
-
-    if (!hasEnoughCredits) {
-        Text(
-            text = stringResource(Res.string.analyze_not_enough_credits),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.error,
-            modifier = Modifier.fillMaxWidth(),
-            textAlign = TextAlign.Center
-        )
+    val lines = creditsLines(state)
+    val pinned = staysPinned(lines.all)
+    // Premium out of credits has no button at all: without its lines there is nothing to pin.
+    if (!pinned && state.creditsWayOut == CreditsWayOut.DailyRefill) return
+    AnalyzeDock {
+        if (pinned) CreditsText(lines)
+        EditingButton(state, onIntent, onRequestSignIn)
     }
 }
 
+/** The form: the list of sources, or the one input given, with its way back to the list. */
 @Composable
 internal fun AnalyzeContent(
     screenState: AnalyzeScreenState,
-    onIntent: (AnalyzeScreenIntent) -> Unit
+    onIntent: (AnalyzeScreenIntent) -> Unit,
+    onPickPhoto: () -> Unit = {},
+    onPickDocument: () -> Unit = {},
 ) {
-    // UI-only, and deliberately NOT in the ViewModel: "is the picker open" survives nothing and
-    // means nothing to the domain. rememberSaveable rather than remember so a rotation (or a process
-    // death behind the system file dialog) does not silently re-open a grid the user had closed —
-    // the initialiser runs once, and after a restore the saved value wins.
-    var pickerExpanded by rememberSaveable { mutableStateOf(screenState.selectedInputType == null) }
+    val shown = screenState.shownInput
+    val credits = creditsLines(screenState)
+    val creditsPinned = (shown != null || screenState.creditsWayOut != null) && staysPinned(credits.all)
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .adaptiveContentWidth()
-            .padding(horizontal = AppDimens.ScreenPaddingHorizontal),
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingMd)
-    ) {
-        // The "N analyses in progress" strip lives in the same item as the top spacer: as an item of
-        // its own it would add a spacedBy gap even while hidden.
-        item(key = "top-spacer") {
-            Column {
-                Spacer(modifier = Modifier.height(AppDimens.SpacingLg))
-                JobsInProgressRow(count = screenState.otherJobsInProgress)
-            }
-        }
-
-        // Only while nothing is chosen. Once a material is picked, the pill showing it says what it
-        // is and the editor below says what to do — a heading there labels nothing. The long
-        // "What would you like to analyze?" is gone in both states: it repeated the top bar's own
-        // title and ran to two lines on a 320dp screen.
-        if (screenState.selectedInputType == null) {
-            item(key = "source-heading") {
-                Text(
-                    text = stringResource(Res.string.analyze_select_source_short),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-
-        item(key = "source-picker") {
-            AnalyzeSourcePicker(
-                selectedType = screenState.selectedInputType,
-                expanded = pickerExpanded,
-                onExpandedChange = { pickerExpanded = it },
-                onTypeSelected = { onIntent(AnalyzeScreenIntent.OnInputTypeSelected(it)) }
-            )
-        }
-
-        // Input section based on selected type. No "Add your content" heading above it any more:
-        // every one of the six sections names itself ("Choose Photo", the URL field's own label,
-        // "Tap to record"), so the heading labelled nothing and cost a whole row of the first screen.
-        screenState.selectedInputType?.let { type ->
-            item(key = "input-section") {
-                InputSection(
-                    type = type,
-                    inputText = screenState.inputText,
-                    inputUrl = screenState.inputUrl,
-                    inputError = screenState.inputError,
-                    selectedFilePath = screenState.selectedFilePath,
-                    selectedFileName = screenState.selectedFileName,
-                    isRecording = screenState.isRecording,
-                    recordedAudioPath = screenState.recordedAudioPath,
-                    recordedAudioDuration = screenState.recordedAudioDuration,
-                    onTextChanged = { onIntent(AnalyzeScreenIntent.OnTextInputChanged(it)) },
-                    onUrlChanged = { onIntent(AnalyzeScreenIntent.OnUrlInputChanged(it)) },
-                    onFileSelected = { path, name -> onIntent(AnalyzeScreenIntent.OnFileSelected(path, name)) },
-                    onStartRecording = { onIntent(AnalyzeScreenIntent.OnStartRecording) },
-                    onStopRecording = { onIntent(AnalyzeScreenIntent.OnStopRecording) },
-                    onRecordingComplete = { path, duration -> onIntent(AnalyzeScreenIntent.OnRecordingComplete(path, duration)) },
-                    onRecordingError = { error -> onIntent(AnalyzeScreenIntent.OnRecordingError(error)) },
-                    onDeleteRecording = { onIntent(AnalyzeScreenIntent.OnDeleteRecording) },
-                    onSubmit = { onIntent(AnalyzeScreenIntent.OnAnalyzeClick) },
-                )
-            }
-        }
-
-        item(key = "bottom-spacer") {
-            Spacer(modifier = Modifier.height(AppDimens.SpacingXxl))
-        }
-    }
-}
-
-@Composable
-private fun InputSection(
-    type: InputDataType,
-    inputText: String,
-    inputUrl: String,
-    inputError: String?,
-    selectedFilePath: String?,
-    selectedFileName: String?,
-    isRecording: Boolean,
-    recordedAudioPath: String?,
-    recordedAudioDuration: Long,
-    onTextChanged: (String) -> Unit,
-    onUrlChanged: (String) -> Unit,
-    onFileSelected: (filePath: String, fileName: String) -> Unit,
-    onStartRecording: () -> Unit,
-    onStopRecording: () -> Unit,
-    onRecordingComplete: (filePath: String, durationMs: Long) -> Unit,
-    onRecordingError: (String) -> Unit,
-    onDeleteRecording: () -> Unit,
-    onSubmit: () -> Unit,
-) {
-    when (type) {
-        InputDataType.PHOTO, InputDataType.PDF, InputDataType.TEXT_FILE -> {
-            // `toFilePickerType()` answers for exactly these three materials, so this branch's set and
-            // the mapping's non-null set are the same set. `?.let` rather than `!!` or an elvis
-            // fallback: the null case is unreachable, and the two ways of "handling" it anyway are
-            // both worse — a crash on the screen the user is standing on, or the plausible-wrong
-            // picker this nullability was introduced to delete.
-            type.toFilePickerType()?.let { pickerType ->
-                FileInputSection(
-                    type = type,
-                    pickerType = pickerType,
-                    selectedFilePath = selectedFilePath,
-                    selectedFileName = selectedFileName,
-                    onFileSelected = onFileSelected
-                )
-            }
-        }
-
-        InputDataType.WEB_LINK -> {
-            AppTextField(
-                value = inputUrl,
-                onValueChange = onUrlChanged,
-                placeholder = stringResource(Res.string.analyze_url_placeholder),
-                label = stringResource(Res.string.analyze_url_label),
-                showClearButton = true,
-                // The ViewModel clears the error on the next edit; the Analyze button stays enabled.
-                isError = inputError != null,
-                errorMessage = inputError,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Uri,
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(onGo = { onSubmit() }),
-                modifier = Modifier.testTag("analyze_url_field"),
-            )
-        }
-
-        InputDataType.RAW_TEXT -> {
-            AppTextField(
-                value = inputText,
-                onValueChange = onTextChanged,
-                placeholder = stringResource(Res.string.analyze_text_placeholder),
-                label = stringResource(Res.string.analyze_text_label),
-                singleLine = false,
-                maxLines = 10,
-                showClearButton = true
-            )
-        }
-
-        InputDataType.VOICE -> {
-            VoiceInputSection(
-                isRecording = isRecording,
-                recordedAudioPath = recordedAudioPath,
-                recordedAudioDuration = recordedAudioDuration,
-                onStartRecording = onStartRecording,
-                onStopRecording = onStopRecording,
-                onRecordingComplete = onRecordingComplete,
-                onRecordingError = onRecordingError,
-                onDeleteRecording = onDeleteRecording
-            )
-        }
-    }
-}
-
-@Composable
-private fun FileInputSection(
-    type: InputDataType,
-    /**
-     * Resolved by the caller through `toFilePickerType()` — the same mapping the on-entry auto-open
-     * uses, so the button and the auto-open can never open two different dialogs for one material.
-     */
-    pickerType: FilePickerType,
-    selectedFilePath: String?,
-    selectedFileName: String?,
-    onFileSelected: (filePath: String, fileName: String) -> Unit
-) {
-    val selectPhotoText = stringResource(Res.string.analyze_select_photo)
-    val selectPdfText = stringResource(Res.string.analyze_select_pdf)
-    val selectFileText = stringResource(Res.string.analyze_select_file)
-    val selectText = stringResource(Res.string.select)
-    val selectedText = stringResource(Res.string.selected)
-
-    val filePickerLauncher = rememberFilePickerLauncher(
-        type = pickerType,
-        onResult = { result ->
-            if (result != null) {
-                onFileSelected(result.filePath, result.fileName)
-            }
-        }
-    )
-
-    Column(
-        verticalArrangement = Arrangement.spacedBy(AppDimens.SpacingSm)
-    ) {
-        val buttonText = when (type) {
-            InputDataType.PHOTO -> selectPhotoText
-            InputDataType.PDF -> selectPdfText
-            InputDataType.TEXT_FILE -> selectFileText
-            else -> selectText
-        }
-
-        StartActionRow(
-            icon = when (type) {
-                InputDataType.PHOTO -> Icons.Outlined.Image
-                InputDataType.PDF -> Icons.Outlined.PictureAsPdf
-                else -> Icons.Outlined.Description
-            },
-            text = buttonText,
-            onClick = { filePickerLauncher.launch() },
-            position = GroupPosition.Single,
-            supporting = selectedFilePath?.let { "$selectedText ${selectedFileName ?: it.substringAfterLast("/")}" },
+    val creditsOnPage: @Composable () -> Unit = {
+        CreditsText(
+            lines = credits,
+            modifier = Modifier.padding(horizontal = AppDimens.SpacingLg),
+            textAlign = TextAlign.Start,
         )
     }
+    // A shortage is told before the list, a price after it.
+    val creditsFirst = shown == null && screenState.creditsWayOut != null
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The photo gives up its height first, so the page under it needs no scrolling.
+        val photoHeight = (maxHeight - AppDimens.SpacingLg * 2 - AppDimens.SpacingSm - AppDimens.MinTouchTarget)
+            .coerceIn(PhotoMinHeight, PhotoMaxHeight)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .plateContentWidth()
+                .padding(horizontal = AppDimens.ScreenPaddingHorizontal)
+                .padding(top = AppDimens.SpacingSm, bottom = AppDimens.SpacingLg),
+        ) {
+            if (shown == null) {
+                JobsInProgressRow(
+                    count = screenState.otherJobsInProgress,
+                    onClick = { onIntent(AnalyzeJobIntent.OnRunningJobClick) },
+                )
+                if (creditsFirst && !creditsPinned) {
+                    creditsOnPage()
+                    Spacer(Modifier.height(AppDimens.SpacingMd))
+                }
+                AnalyzeSourceList(
+                    onPickPhoto = onPickPhoto,
+                    onPickDocument = onPickDocument,
+                    onTypeSelected = { onIntent(AnalyzeScreenIntent.OnInputTypeSelected(it)) },
+                )
+            } else {
+                GivenInput(shown, screenState, onIntent, photoHeight)
+                // The recorder has its own Cancel; leaving under it would throw the speech away.
+                if (!screenState.isRecording) {
+                    AppButtonText(
+                        text = stringResource(Res.string.analyze_change_input),
+                        onClick = { onIntent(AnalyzeScreenIntent.OnChooseOtherClick) },
+                        modifier = Modifier
+                            .padding(top = AppDimens.SpacingSm)
+                            // The label stands near the edge of the card above, not a button's inset away from it.
+                            .offset(x = -AppDimens.SpacingMd)
+                            .testTag("analyze_choose_other"),
+                    )
+                }
+            }
+            if (!creditsFirst && !creditsPinned && credits.all.isNotEmpty()) {
+                Spacer(Modifier.height(AppDimens.SpacingMd))
+                creditsOnPage()
+            }
+        }
+    }
+}
+
+private val PhotoMaxHeight = 200.dp
+private val PhotoMinHeight = 96.dp
+
+@Composable
+private fun GivenInput(
+    type: InputDataType,
+    state: AnalyzeScreenState,
+    onIntent: (AnalyzeScreenIntent) -> Unit,
+    photoHeight: Dp,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    when (type) {
+        InputDataType.PHOTO, InputDataType.PDF, InputDataType.TEXT_FILE ->
+            if (type == InputDataType.PHOTO && !state.photoPreviewFailed) {
+                GivenPhoto(state.photoPreview, photoHeight)
+            } else {
+                GivenFile(type, state.selectedFileName ?: state.selectedFilePath.orEmpty().substringAfterLast('/'))
+            }
+
+        InputDataType.WEB_LINK -> GivenField(
+            value = state.inputUrl,
+            onValueChange = { onIntent(AnalyzeScreenIntent.OnUrlInputChanged(it)) },
+            label = stringResource(Res.string.analyze_url_label),
+            placeholder = stringResource(Res.string.analyze_url_placeholder),
+            error = state.inputError,
+            singleLine = true,
+            testTag = "analyze_url_field",
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                autoCorrectEnabled = false,
+                imeAction = ImeAction.Go,
+            ),
+            // Short of credits: the keyboard goes and the way out under it comes into view.
+            onGo = {
+                if (state.creditsWayOut == null) onIntent(AnalyzeScreenIntent.OnAnalyzeClick) else keyboard?.hide()
+            },
+        )
+
+        InputDataType.RAW_TEXT -> GivenField(
+            value = state.inputText,
+            onValueChange = { onIntent(AnalyzeScreenIntent.OnTextInputChanged(it)) },
+            label = stringResource(Res.string.analyze_text_label),
+            placeholder = stringResource(Res.string.analyze_text_placeholder),
+            error = state.inputError,
+            singleLine = false,
+            testTag = "analyze_text_field",
+        )
+
+        InputDataType.VOICE -> VoiceInputSection(
+            isRecording = state.isRecording,
+            recordedAudioPath = state.recordedAudioPath,
+            recordedAudioDuration = state.recordedAudioDuration,
+            onStartRecording = { onIntent(AnalyzeScreenIntent.OnStartRecording) },
+            onStopRecording = { onIntent(AnalyzeScreenIntent.OnStopRecording) },
+            onRecordingComplete = { path, ms -> onIntent(AnalyzeScreenIntent.OnRecordingComplete(path, ms)) },
+            onRecordingError = { onIntent(AnalyzeScreenIntent.OnRecordingError(it)) },
+            onDeleteRecording = { onIntent(AnalyzeScreenIntent.OnDeleteRecording) },
+        )
+    }
+}
+
+/** A field that is the page: it opens with the caret in it, unless there is already something to read. */
+@Composable
+private fun GivenField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    placeholder: String,
+    error: String?,
+    singleLine: Boolean,
+    testTag: String,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    onGo: () -> Unit = {},
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (value.isBlank()) focus.requestFocus() }
+    Text(
+        text = label,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        // The field says it itself.
+        modifier = Modifier.padding(start = AppDimens.SpacingXs).clearAndSetSemantics {},
+    )
+    Spacer(Modifier.height(AppDimens.SpacingSm))
+    AppTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = placeholder,
+        singleLine = singleLine,
+        maxLines = if (singleLine) 1 else 10,
+        showClearButton = true,
+        // The next edit clears the error; the button stays enabled.
+        isError = error != null,
+        errorMessage = error,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = KeyboardActions(onGo = { onGo() }),
+        modifier = Modifier
+            .focusRequester(focus)
+            .semantics { contentDescription = label }
+            .testTag(testTag),
+    )
 }
 
 @OptIn(ExperimentalTime::class)
@@ -816,45 +767,5 @@ internal fun VoicePermissionBlockedCard(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-    }
-}
-
-/**
- * "This action costs N credits • M credits". [balance] is already net of the credits running jobs
- * hold. Unknown cost ([aiActionCost] null): only "M credits" — never a made-up number. The balance
- * colour follows the same rule as the button barrier ([balanceIsEnough]).
- */
-@Composable
-private fun CostInfoRow(
-    balance: Int,
-    aiActionCost: Int?,
-    balanceIsEnough: Boolean,
-    modifier: Modifier = Modifier
-) {
-    // All users (including premium) now use credits
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // ONE text, so a narrow screen at a large font wraps it as a sentence. Three Texts in a Row
-        // squeezed the balance into a one-letter-wide column at 320dp × 1.5 (RU).
-        val costPart = aiActionCost?.let { stringResource(Res.string.analyze_cost_info, it) }
-        val balancePart = stringResource(Res.string.credits_display, balance)
-        val balanceColor = if (balanceIsEnough) {
-            MaterialTheme.colorScheme.primary
-        } else {
-            MaterialTheme.colorScheme.error
-        }
-        Text(
-            text = buildAnnotatedString {
-                if (costPart != null) append("$costPart • ")
-                withStyle(SpanStyle(color = balanceColor)) { append(balancePart) }
-            },
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.weight(1f, fill = false),
-        )
     }
 }

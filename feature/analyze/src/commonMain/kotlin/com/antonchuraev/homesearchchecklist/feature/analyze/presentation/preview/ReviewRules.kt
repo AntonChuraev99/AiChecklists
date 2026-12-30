@@ -1,13 +1,22 @@
 package com.antonchuraev.homesearchchecklist.feature.analyze.presentation.preview
 
+import com.antonchuraev.homesearchchecklist.feature.analyze.domain.dates.FoundItemDate
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 
 /**
  * One row of the review. [included] is what will be saved, [alreadyThere] means the chosen project
- * has the same thing still to do.
+ * has the same thing still to do. [date] is what will be set for the item; the row then shows the title
+ * without those words.
  */
-data class ReviewRow(val text: String, val included: Boolean, val alreadyThere: Boolean)
+data class ReviewRow(
+    val text: String,
+    val included: Boolean,
+    val alreadyThere: Boolean,
+    val date: FoundItemDate? = null,
+) {
+    val title: String get() = date?.title ?: text
+}
 
 /**
  * Two texts that differ only in case, spaces and punctuation get the same key: "Oat milk" and
@@ -66,6 +75,16 @@ internal fun reviewRows(texts: List<String>, choices: List<Boolean?>, openKeys: 
         val alreadyThere = matchKey(text) in openKeys
         ReviewRow(text, included = choices.getOrNull(index) ?: !alreadyThere, alreadyThere = alreadyThere)
     }
+
+/** The dates of [rows] as they will be set: only for what is saved, in order, and at most [left] (null = any number). */
+internal fun rowsWithDates(rows: List<ReviewRow>, dates: Map<String, FoundItemDate>, left: Int?): List<ReviewRow> {
+    var free = left ?: Int.MAX_VALUE
+    return rows.map { row ->
+        val date = dates[row.text]?.takeIf { row.included && free > 0 } ?: return@map row
+        free--
+        row.copy(date = date)
+    }
+}
 
 /** How many more items fit into [project] (null = a new list) under the Remote Config [maxItems]. */
 internal fun roomFor(project: Checklist?, maxItems: Int): Int =

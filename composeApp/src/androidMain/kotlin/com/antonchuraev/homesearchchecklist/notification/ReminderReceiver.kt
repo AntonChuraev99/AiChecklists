@@ -2,17 +2,12 @@ package com.antonchuraev.homesearchchecklist.notification
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
-import androidx.core.app.NotificationCompat
-import androidx.core.app.TaskStackBuilder
-import androidx.core.os.bundleOf
 import com.antonchuraev.aichecklists.R
-import com.antonchuraev.homesearchchecklist.MainActivity
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
@@ -23,6 +18,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterOneShotFired
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRepeatPassed
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.computeNextOccurrence
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.reopenedIfDue
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.repeatDueAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.shouldNotifyOneShot
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
@@ -92,7 +89,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val repository: ChecklistRepository = koin.get()
 
                 // The non-local returns below leave the lock as well.
-                val (checklist, uncheckedCount) = repeatsLock.withLock {
+                repeatsLock.withLock {
                     val checklist = repository.getChecklistById(checklistId) ?: return@launch
                     // Removed on another device: the sync that brought this could not cancel the alarm.
                     val dueAt = checklist.reminderAt ?: return@launch
@@ -101,21 +98,13 @@ class ReminderReceiver : BroadcastReceiver() {
                         koin.logRingIgnored("list $checklistId", dueAt)
                         return@launch
                     }
-                    val defaultFill = repository.getDefaultFillOneShot(checklistId)
-                    val uncheckedCount = defaultFill?.items?.count { !it.checked } ?: 0
-
                     // One-shot: clear reminderAt after firing. Local-only clear — background bookkeeping
                     // must not mark the row dirty over a newer cloud edit.
                     repository.clearFiredReminder(checklistId)
-                    checklist to uncheckedCount
                 }
 
                 if (koin.shouldPostReminder("checklist one-shot", checklistId)) {
-                    showNotification(
-                        context, checklistId, checklist.name, uncheckedCount,
-                        checklist.reminderFullScreen
-                    )
-                    takeDownIfGone(context, repository, ReminderScheduler.reminderRequestCode(checklistId), checklistId)
+                    koin.show(context, repository, ReminderTarget(checklistId))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -136,10 +125,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 val analytics: AnalyticsTracker? = koin.getOrNull()
 
                 // The non-local returns below leave the lock as well.
-                val (checklist, uncheckedCount) = repeatsLock.withLock {
+                repeatsLock.withLock {
                     val checklist = repository.getChecklistById(checklistId) ?: return@launch
                     val defaultFill = repository.getDefaultFillOneShot(checklistId)
-                    val uncheckedCount = defaultFill?.items?.count { !it.checked } ?: 0
                     val repeatRule = checklist.repeatRule ?: return@launch
 
                     val now = System.currentTimeMillis()
@@ -192,15 +180,10 @@ class ReminderReceiver : BroadcastReceiver() {
                             "total_occurrences" to checklist.repeatOccurrenceCount.toString()
                         ))
                     }
-                    checklist to uncheckedCount
                 }
 
                 if (koin.shouldPostReminder("checklist repeat", checklistId)) {
-                    showNotification(
-                        context, checklistId, checklist.name, uncheckedCount,
-                        checklist.reminderFullScreen
-                    )
-                    takeDownIfGone(context, repository, ReminderScheduler.reminderRequestCode(checklistId), checklistId)
+                    koin.show(context, repository, ReminderTarget(checklistId))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -219,7 +202,7 @@ class ReminderReceiver : BroadcastReceiver() {
                 val koin = GlobalContext.getOrNull() ?: return@launch
                 val repository: ChecklistRepository = koin.get()
 
-                val (checklist, item) = repeatsLock.withLock {
+                repeatsLock.withLock {
                     // Gone: its tasks ring no more.
                     val checklist = repository.getChecklistById(checklistId) ?: return@launch
                     val now = System.currentTimeMillis()
@@ -246,15 +229,10 @@ class ReminderReceiver : BroadcastReceiver() {
                         }
                         return@launch
                     }
-                    checklist to item
                 }
 
                 if (koin.shouldPostReminder("item one-shot", checklistId)) {
-                    showItemNotification(
-                        context, checklistId, fillId, itemId, checklist.name, item.text,
-                        item.reminderFullScreen
-                    )
-                    takeDownIfGone(context, repository, ReminderScheduler.itemReminderRequestCode(fillId, itemId), checklistId, fillId, itemId)
+                    koin.show(context, repository, ReminderTarget(checklistId, fillId, itemId))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -276,13 +254,15 @@ class ReminderReceiver : BroadcastReceiver() {
                 val repository: ChecklistRepository = koin.get()
                 val scheduler: ChecklistReminderScheduler = koin.get()
 
-                val (checklist, item) = repeatsLock.withLock {
+                repeatsLock.withLock {
                     // Gone: its tasks ring no more.
                     val checklist = repository.getChecklistById(checklistId) ?: return@launch
                     val now = System.currentTimeMillis()
                     var rung: ChecklistFillItem? = null
                     // Local-only write — see handleItemOneShot.
-                    val stored = repository.updateItemLocalOnlyFromAlarm(fillId, itemId) { item ->
+                    val stored = repository.updateItemLocalOnlyFromAlarm(fillId, itemId) { saved ->
+                        // Done on an earlier day: the alarm may be the first to notice that this is the next one.
+                        val item = saved.reopenedIfDue(now)
                         // Guard: no notification if the item is completed, or its repeat was removed or moved
                         if (item.checked || item.repeatRule == null || item.repeatNextAt?.let { dueIsAhead(it, now) } == true) {
                             item
@@ -292,10 +272,9 @@ class ReminderReceiver : BroadcastReceiver() {
                             item.afterRepeatPassed(nowMillis = now, isFolder = checklist.hasFolderRow(item))
                         }
                     } ?: return@launch
-                    val nextOccurrence = stored.repeatNextAt
-                    val item = rung
-                    if (item == null) {
-                        if (!stored.checked && stored.repeatRule != null && nextOccurrence != null) {
+                    val nextOccurrence = stored.repeatDueAt()
+                    if (rung == null) {
+                        if (nextOccurrence != null) {
                             if (stored.alarmEnabled) scheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextOccurrence)
                             koin.logRingIgnored("item $itemId", nextOccurrence)
                         }
@@ -306,15 +285,10 @@ class ReminderReceiver : BroadcastReceiver() {
                     if (nextOccurrence != null) {
                         scheduler.scheduleItemRepeat(checklistId, fillId, itemId, nextOccurrence)
                     }
-                    checklist to item
                 }
 
                 if (koin.shouldPostReminder("item repeat", checklistId)) {
-                    showItemNotification(
-                        context, checklistId, fillId, itemId, checklist.name, item.text,
-                        item.reminderFullScreen
-                    )
-                    takeDownIfGone(context, repository, ReminderScheduler.itemReminderRequestCode(fillId, itemId), checklistId, fillId, itemId)
+                    koin.show(context, repository, ReminderTarget(checklistId, fillId, itemId))
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -349,184 +323,13 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     /**
-     * A tick or a deletion written after the ring was read and before its notification was up: [takeDownGoneReminders]
-     * has looked too early for it, and may not look again.
+     * Shows the reminder as its rows are now, after the bookkeeping. A tick or a deletion written before the notification
+     * was up is looked for once more: [takeDownGoneReminders] has looked too early for it, and may not look again.
      */
-    private suspend fun takeDownIfGone(
-        context: Context,
-        repository: ChecklistRepository,
-        notificationId: Int,
-        checklistId: Long,
-        fillId: Long? = null,
-        itemId: String? = null,
-    ) {
-        val stands = repository.getChecklistById(checklistId) != null &&
-            (fillId == null || repository.getFillById(fillId)?.takeUnless { it.isDeleted }?.items?.any { it.id == itemId && !it.checked } == true)
-        if (!stands) context.getSystemService(NotificationManager::class.java).cancel(notificationId)
-    }
-
-    private fun showItemNotification(
-        context: Context,
-        checklistId: Long,
-        fillId: Long,
-        itemId: String,
-        checklistName: String,
-        itemText: String,
-        fullScreen: Boolean
-    ) {
-        val notificationId = ReminderScheduler.itemReminderRequestCode(fillId, itemId)
-        val useFsi = shouldUseFullScreenIntent(fullScreen, canPostFullScreen(context))
-
-        val deepLinkIntent = Intent(context, MainActivity::class.java).apply {
-            action = ACTION_OPEN_CHECKLIST
-            putExtra(EXTRA_NAVIGATE_CHECKLIST_ID, checklistId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentPendingIntent = TaskStackBuilder.create(context).run {
-            addNextIntentWithParentStack(deepLinkIntent)
-            getPendingIntent(
-                notificationId,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )!!
-        }
-
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_checkbox_checked)
-            .setContentTitle(checklistName.take(200))
-            .setContentText(itemText.take(200))
-            // For takeDownGoneReminders.
-            .addExtras(bundleOf(EXTRA_CHECKLIST_ID to checklistId, EXTRA_FILL_ID to fillId, EXTRA_ITEM_ID to itemId))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(contentPendingIntent)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_checkbox_checked)
-                    .setContentTitle(context.getString(R.string.app_name))
-                    .setContentText(context.getString(R.string.reminder_notification_tap))
-                    .build()
-            )
-
-        if (useFsi) {
-            // Alarm-style: fires the FullScreenReminderActivity over the lock screen. CATEGORY_ALARM
-            // is the defensible Play declaration for this app's reminders (NOT CATEGORY_CALL).
-            val fullScreenPendingIntent = PendingIntent.getActivity(
-                context,
-                notificationId,
-                FullScreenReminderActivity.createIntent(
-                    context = context,
-                    checklistId = checklistId,
-                    checklistName = checklistName.take(200),
-                    itemText = itemText.take(200),
-                    notificationId = notificationId
-                ),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setFullScreenIntent(fullScreenPendingIntent, true)
-        } else {
-            // Standard heads-up reminder (also the silent degrade path when FSI is not permitted).
-            builder.setCategory(NotificationCompat.CATEGORY_REMINDER)
-        }
-
-        val notificationManager = context.getSystemService(NotificationManager::class.java)
-        // Use a unique notification ID so item notifications don't overwrite checklist notifications
-        notificationManager.notify(notificationId, builder.build())
-    }
-
-    /**
-     * Whether the OS currently permits posting a full-screen-intent notification. On API 34+ this
-     * is gated by [NotificationManager.canUseFullScreenIntent]; below 34 the (auto-granted) normal
-     * permission covers it, so it is always allowed.
-     */
-    private fun canPostFullScreen(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
-        } else {
-            true
-        }
-    }
-
-    private fun showNotification(
-        context: Context,
-        checklistId: Long,
-        checklistName: String,
-        uncheckedCount: Int,
-        fullScreen: Boolean
-    ) {
-        val body = if (uncheckedCount == 0) {
-            context.getString(R.string.reminder_all_completed)
-        } else {
-            context.resources.getQuantityString(
-                R.plurals.reminder_items_remaining,
-                uncheckedCount,
-                uncheckedCount
-            )
-        }
-
-        val notificationId = ReminderScheduler.reminderRequestCode(checklistId)
-        val useFsi = shouldUseFullScreenIntent(fullScreen, canPostFullScreen(context))
-
-        val deepLinkIntent = Intent(context, MainActivity::class.java).apply {
-            action = ACTION_OPEN_CHECKLIST
-            putExtra(EXTRA_NAVIGATE_CHECKLIST_ID, checklistId)
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = TaskStackBuilder.create(context).run {
-            addNextIntentWithParentStack(deepLinkIntent)
-            getPendingIntent(
-                notificationId,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )!!
-        }
-
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_checkbox_checked)
-            .setContentTitle(checklistName.take(200))
-            .setContentText(body)
-            // For takeDownGoneReminders.
-            .addExtras(bundleOf(EXTRA_CHECKLIST_ID to checklistId))
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setPublicVersion(
-                NotificationCompat.Builder(context, CHANNEL_ID)
-                    .setSmallIcon(R.drawable.ic_checkbox_checked)
-                    .setContentTitle(context.getString(R.string.app_name))
-                    .setContentText(context.getString(R.string.reminder_notification_tap))
-                    .build()
-            )
-
-        if (useFsi) {
-            // Alarm-style: fires the FullScreenReminderActivity over the lock screen. CATEGORY_ALARM
-            // is the defensible Play declaration for this app's reminders (NOT CATEGORY_CALL). The
-            // checklist has no single item text, so the "N items remaining" / "all completed" body
-            // is passed as the itemText the activity renders.
-            val fullScreenPendingIntent = PendingIntent.getActivity(
-                context,
-                notificationId,
-                FullScreenReminderActivity.createIntent(
-                    context = context,
-                    checklistId = checklistId,
-                    checklistName = checklistName.take(200),
-                    itemText = body.take(200),
-                    notificationId = notificationId
-                ),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            builder
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setFullScreenIntent(fullScreenPendingIntent, true)
-        } else {
-            // Standard heads-up reminder (also the silent degrade path when FSI is not permitted).
-            builder.setCategory(NotificationCompat.CATEGORY_REMINDER)
-        }
-
-        val notificationManager = context.getSystemService(NotificationManager::class.java)
-        notificationManager.notify(notificationId, builder.build())
+    private suspend fun Koin.show(context: Context, repository: ChecklistRepository, target: ReminderTarget) {
+        val notifications = ReminderNotifications(context, repository, getOrNull())
+        notifications.show(target)
+        if (notifications.contentOf(target) == null && target.notificationId !in AnsweredReminders) notifications.cancel(target)
     }
 
     companion object {

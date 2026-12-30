@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -146,8 +147,17 @@ private class FakeAiChatRepository(
         return agentStepResults.getOrElse(index) { AgentStepResult.ServiceError }
     }
 
-    override suspend fun classify(input: String, locale: ChatLocale, skipLayer1: Boolean): IntentClassification {
+    /** The list names each classify call carried. */
+    val classifyListNames = mutableListOf<List<String>?>()
+
+    override suspend fun classify(
+        input: String,
+        locale: ChatLocale,
+        skipLayer1: Boolean,
+        listNames: List<String>?,
+    ): IntentClassification {
         classifyCallCount++
+        classifyListNames.add(listNames)
         lastSkipLayer1 = skipLayer1
         classifyGate?.await()
         return if (skipLayer1 && skipLayer1Result != null) skipLayer1Result else classifyResult
@@ -269,7 +279,10 @@ private class FakeToolCallDispatcher(
     private val outcome: DispatchOutcome = DispatchOutcome.Success("chat_dispatch_added", listOf("item")),
     private val undoOutcome: DispatchOutcome = DispatchOutcome.Success("chat_undo_removed", listOf("item")),
     private val moveOutcome: DispatchOutcome = DispatchOutcome.Success("chat_dispatch_added_to", listOf("item", "list")),
+    private val unknownList: Boolean = false,
 ) : ToolCallDispatcher {
+    override suspend fun namesUnknownList(toolCall: ToolCall): Boolean = unknownList
+
     var lastDispatched: ToolCall? = null
     var dispatchCount = 0
     var lastUndone: UndoHandle? = null
@@ -879,6 +892,38 @@ class ChatViewModelTest {
         val userMsg = vm.screenState.value.messages.first()
         assertEquals(RoutingLayer.Classifier, userMsg.routedLayer)
         assertEquals(1, userMsg.costCredits, "Layer 2 (classifier) costs 1 credit — costCredits must be 1")
+    }
+
+    // ── 9b. The server names the price: its number wins over the layer's ─────
+
+    private suspend fun userCostFor(charged: Int?, layer: RoutingLayer, intent: ChatIntent): Int {
+        val vm = makeVm(
+            repo = FakeAiChatRepository(
+                classifyResult = IntentClassification(
+                    intent = intent,
+                    confidence = 0.9f,
+                    layer = layer,
+                    preBuiltToolCall = ToolCall.AddItem(checklistHint = "shopping", itemText = "milk")
+                        .takeIf { intent == ChatIntent.CreateItem },
+                    creditsCharged = charged,
+                ),
+            ),
+        )
+        vm.sendIntent(ChatScreenIntent.OnInputChange("add milk to shopping"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        return vm.screenState.value.messages.first().costCredits
+    }
+
+    @Test
+    fun userMessagePrice_followsTheServersCharge() = runTest {
+        val command = ChatIntent.CreateItem
+        assertEquals(0, userCostFor(0, RoutingLayer.Classifier, command), "the server took nothing")
+        assertEquals(1, userCostFor(1, RoutingLayer.Classifier, command), "the server took one")
+        assertEquals(1, userCostFor(null, RoutingLayer.Classifier, command), "an old server: the layer's price")
+        assertEquals(0, userCostFor(0, RoutingLayer.FullChat, ChatIntent.FreeForm), "passed on, refunded")
+        assertEquals(1, userCostFor(1, RoutingLayer.FullChat, ChatIntent.FreeForm), "passed on, refund failed")
+        assertEquals(0, userCostFor(null, RoutingLayer.FullChat, ChatIntent.FreeForm), "an old server, as before")
+        assertEquals(0, userCostFor(1, RoutingLayer.Classifier, ChatIntent.InsufficientCredits), "402 charges nothing")
     }
 
     // ── 10. RequiresPremium outcome → emits ShowSnackbar with correct key ──────
@@ -1927,7 +1972,7 @@ class ChatViewModelTest {
         )
     }
 
-    // ── 38. OnAgentPlanCancel → declined results sent, loop continues gracefully ──
+    // ── 38. OnAgentPlanCancel → the turn ends, declined results go out with the next message ──
 
     @Test
     fun agentLoop_mutatingToolCall_planCardCancelled_declinedResult() = runTest {
@@ -1972,6 +2017,11 @@ class ChatViewModelTest {
         // Dispatcher must NOT have been called (declined path)
         assertEquals(0, fakeDispatcher.dispatchCount,
             "Dispatcher must NOT be called when user cancels")
+        assertEquals(1, repo.agentStepTranscripts.size, "the cancel itself sends nothing")
+
+        vm.sendIntent(ChatScreenIntent.OnInputChange("thanks"))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
 
         // COUNT INVARIANT: ToolResults in second agentStep transcript has size == 1
         val secondCallTranscript = repo.agentStepTranscripts[1]
@@ -1985,10 +2035,11 @@ class ChatViewModelTest {
         assertEquals("declined", resultJson["status"]?.toString()?.trim('"'),
             "Declined result must have status=declined")
 
-        // Final message received after cancelled batch
+        // The answer to the next message; the reply to the cancel is a key the host turns into a bubble
         assertNull(vm.screenState.value.pendingChoice)
         val assistantMsgs = vm.screenState.value.messages.filter { it.role == ChatRole.Assistant }
         assertEquals(1, assistantMsgs.size)
+        assertEquals("Okay, I won't delete it.", assistantMsgs.last().content)
     }
 
     // ── 38b. Double send while a turn is in flight (prod 2026-11-22, user I) ─────
@@ -5404,14 +5455,13 @@ class ChatViewModelTest {
         assertNull(dispatched.checklistHint, "and must not invent a hint either")
     }
 
-    // ══ 66c. CONTROL-arm guard: the agent path is unbiased by an OPEN checklist ════
+    // ══ 66c. The agent path over an OPEN checklist ═════════════════════════════════
     //
-    // The control arm's normal chat entry point is the dock on ChecklistDetailScreen. Before the
-    // screen-aware work the agent path dispatched mapped calls RAW. Both tests below pin that
-    // baseline: it must not move while the nav_v2_arm A/B is live.
+    // A call that names no list works with the open one. The exception is the bulk clear: it
+    // deletes, so it still asks which list.
 
     @Test
-    fun agentPath_openChecklist_leavesTheListlessAddUnbiased() = runTest {
+    fun agentPath_openChecklist_sendsTheListlessAddToTheOpenList() = runTest {
         val repo = addMilkAgentRepo()
         val dispatcher = FakeToolCallDispatcher()
         val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = inboxCheckistRepo())
@@ -5429,15 +5479,11 @@ class ChatViewModelTest {
         testScheduler.advanceUntilIdle()
 
         val dispatched = assertIs<ToolCall.AddItem>(dispatcher.lastDispatched)
-        assertNull(
-            dispatched.checklistId,
-            "the agent path never carried the open checklist's id — the list still reaches the " +
-                "model as a NAME in the prompt, exactly as in the frozen baseline arm",
-        )
+        assertEquals(42L, dispatched.checklistId, "an item with no list named belongs to the open checklist")
         assertEquals(
             "Groceries",
             repo.agentStepContextNames.first(),
-            "…and the name half of the context is what does keep working",
+            "the model still reads the open list by name",
         )
     }
 
@@ -5509,5 +5555,138 @@ class ChatViewModelTest {
             repo.agentStepScreenSnapshots[1],
             "round 2 must NOT re-upload the inbox — the model's own tool results are authoritative",
         )
+    }
+}
+
+/** A Layer 2 command the app cannot aim by itself, and the open list on the agent path. */
+class ChatListTargetTest {
+
+    private val testDispatcher = UnconfinedTestDispatcher()
+
+    @BeforeTest
+    fun setUp() {
+        Dispatchers.setMain(testDispatcher)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    private fun lists(vararg names: String) = FakeChecklistRepository(
+        seed = names.mapIndexed { index, name -> Checklist(id = index + 1L, name = name, items = emptyList()) },
+    )
+
+    private fun classified(intent: ChatIntent, toolCall: ToolCall, agent: List<AgentStepResult>) = FakeAiChatRepository(
+        classifyResult = IntentClassification(
+            intent = intent,
+            confidence = 1.0f,
+            layer = RoutingLayer.Classifier,
+            preBuiltToolCall = toolCall,
+        ),
+        agentStepResults = agent,
+    )
+
+    private fun TestScope.send(vm: ChatViewModel, text: String): List<ChatScreenSideEffect> {
+        val effects = mutableListOf<ChatScreenSideEffect>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.sideEffect.collect { effects += it } }
+        vm.sendIntent(ChatScreenIntent.OnInputChange(text))
+        vm.sendIntent(ChatScreenIntent.OnSendClick)
+        testScheduler.advanceUntilIdle()
+        return effects
+    }
+
+    private val answered = listOf(AgentStepResult.Final(content = "Added.", creditsRemaining = 6))
+
+    /** "add milk to the inbox" works there for one credit, though no other screen finds the Inbox by name. */
+    @Test
+    fun onTheInboxScreen_theClassifierAlsoKnowsTheInbox() = runTest {
+        val repo = classified(ChatIntent.CreateItem, ToolCall.AddItem("Inbox", "milk"), answered)
+        val vm = makeVm(
+            repo = repo,
+            checklistRepo = FakeChecklistRepository(
+                seed = listOf(
+                    Checklist(id = 1L, name = "Groceries", items = emptyList()),
+                    Checklist(id = 9L, name = "Inbox", items = emptyList(), isInbox = true),
+                ),
+            ),
+        )
+
+        send(vm, "add milk to groceries")
+        vm.sendIntent(ChatScreenIntent.OnSetScreenContext(checklistId = null, surface = ChatSurface.Inbox))
+        send(vm, "add milk to the inbox")
+
+        assertEquals(listOf<List<String>?>(listOf("Groceries"), listOf("Inbox", "Groceries")), repo.classifyListNames)
+    }
+
+    @Test
+    fun addToAListNobodyHas_goesToTheAgent_withoutAnErrorBubble() = runTest {
+        val repo = classified(ChatIntent.CreateItem, ToolCall.AddItem("покупки", "картошка"), answered)
+        val dispatcher = FakeToolCallDispatcher(unknownList = true)
+        val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = lists("Продукты"))
+
+        val effects = send(vm, "закинь картошки в покупки")
+
+        assertEquals(1, repo.agentStepCallCount)
+        assertEquals(0, dispatcher.dispatchCount, "the Layer 2 action must not run as well")
+        assertEquals(emptyList(), effects.filterIsInstance<ChatScreenSideEffect.ShowAssistantMessage>())
+        assertEquals("Added.", vm.screenState.value.messages.last().content)
+    }
+
+    @Test
+    fun deleteFromAListNobodyHas_goesToTheAgent_beforeAskingToConfirm() = runTest {
+        val repo = classified(ChatIntent.DeleteItem, ToolCall.DeleteItem("покупки", "картошка"), answered)
+        val dispatcher = FakeToolCallDispatcher(unknownList = true)
+        val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = lists("Продукты"))
+
+        send(vm, "убери картошку из покупок")
+
+        assertNull(vm.screenState.value.pendingChoice)
+        assertEquals(1, repo.agentStepCallCount)
+        assertEquals(0, dispatcher.dispatchCount)
+    }
+
+    @Test
+    fun agentRefusingTheEscalatedTurnForCredits_showsTheBanner() = runTest {
+        val repo = classified(
+            ChatIntent.CreateItem,
+            ToolCall.AddItem("покупки", "картошка"),
+            listOf(AgentStepResult.InsufficientCredits),
+        )
+        val vm = makeVm(
+            repo = repo,
+            dispatcher = FakeToolCallDispatcher(unknownList = true),
+            checklistRepo = lists("Продукты"),
+        )
+
+        val effects = send(vm, "закинь картошки в покупки")
+
+        assertNotNull(vm.screenState.value.outOfCredits)
+        assertEquals(false, vm.screenState.value.isProcessing)
+        assertEquals(emptyList(), effects.filterIsInstance<ChatScreenSideEffect.ShowAssistantMessage>())
+    }
+
+    @Test
+    fun agentAddNamingNoList_withAListOpen_goesToThatList() = runTest {
+        val repo = FakeAiChatRepository(
+            classifyResult = IntentClassification(ChatIntent.FreeForm, 1.0f, RoutingLayer.FullChat),
+            agentStepResults = listOf(
+                AgentStepResult.ToolCalls(
+                    calls = listOf(
+                        AgentToolCall("call-1", "add_item", buildJsonObject { put("item_text", "milk") }),
+                    ),
+                    creditsRemaining = 6,
+                ),
+            ) + answered,
+        )
+        val dispatcher = FakeToolCallDispatcher()
+        val vm = makeVm(repo = repo, dispatcher = dispatcher, checklistRepo = lists("Ремонт кухни", "Продукты"))
+        vm.sendIntent(ChatScreenIntent.OnSetScreenContext(checklistId = 2L, surface = ChatSurface.ChecklistDetail))
+
+        send(vm, "add milk")
+        vm.sendIntent(ChatScreenIntent.OnChoiceSelected("execute_all"))
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(2L, assertIs<ToolCall.AddItem>(dispatcher.lastDispatched).checklistId)
     }
 }

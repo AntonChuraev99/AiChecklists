@@ -11,6 +11,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistD
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.colorIndexOrNull
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.emojiOrNull
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.toDomain
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -41,6 +43,7 @@ import kotlinx.serialization.json.Json
 class SyncRepositoryImpl(
     private val checklistDao: ChecklistDao,
     private val fillDao: ChecklistFillDao,
+    private val transactionRunner: ChecklistTransactionRunner,
     private val firestoreDataSource: FirestoreSyncDataSource,
     private val authRepository: GoogleAuthRepository,
     private val initialUploadGate: InitialUploadGate,
@@ -116,9 +119,16 @@ class SyncRepositoryImpl(
             log("push: skipped — not authenticated yet (no-op)")
             return AppResult.Success(Unit)
         }
-        _syncState.value = SyncState.Syncing
         return try {
             val pendingChecklists = checklistDao.getPendingSync()
+            if (pendingChecklists.isEmpty() && fillDao.getPendingSync().isEmpty()) {
+                // Every push ends here once more: marking its rows SYNCED is itself a change of
+                // `checklists`, which is what starts a push. Not a sync, so it is not shown as one
+                // (DeskSyncRepository takes Syncing -> Idle for a finished pull).
+                _syncState.update { if (it is SyncState.Error) SyncState.Idle else it }
+                return AppResult.Success(Unit)
+            }
+            _syncState.value = SyncState.Syncing
             log("push: ${pendingChecklists.size} pending checklists")
             val uploadedChecklistIds = mutableSetOf<Long>()
             for (entity in pendingChecklists) {
@@ -167,10 +177,9 @@ class SyncRepositoryImpl(
 
             // Drop any local PENDING_DELETE fill tombstones: the parent re-upload above
             // already removed them from the cloud document via active-fills filtering.
-            for (fill in pendingFills) {
-                if (fill.syncStatus == SyncStatus.PENDING_DELETE.value) {
-                    fillDao.deleteById(fill.id)
-                }
+            val deletedFills = pendingFills.filter { it.syncStatus == SyncStatus.PENDING_DELETE.value }
+            if (deletedFills.isNotEmpty()) {
+                transactionRunner.withTransaction { deletedFills.forEach { fillDao.deleteById(it.id) } }
             }
 
             _syncState.value = SyncState.Idle
@@ -186,44 +195,44 @@ class SyncRepositoryImpl(
     /**
      * Uploads any not-yet-uploaded attachment bytes for [fill] to Firebase Storage, stamping
      * [com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Attachment.storagePath].
-     * Returns the fill with updated items (persisted to Room) so the synced itemsJson carries the
-     * cloud keys. A failed upload leaves storagePath null — that attachment retries on the next push
+     * Returns the fill as stored now, with the cloud keys, so the synced itemsJson carries them; null
+     * when it was deleted while the bytes were uploading. A failed upload leaves storagePath null — that attachment retries on the next push
      * while the rest of the document still syncs.
      *
      * Only fields inside the items JSON change here; updatedAt/syncStatus are intentionally left as
      * they are so the caller still bumps/marks them exactly as before. fillDao.insert() is an upsert
      * on the existing id, so the row identity (and thus the subsequent markSynced(id)) is preserved.
+     * The keys go into the row read AFTER the network, so an edit made meanwhile is not overwritten.
      */
-    private suspend fun uploadPendingAttachments(uid: String, fill: ChecklistFillEntity): ChecklistFillEntity {
+    private suspend fun uploadPendingAttachments(uid: String, fill: ChecklistFillEntity): ChecklistFillEntity? {
         val hasPending = fill.items.any { item ->
             item.attachments.any { a -> a.storagePath == null && a.path.isNotBlank() }
         }
         if (!hasPending) return fill
-        var changed = false
-        val updatedItems = fill.items.map { item ->
-            if (item.attachments.none { it.storagePath == null && it.path.isNotBlank() }) return@map item
-            val updatedAtts = item.attachments.map { att ->
-                if (att.storagePath != null || att.path.isBlank()) return@map att
+        val uploadedKeys = mutableMapOf<String, String>()
+        for (item in fill.items) {
+            for (att in item.attachments) {
+                if (att.storagePath != null || att.path.isBlank()) continue
                 val key = AttachmentCloudPaths.forAttachment(uid, fill.id, item.id, att.id, att.fileName)
                 when (val r = attachmentCloudStorage.upload(att.path, key)) {
-                    is AppResult.Success -> {
-                        changed = true
-                        att.copy(storagePath = key)
-                    }
-                    is AppResult.Error -> {
+                    is AppResult.Success -> uploadedKeys[att.id] = key
+                    is AppResult.Error ->
                         logError("attachment upload failed id=${att.id}: ${r.exception.message}", r.exception)
-                        att
-                    }
-                    is AppResult.Loading -> att
+                    is AppResult.Loading -> Unit
                 }
             }
-            item.withAttachments(updatedAtts)
         }
-        if (!changed) return fill
-        val updatedFill = fill.copy(items = updatedItems)
-        // Persist the stamped storagePath; updatedAt/syncStatus untouched (caller bumps/marks).
-        fillDao.insert(updatedFill)
-        return updatedFill
+        if (uploadedKeys.isEmpty()) return fill
+        var stamped: ChecklistFillEntity? = null
+        transactionRunner.withTransaction {
+            val stored = fillDao.getById(fill.id)?.takeUnless { it.isDeleted } ?: return@withTransaction
+            val items = stored.items.map { item ->
+                if (item.attachments.none { it.id in uploadedKeys }) return@map item
+                item.withAttachments(item.attachments.map { it.copy(storagePath = it.storagePath ?: uploadedKeys[it.id]) })
+            }
+            stamped = stored.copy(items = items).also { fillDao.insert(it) }
+        }
+        return stamped
     }
 
     /**
@@ -260,7 +269,7 @@ class SyncRepositoryImpl(
 
     /**
      * Uploads one checklist (with its active fills embedded) to Firestore and, on
-     * success, marks the checklist and those fills SYNCED.
+     * success, marks the checklist and those fills SYNCED (see [markUploaded]).
      *
      * Missing cloudIds are resolved (and persisted) by [ensureCloudId] / [ensureFillCloudId].
      *
@@ -281,15 +290,14 @@ class SyncRepositoryImpl(
         // (the cross-device anchor). Stamping persists to Room too — id is preserved, so
         // the markSynced(it.id) below still targets the same rows.
         val rawFills = fillDao.getActiveFillsByChecklistId(entity.id)
-        val fills = rawFills.map { uploadPendingAttachments(uid, it) }
+        val fills = rawFills.mapNotNull { uploadPendingAttachments(uid, it) }
         val fillSyncData = fills.map { fill -> fill.toFillSyncData(cloudId = ensureFillCloudId(fill)) }
         val now = currentTimeMillis()
         val syncData = entity.copy(updatedAt = now).toSyncData(cloudId = cid, fills = fillSyncData)
         log("push: uploading '${entity.name}' cloudId=$cid, ${fills.size} fills")
         when (val result = firestoreDataSource.uploadChecklist(uid, syncData)) {
             is AppResult.Success -> {
-                checklistDao.markSynced(entity.id, updatedAt = now)
-                fills.forEach { fillDao.markSynced(it.id, updatedAt = now) }
+                markUploaded(entity, fills, now)
                 log("push: '${entity.name}' synced OK")
             }
             is AppResult.Error ->
@@ -298,13 +306,41 @@ class SyncRepositoryImpl(
         }
     }
 
+    /**
+     * Marks what was sent SYNCED in one transaction, i.e. one wave for the screens instead of one per
+     * row. A row edited, deleted or marked for upload since it was read ([list], [fills]) is left as it
+     * is: every such write moves `updatedAt` or `syncStatus`, and the cloud does not have it yet.
+     */
+    private suspend fun markUploaded(list: ChecklistEntity, fills: List<ChecklistFillEntity>, now: Long) {
+        transactionRunner.withTransaction {
+            if (checklistDao.getById(list.id)?.isStillAsSent(list) == true) {
+                checklistDao.markSynced(list.id, updatedAt = now)
+            }
+            val sent = fills.associateBy { it.id }
+            for (stored in fillDao.getActiveFillsByChecklistId(list.id)) {
+                val read = sent[stored.id] ?: continue
+                if (stored.updatedAt == read.updatedAt && stored.syncStatus == read.syncStatus) {
+                    fillDao.markSynced(stored.id, updatedAt = now)
+                }
+            }
+        }
+    }
+
+    private fun ChecklistEntity.isStillAsSent(read: ChecklistEntity): Boolean =
+        updatedAt == read.updatedAt && syncStatus == read.syncStatus
+
+    /** Claims the rows made before the login for [uid]. */
+    private suspend fun assignUserIdToAll(uid: String) = transactionRunner.withTransaction {
+        checklistDao.assignUserIdToAll(uid)
+        fillDao.assignUserIdToAll(uid)
+    }
+
     override suspend fun initialUpload(): AppResult<Unit> {
         val uid = currentUserId ?: return AppResult.Error(Exception("Not authenticated"))
         _syncState.value = SyncState.Syncing
         return try {
             log("initialUpload: assigning userId=$uid to all local data")
-            checklistDao.assignUserIdToAll(uid)
-            fillDao.assignUserIdToAll(uid)
+            assignUserIdToAll(uid)
 
             val allChecklists = checklistDao.getAllActive()
             log("initialUpload: ${allChecklists.size} active checklists to upload")
@@ -314,7 +350,7 @@ class SyncRepositoryImpl(
                 // Firestore with a blank document id and sink the whole batch.
                 val cid = ensureCloudId(entity)
                 val fills = fillDao.getActiveFillsByChecklistId(entity.id)
-                    .map { uploadPendingAttachments(uid, it) }
+                    .mapNotNull { uploadPendingAttachments(uid, it) }
                 val fillSyncData = fills.map { fill -> fill.toFillSyncData(cloudId = ensureFillCloudId(fill)) }
                 entity.toSyncData(cloudId = cid, fills = fillSyncData)
             }
@@ -324,8 +360,14 @@ class SyncRepositoryImpl(
                 when (val result = firestoreDataSource.uploadBatch(uid, syncDataList)) {
                     is AppResult.Success -> {
                         val now = currentTimeMillis()
-                        allChecklists.forEach { checklistDao.markSynced(it.id, updatedAt = now) }
-                        logInfo("initialUpload: batch OK, all marked synced")
+                        val sent = allChecklists.associateBy { it.id }
+                        // Same rule as in markUploaded: an edit made during the upload stays pending.
+                        transactionRunner.withTransaction {
+                            checklistDao.getAllActive()
+                                .filter { stored -> sent[stored.id]?.let { stored.isStillAsSent(it) } == true }
+                                .forEach { checklistDao.markSynced(it.id, updatedAt = now) }
+                        }
+                        logInfo("initialUpload: batch OK, marked synced")
                     }
                     is AppResult.Error -> {
                         // Propagate the failure so the caller (onUserAuthenticated) does NOT
@@ -410,8 +452,7 @@ class SyncRepositoryImpl(
         logInfo("onAuth: starting sync pipeline for uid=$userId")
         // Claim any local "guest" rows (created before login) for this uid.
         // Idempotent (WHERE userId IS NULL) — safe to run on every start.
-        checklistDao.assignUserIdToAll(userId)
-        fillDao.assignUserIdToAll(userId)
+        assignUserIdToAll(userId)
 
         // One-time bulk upload of pre-existing local data — ONLY on the first link
         // of this uid. On subsequent starts this is skipped so that checklists
@@ -441,7 +482,22 @@ class SyncRepositoryImpl(
         logInfo("onAuth: sync pipeline started")
     }
 
+    /**
+     * One transaction per document: one wave for the screens, no local edit between the check and the
+     * write, and a document that cannot be read does not take the others with it. Most documents of a
+     * pull change nothing, those do not take the write lock.
+     */
     private suspend fun mergeRemoteChecklist(remote: ChecklistSyncData) {
+        val local = checklistDao.getByCloudId(remote.cloudId)
+        if (local != null && (local.syncStatus == SyncStatus.PENDING_UPLOAD.value || remote.updatedAt <= local.updatedAt)) {
+            log("merge: SKIP '${remote.name}' (local has unsynced edits, is newer or equal)")
+            return
+        }
+        transactionRunner.withTransaction { writeRemoteChecklist(remote) }
+    }
+
+    /** Call it inside a transaction. */
+    private suspend fun writeRemoteChecklist(remote: ChecklistSyncData) {
         val local = checklistDao.getByCloudId(remote.cloudId)
         if (local == null) {
             // An incoming system-Inbox document must be reconciled against the Inbox this device may
@@ -643,13 +699,16 @@ class SyncRepositoryImpl(
         val staleCloudIds = checklistDao.getSyncedCloudIds().toSet() - remoteCloudIds
         if (staleCloudIds.isEmpty()) return
         log("reconcile: ${staleCloudIds.size} local SYNCED checklist(s) absent from cloud — removing")
-        for (cid in staleCloudIds) {
-            val entity = checklistDao.getByCloudId(cid) ?: continue
-            // Remove the checklist's fills first, then the checklist itself (hard
-            // local delete — no PENDING_DELETE, the cloud already has none).
-            fillDao.deleteByChecklistId(entity.id)
-            checklistDao.deleteById(entity.id)
-            logInfo("reconcile: removed local '${entity.name}' (absent from cloud)")
+        transactionRunner.withTransaction {
+            for (cid in staleCloudIds) {
+                // Asked again: it may have been edited since, and a pending row is never removed.
+                val entity = checklistDao.getByCloudId(cid)?.takeIf { it.syncStatus == SyncStatus.SYNCED.value } ?: continue
+                // Remove the checklist's fills first, then the checklist itself (hard
+                // local delete — no PENDING_DELETE, the cloud already has none).
+                fillDao.deleteByChecklistId(entity.id)
+                checklistDao.deleteById(entity.id)
+                logInfo("reconcile: removed local '${entity.name}' (absent from cloud)")
+            }
         }
     }
 

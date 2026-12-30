@@ -64,6 +64,15 @@ class AnalysisNotificationCopyTest {
     }
 
     @Test
+    fun failedFill_isMarkedAsFill() {
+        val fill = job(
+            status = AnalysisJobStatus.Failed(AnalysisJobFailure(AiFailureReason.NETWORK, null, true)),
+            target = AnalysisJobTarget.Fill(checklistId = 3L, checklistName = "Move-in", fillDefault = false, isFillMode = true),
+        )
+        assertEquals(AnalysisNotificationCopy.Failed(null, isFill = true), AnalysisNotificationCopy.of(fill))
+    }
+
+    @Test
     fun nonTerminalOrCancelled_postsNothing() {
         assertNull(AnalysisNotificationCopy.of(job(AnalysisJobStatus.Running)))
         assertNull(AnalysisNotificationCopy.of(job(AnalysisJobStatus.Queued(waitingForNetwork = true))))

@@ -2,10 +2,12 @@ package com.antonchuraev.homesearchchecklist.core.datastore.impl.di
 
 import com.antonchuraev.homesearchchecklist.core.common.api.DeskOnboardingPicksStore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.ActivationPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.CaptureHandoffRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskAiDraftStore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.DeskPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HomeViewPrefsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.WidgetOfferGate
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.CaptureHandoffRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskAiDraftStoreImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskOnboardingPicksStoreImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.DeskPrefsRepositoryImpl
@@ -16,7 +18,9 @@ import com.antonchuraev.homesearchchecklist.core.datastore.api.AiExperimentPrefs
 import com.antonchuraev.homesearchchecklist.core.datastore.api.FirstChecklistRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.HintsRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefsRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguageSync
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.SystemAppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryAlarm
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
 import com.antonchuraev.homesearchchecklist.core.datastore.api.NavExperimentPrefsRepository
@@ -37,11 +41,14 @@ import com.antonchuraev.homesearchchecklist.core.datastore.impl.ReminderDelivery
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.TelegramLinkCacheRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.TelegramPromoPrefsRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.datastore.impl.ThemeRepositoryImpl
+import org.koin.dsl.binds
 import org.koin.dsl.module
 
 val datastoreModule = module {
     single<ThemeRepository> { ThemeRepositoryImpl(dataStore = get()) }
-    single<LanguageRepository> { LanguageRepositoryImpl(dataStore = get()) }
+    // SystemAppLanguage is bound on Android only (platformModule).
+    single { LanguageRepositoryImpl(dataStore = get(), system = getOrNull<SystemAppLanguage>()) } binds
+        arrayOf(LanguageRepository::class, AppLanguageSync::class)
     single<AiChatPreferencesRepository> { AiChatPreferencesRepositoryImpl(dataStore = get()) }
     single<HintsRepository> { HintsRepositoryImpl(dataStore = get(), logger = get()) }
     single<FirstChecklistRepository> { FirstChecklistRepositoryImpl(dataStore = get()) }
@@ -67,6 +74,8 @@ val datastoreModule = module {
     single<MorningSummaryRepository> {
         MorningSummaryRepositoryImpl(dataStore = get(), logger = get(), alarm = { getOrNull<MorningSummaryAlarm>() })
     }
+    // The first screen's text on its way to the task field.
+    single<CaptureHandoffRepository> { CaptureHandoffRepositoryImpl(dataStore = get(), logger = get()) }
     // Home Deck per-device flags (FEATURE_SPEC §5.2).
     single<HomeViewPrefsRepository> { HomeViewPrefsRepositoryImpl(dataStore = get(), logger = get()) }
     single<DeskPrefsRepository> { DeskPrefsRepositoryImpl(dataStore = get(), logger = get()) }

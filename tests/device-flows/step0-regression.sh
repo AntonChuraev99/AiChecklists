@@ -79,10 +79,10 @@ tap 'text=/^Add task$/'
 expect_text "Or create a checklist from:"
 expect_gone "$PLATE" 5
 type_into 'class=android.widget.EditText' "$TASK_A"
-tap 'desc=/^Add item$/'
+tap 'desc=/^Add$/'
 expect_text "1 task"
 type_into 'class=android.widget.EditText' "$TASK_B"
-tap 'desc=/^Add item$/'
+tap 'desc=/^Add$/'
 expect_text "2 tasks"
 
 step "Close capture dock: plate returns"
@@ -101,7 +101,7 @@ step "Inbox: right 70% opens ItemDetailsSheet with all rows"
 tap_first "$ROW_BODY"
 expect_desc "Close sheet"
 expect "\"text\":\"s0 [ab] $TS\""
-for t in "Reminder" "Note" "Attachments" "Mark as important" "Move to project" "Delete item"; do expect_text "$t" 3; done
+for t in "Reminder" "Note" "Attachments" "Mark as important" "Move to project" "Delete task"; do expect_text "$t" 3; done
 expect_desc "Add image" 3
 expect_desc "Add file" 3
 
@@ -112,26 +112,26 @@ tap 'text=/^Repeat$/'
 expect_text "Every day"
 tap 'text=/^Once$/'
 tap 'text=/^In 1 hour$/'
-expect_text "Delete item"
+expect_text "Delete task"
 expect '"text":"[A-Z][a-z]{2} [0-9]{1,2}, [0-9]{2}:[0-9]{2}"'
 
 step "Sheet: Note dialog opens and cancels"
 tap 'text=/^Note$/'
 expect_text "Save"
 tap 'text=/^Cancel$/'
-expect_text "Delete item"
+expect_text "Delete task"
 
 step "Sheet: priority toggles"
 tap 'text=/^Mark as important$/'
-expect_text "Remove importance"
-tap 'text=/^Remove importance$/'
+expect_text "Unmark as important"
+tap 'text=/^Unmark as important$/'
 expect_text "Mark as important"
 
 step "Sheet: Move picker opens and backs out"
 tap 'text=/^Move to project$/'
 expect_text "Move to"
 key back
-expect_text "Delete item"
+expect_text "Delete task"
 
 step "Sheet closes by back"
 key back
@@ -156,7 +156,7 @@ tap_first 'class=android.widget.CheckBox,checked=false'
 expect_desc "Progress: 1 of 2 done"
 tap_first 'class=android.widget.CheckBox,checked=false'
 expect_desc "Progress: 2 of 2 done"
-expect_text "All done!"
+expect_text "All done"
 mkdir -p "$OUT"
 android screen capture --device="$DEVICE" --output="$OUT/$FLOW-ring-complete.png" >/dev/null
 tap_first 'class=android.widget.CheckBox,checked=true'
@@ -173,10 +173,10 @@ step "Cleanup: delete both tasks via the sheet"
 key back
 expect_text "2 tasks"
 tap_first "$ROW_BODY"
-tap 'text=/^Delete item$/'
+tap 'text=/^Delete task$/'
 expect_text "1 task"
 tap_first "$ROW_BODY"
-tap 'text=/^Delete item$/'
+tap 'text=/^Delete task$/'
 expect_text "0 tasks"
 
 echo "PASS $FLOW" >&2

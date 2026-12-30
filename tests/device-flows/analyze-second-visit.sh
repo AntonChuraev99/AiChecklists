@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # flow:       analyze-second-visit
 # checks:     after one successful Analyze, opening Analyze AGAIN through the same door in the same process shows
-#             the input (URL field + Analyze button), not the "Analyzing your content" loader
+#             the input (URL field + Analyze button), not the "Reading what you added" loader
 # start:      any; script cold-starts the app. Spends 20 credits (1 AI generation); needs >= 30 shown.
 # requires:   network; AI credits >= 30
 # last-green: never — RED on 1.24.0 (83f437ce): second visit is stuck on the loader forever, no request sent.
@@ -17,8 +17,8 @@ open_inbox
 step "First visit: Link door, analyze a URL"
 open_analyze_door "Link"
 type_into 'class=android.widget.EditText' "https://en.wikipedia.org/wiki/Checklist"
-tap 'text=/^Analyze$/'
-expect_gone '"text":"Analyzing your content"' 90
+tap 'text=/^Make a list$/'
+expect_gone '"text":"Reading what you added"' 90
 dismiss_sheets
 expect '"text":"[0-9]+ left · 0 of [0-9]+ done"' 15
 
@@ -31,8 +31,8 @@ step "Second visit through the same Link door"
 open_analyze_door "Link"
 
 step "Input is shown, not a stale loader"
-expect_text "URL" 5
-expect_text "Analyze" 5
-expect_gone '"text":"Analyzing your content"' 5
+expect_text "Link" 5
+expect_text "Make a list" 5
+expect_gone '"text":"Reading what you added"' 5
 
 echo "PASS $FLOW" >&2

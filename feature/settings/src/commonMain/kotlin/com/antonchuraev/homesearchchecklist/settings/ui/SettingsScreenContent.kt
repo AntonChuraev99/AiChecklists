@@ -3,6 +3,7 @@ package com.antonchuraev.homesearchchecklist.settings.ui
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.back
 import aichecklists.core.designsystem.generated.resources.main_menu
+import aichecklists.core.designsystem.generated.resources.overview_row_voice
 import aichecklists.core.designsystem.generated.resources.settings_classic_navigation
 import aichecklists.core.designsystem.generated.resources.settings_classic_navigation_description
 import aichecklists.core.designsystem.generated.resources.settings_dynamic_color
@@ -17,8 +18,10 @@ import aichecklists.core.designsystem.generated.resources.settings_theme_dark
 import aichecklists.core.designsystem.generated.resources.settings_theme_light
 import aichecklists.core.designsystem.generated.resources.settings_theme_system
 import aichecklists.core.designsystem.generated.resources.settings_title
+import aichecklists.core.designsystem.generated.resources.voice_call_speed_normal
+import aichecklists.core.designsystem.generated.resources.voice_call_speed_slower
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -48,17 +51,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import com.antonchuraev.homesearchchecklist.desingsystem.components.AppLargeHeader
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSectionHeader
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppSwitch
+import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTitleHeader
 import com.antonchuraev.homesearchchecklist.desingsystem.components.GroupPosition
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupPositionOf
 import com.antonchuraev.homesearchchecklist.desingsystem.components.groupSegment
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
-import com.antonchuraev.homesearchchecklist.desingsystem.containers.adaptiveContentWidth
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.plateContentWidth
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppDimens
 import com.antonchuraev.homesearchchecklist.settings.domain.AppLanguage
 import com.antonchuraev.homesearchchecklist.settings.domain.AppThemeMode
@@ -117,6 +120,9 @@ fun SettingsScreenContent(
      */
     classicNavigationEnabled: Boolean = false,
     onClassicNavigationChange: (Boolean) -> Unit = {},
+    /** The speech speed of a voice call; null draws no row. */
+    voiceSlower: Boolean? = null,
+    onVoiceSpeedClick: () -> Unit = {},
     /**
      * Host for the "couldn't save" message the classic-layout switch shows when its write fails.
      * Nullable so previews and screenshot tests, which have no route above them, render without one.
@@ -131,17 +137,18 @@ fun SettingsScreenContent(
         },
     ) {
         Column(modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.adaptiveContentWidth()) {
-                AppLargeHeader(overline = null, title = stringResource(Res.string.settings_title))
-                NavigationButton(drawerState, onBackClick)
-            }
+            AppTitleHeader(
+                title = stringResource(Res.string.settings_title),
+                modifier = Modifier.plateContentWidth(),
+                navigationIcon = { NavigationButton(drawerState, onBackClick) },
+            )
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
             ) {
-                Column(Modifier.adaptiveContentWidth().fillMaxWidth().padding(horizontal = AppDimens.SpacingMd)) {
+                Column(Modifier.plateContentWidth().padding(horizontal = AppDimens.ScreenPaddingHorizontal)) {
                     // First: a user on a foreign-locale device needs it to read the rest.
-                    GroupTitle(stringResource(Res.string.settings_language))
+                    AppSectionHeader(stringResource(Res.string.settings_language))
                     RadioGroup(
                         options = listOf(
                             AppLanguage.System to stringResource(Res.string.settings_language_system),
@@ -153,7 +160,7 @@ fun SettingsScreenContent(
                         onSelect = onLanguageChange,
                     )
 
-                    GroupTitle(stringResource(Res.string.settings_theme))
+                    AppSectionHeader(stringResource(Res.string.settings_theme))
                     RadioGroup(
                         options = listOf(
                             AppThemeMode.Light to stringResource(Res.string.settings_theme_light),
@@ -170,6 +177,16 @@ fun SettingsScreenContent(
                             description = stringResource(Res.string.settings_dynamic_color_description),
                             checked = dynamicColorEnabled,
                             onToggle = onDynamicColorChange,
+                        )
+                    }
+
+                    if (voiceSlower != null) {
+                        Spacer(Modifier.height(AppDimens.SpacingXl))
+                        ValueCard(
+                            title = stringResource(Res.string.overview_row_voice),
+                            value = stringResource(if (voiceSlower) Res.string.voice_call_speed_slower else Res.string.voice_call_speed_normal),
+                            onClick = onVoiceSpeedClick,
+                            modifier = Modifier.testTag("settings_voice"),
                         )
                     }
 
@@ -194,26 +211,14 @@ fun SettingsScreenContent(
 private fun NavigationButton(drawerState: DrawerState?, onBackClick: () -> Unit) {
     val scope = rememberCoroutineScope()
     if (drawerState != null) {
-        IconButton(onClick = { scope.launch { drawerState.open() } }, modifier = Modifier.padding(start = AppDimens.SpacingXs)) {
+        IconButton(onClick = { scope.launch { drawerState.open() } }) {
             Icon(Icons.Filled.Menu, stringResource(Res.string.main_menu), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     } else {
-        IconButton(onClick = onBackClick, modifier = Modifier.padding(start = AppDimens.SpacingXs)) {
+        IconButton(onClick = onBackClick) {
             Icon(Icons.AutoMirrored.Filled.ArrowBackIos, stringResource(Res.string.back), tint = MaterialTheme.colorScheme.primary)
         }
     }
-}
-
-@Composable
-private fun GroupTitle(text: String) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier
-            .padding(start = AppDimens.SpacingSm, top = AppDimens.SpacingLg, bottom = AppDimens.SpacingSm)
-            .semantics { heading() },
-    )
 }
 
 /** The row owns the click, [RadioButton] gets null: both would answer one tap twice. */
@@ -256,5 +261,22 @@ private fun SwitchCard(title: String, description: String, checked: Boolean, onT
             Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         AppSwitch(checked = checked, onCheckedChange = null)
+    }
+}
+
+/** A setting with a few values, chosen in a sheet: its name and the current value under it. */
+@Composable
+private fun ValueCard(title: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        verticalArrangement = Arrangement.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .groupSegment(GroupPosition.Single)
+            .clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 20.dp, vertical = AppDimens.SpacingMd),
+    ) {
+        Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

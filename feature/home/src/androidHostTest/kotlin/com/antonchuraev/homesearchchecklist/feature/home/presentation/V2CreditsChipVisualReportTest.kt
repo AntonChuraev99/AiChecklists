@@ -236,7 +236,6 @@ class V2CreditsChipVisualReportTest {
             swallowRootBack = false,
             createDockOpen = false,
             onCreateDockDismiss = {},
-            creditsSource = CreditsChipSource.V2_INBOX,
         )
     }
 

@@ -20,13 +20,20 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppDatastore
 import com.antonchuraev.homesearchchecklist.core.datastore.api.AppLanguage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.LanguageRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryMessage
 import com.antonchuraev.homesearchchecklist.core.datastore.api.MorningSummaryRepository
+import com.antonchuraev.homesearchchecklist.core.datastore.impl.MorningSummaryRepositoryImpl
 import com.antonchuraev.homesearchchecklist.core.remoteconfig.api.RemoteConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFill
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistFillItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.reopenedIfDue
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
@@ -36,6 +43,7 @@ import com.antonchuraev.homesearchchecklist.push.PushNotificationChannels
 import com.antonchuraev.homesearchchecklist.widget.inLanguage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDateTime
@@ -81,6 +89,8 @@ class MorningSummaryTest {
     private val alarms = mutableMapOf<String, Long>()
     private var fill = ChecklistFill(id = 10L, checklistId = 1L, name = "", items = emptyList(), isDefault = true)
     private var lists = emptyList<Checklist>()
+    private var inbox: Checklist? = null
+    private var inboxTasks = emptyList<ChecklistFillItem>()
 
     private val prefs = RetentionPrefs(AppDatastore(InMemoryStore()))
 
@@ -90,9 +100,15 @@ class MorningSummaryTest {
             "getFillById" -> fill
             "updateFill" -> if (brokenWrite) error("disk full") else fill = args[0] as ChecklistFill
             "getProjects" -> flowOf(lists)
-            "getDefaultFillOneShot" -> null
+            "observeInbox" -> flowOf(inbox)
+            "getDefaultFillOneShot" -> when (args[0]) {
+                INBOX -> ChecklistFill(id = 70L, checklistId = INBOX, name = "", items = inboxTasks, isDefault = true)
+                PROJECT -> ChecklistFill(id = 80L, checklistId = PROJECT, name = "", items = listOf(task("Paint", null)), isDefault = true)
+                else -> null
+            }
             "countActiveReminders" -> fill.items.count { it.isReminderActive(now.toEpochMilliseconds()) }
             "countActiveRepeatSchedules" -> 0
+            "reopenDoneRepeats" -> true.also { fill = fill.copy(items = fill.items.map { it.reopenedIfDue(args[0] as Long) }) }
             else -> error(name)
         }
     }
@@ -134,6 +150,11 @@ class MorningSummaryTest {
         }
     }
 
+    private val languages = object : LanguageRepository {
+        override val language get() = flowOf(this@MorningSummaryTest.language)
+        override suspend fun setLanguage(language: AppLanguage) = Unit
+    }
+
     private val summary = MorningSummary(
         context = context,
         repository = repository,
@@ -141,10 +162,7 @@ class MorningSummaryTest {
         settings = settings,
         alarm = { rearmed++ },
         prefs = prefs,
-        languages = object : LanguageRepository {
-            override val language get() = flowOf(this@MorningSummaryTest.language)
-            override suspend fun setLanguage(language: AppLanguage) = Unit
-        },
+        languages = languages,
         analytics = analytics,
         logger = logger,
         limits = { limits },
@@ -174,25 +192,25 @@ class MorningSummaryTest {
         }
         assertEquals(
             listOf(
-                "1 thing stayed from yesterday. Move it to today?",
-                "2 things stayed from yesterday. Move them to today?",
-                "5 things stayed from yesterday. Move them to today?",
+                "1 task left from yesterday. Move it to today?",
+                "2 tasks left from yesterday. Move them to today?",
+                "5 tasks left from yesterday. Move them to today?",
             ),
             stayed(AppLanguage.English),
         )
         assertEquals(
             listOf(
-                "1 дело осталось со вчера. Перенести на сегодня?",
-                "2 дела остались со вчера. Перенести на сегодня?",
-                "5 дел остались со вчера. Перенести на сегодня?",
+                "1 задача осталась со вчера. Перенести на сегодня?",
+                "2 задачи остались со вчера. Перенести на сегодня?",
+                "5 задач осталось со вчера. Перенести на сегодня?",
             ),
             stayed(AppLanguage.Russian),
         )
         assertEquals(
             listOf(
-                "कल का 1 काम बाकी है। इसे आज पर ले जाएँ?",
-                "कल के 2 काम बाकी हैं। इन्हें आज पर ले जाएँ?",
-                "कल के 5 काम बाकी हैं। इन्हें आज पर ले जाएँ?",
+                "कल का 1 टास्क बाकी है। इसे आज पर ले जाएँ?",
+                "कल के 2 टास्क बाकी हैं। इन्हें आज पर ले जाएँ?",
+                "कल के 5 टास्क बाकी हैं। इन्हें आज पर ले जाएँ?",
             ),
             stayed(AppLanguage.Hindi),
         )
@@ -207,14 +225,14 @@ class MorningSummaryTest {
         assertEquals("Dentist в 10:00, потом Present", title(AppLanguage.Russian, 3))
         assertEquals("Dentist 10:00 पर, फिर Present", title(AppLanguage.Hindi, 3))
         assertEquals("Present at 17:00", title(AppLanguage.English, 1))
-        assertEquals("3 things today", morningSummaryText(context.inLanguage(AppLanguage.English), tasks, 0)!!.body)
+        assertEquals("3 tasks for today", morningSummaryText(context.inLanguage(AppLanguage.English), tasks, 0)!!.body)
     }
 
     @Test
     fun text_onlyStayed_orNothing() {
         val english = context.inLanguage(AppLanguage.English)
         assertEquals(
-            MorningSummaryText("2 things stayed from yesterday", "Move them to today?", stayed = 2),
+            MorningSummaryText("2 tasks left from yesterday", "Move them to today?", stayed = 2),
             morningSummaryText(english, emptyList(), 2),
         )
         assertNull(morningSummaryText(english, emptyList(), 0))
@@ -226,6 +244,134 @@ class MorningSummaryTest {
         val name = "a".repeat(39) + "\uD83D\uDED2 and more"
         val title = morningSummaryText(context.inLanguage(AppLanguage.English), listOf(info(name, "2026-12-25T10:00")), 0)!!.title
         assertEquals("a".repeat(39) + "… at 10:00", title)
+    }
+
+    @Test
+    fun text_untimedTasks_inEveryLanguage() {
+        val call = listOf(info("Call", "2026-12-25T19:00"))
+        val names = listOf("Batteries", "Milk", "Eggs", "Bread", "Tea")
+        fun text(language: AppLanguage, ahead: List<TodayReminderInfo>, untimed: Int) =
+            morningSummaryText(context.inLanguage(language), ahead, stayed = 0, untimed = names.take(untimed))!!.let { it.title to it.body }
+
+        assertEquals(
+            listOf(
+                "Batteries" to "1 task without a time",
+                "Batteries, and 2 more" to "3 tasks without a time",
+                "Call at 19:00" to "1 task for today, and 2 more without a time",
+            ),
+            listOf(text(AppLanguage.English, emptyList(), 1), text(AppLanguage.English, emptyList(), 3), text(AppLanguage.English, call, 2)),
+        )
+        assertEquals(
+            listOf(
+                "Batteries" to "1 задача без времени",
+                "Batteries и ещё 2" to "3 задачи без времени",
+                "Batteries и ещё 4" to "5 задач без времени",
+                "Call в 19:00" to "На сегодня 1 задача, и ещё 2 без времени",
+            ),
+            listOf(1, 3, 5).map { text(AppLanguage.Russian, emptyList(), it) } + text(AppLanguage.Russian, call, 2),
+        )
+        assertEquals(
+            listOf(
+                "Batteries" to "1 टास्क, बिना समय के",
+                "Batteries, और 2" to "3 टास्क, बिना समय के",
+                "Call 19:00 पर" to "आज 1 टास्क, और 2 बिना समय के",
+            ),
+            listOf(text(AppLanguage.Hindi, emptyList(), 1), text(AppLanguage.Hindi, emptyList(), 3), text(AppLanguage.Hindi, call, 2)),
+        )
+    }
+
+    @Test
+    fun text_whatStayed_isAskedAbout_beforeUntimedTasks() {
+        val english = context.inLanguage(AppLanguage.English)
+        assertEquals(
+            morningSummaryText(english, emptyList(), 2),
+            morningSummaryText(english, emptyList(), 2, untimed = listOf("Batteries")),
+        )
+    }
+
+    // ─── The word given in the onboarding: open tasks bring a summary, also without a time ───
+
+    @Test
+    fun untimedInboxTask_bringsTheSummary_atWhateverTimeItWasChosen() = runBlocking {
+        for (time in listOf("08:00", "21:30")) {
+            now = at("2026-12-25T$time").also { minutes = time.take(2).toInt() * 60 + time.takeLast(2).toInt() }
+            prefs.markMorningHandled("")
+            notifications.cancelAll()
+            putInInbox(task("Buy batteries", null), task("Milk", null), task("Eggs", null))
+            summary.onAlarm()
+            assertEquals("Buy batteries, and 2 more" to "3 tasks without a time", shown().title() to shown().text(), time)
+            assertEquals(listOf("Open Inbox"), shown().actions.map { it.title.toString() })
+            assertEquals("MorningSummaryInbox", destinationOfTap(), "the plan says tasks without a date, Today shows none")
+        }
+    }
+
+    @Test
+    fun timedTask_isCountedWithTheUntimedOnes_evenRightBeforeItsReminder() = runBlocking {
+        put(task("Dentist", "2026-12-25T09:00"))
+        putInInbox(task("Buy batteries", null))
+        summary.onAlarm()
+        assertEquals("Dentist at 09:00" to "1 task for today, and 1 more without a time", shown().title() to shown().text())
+    }
+
+    @Test
+    fun inbox_onlyDoneDatedAndFolderRows_isAnEmptyDay_theFirstOneToo() = runBlocking {
+        val repeating = task("Tablets", null)
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 9 * 60, ms("2026-12-26T09:00"))
+        putInInbox(
+            task("Done", null).withChecked(true, 5L),
+            task("Tomorrow", "2026-12-26T09:00"),
+            repeating,
+            ChecklistFillItem(text = "Folder", checked = false, templateItemId = "folder"),
+        )
+        inbox = inbox!!.copy(items = listOf(ChecklistItem(text = "Folder", type = ChecklistNodeType.FOLDER).withId("folder")))
+        summary.onAlarm()
+        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals(emptyList(), errors.toList())
+    }
+
+    @Test
+    fun singleTask_thatRingsWithinTwoHours_isNotAnnouncedTwice() = runBlocking {
+        for ((time, due) in listOf("2026-12-25T08:00" to "2026-12-25T10:00", "2026-12-26T06:30" to "2026-12-26T07:00")) {
+            now = at(time)
+            put(task("Dentist", due))
+            summary.onAlarm()
+            assertEquals(0, notifications.activeNotifications.size, time)
+            assertTrue(!prefs.canShowOn(time.take(10)), "its own reminder is the message of this morning")
+        }
+    }
+
+    @Test
+    fun singleTask_laterThanTwoHours_orWithItsAlarmOff_isAnnounced() = runBlocking {
+        put(task("Dentist", "2026-12-25T10:01"))
+        summary.onAlarm()
+        assertEquals("Dentist at 10:01", shown().title())
+
+        notifications.cancelAll()
+        now = at("2026-12-26T08:00")
+        put(task("Silent", "2026-12-26T09:00").withAlarmEnabled(false))
+        summary.onAlarm()
+        assertEquals("Silent at 09:00", shown().title())
+    }
+
+    @Test
+    fun sample_isTheRealNotification() = runBlocking {
+        val sample = AndroidMorningSummarySample(context, languages)
+        for (choice in listOf(AppLanguage.English, AppLanguage.Russian, AppLanguage.Hindi)) {
+            language = choice
+            prefs.markMorningHandled("")
+            put()
+            putInInbox(task("Buy batteries", null))
+            summary.onAlarm()
+            assertEquals(shown().title() to shown().text(), sample.of("Buy batteries", null).let { it.title to it.body })
+
+            prefs.markMorningHandled("")
+            putInInbox()
+            put(task("Call Mum", "2026-12-25T19:00"))
+            summary.onAlarm()
+            assertEquals(shown().title() to shown().text(), sample.of("Call Mum", ms("2026-12-25T19:00")).let { it.title to it.body })
+        }
+        language = AppLanguage.English
+        assertEquals(MorningSummaryMessage("Call Mum at 19:00", "1 task for today"), sample.of("Call Mum", ms("2026-12-25T19:00")))
     }
 
     // ─── The alarm ───
@@ -246,6 +392,17 @@ class MorningSummaryTest {
     }
 
     @Test
+    fun alarm_namesATaskTickedYesterday_thatIsDueAgain() = runBlocking {
+        now = at("2027-01-15T08:00")
+        val tablets = task("Tablets", null)
+            .withRepeatRule(ReminderRepeatRule(RepeatType.DAILY), 21 * 60, at("2027-01-15T21:00").toEpochMilliseconds())
+        put(tablets.withChecked(true, at("2027-01-14T21:05").toEpochMilliseconds()))
+        summary.onAlarm()
+        assertEquals("Tablets at 21:00", shown().title())
+        assertEquals(emptyList(), errors.toList())
+    }
+
+    @Test
     fun alarm_emptyDay_sendsNothing_andLeavesTheDayFree() = runBlocking {
         put(task("Tomorrow", "2026-12-26T09:00"), task("Undated", null))
         summary.onAlarm()
@@ -256,14 +413,23 @@ class MorningSummaryTest {
     }
 
     @Test
-    fun alarm_turnedOffMeanwhile_orTheDayIsTaken_showsNothing() = runBlocking {
-        put(task("Dentist", "2026-12-25T10:00"))
+    fun alarm_turnedOffMeanwhile_showsNothing() = runBlocking {
+        put(task("Dentist", "2026-12-25T17:00"))
         minutes = null
         summary.onAlarm()
-        minutes = 480
+        assertEquals(0, notifications.activeNotifications.size)
+    }
+
+    @Test
+    fun alarm_afterANudgeOfTheSameDay_takesItsPlace() = runBlocking {
+        put(task("Dentist", "2026-12-25T17:00"))
+        notifications.notify(
+            RetentionPushReceiver.RETENTION_NOTIFICATION_ID,
+            Notification.Builder(context, ReminderReceiver.CHANNEL_ID).setSmallIcon(android.R.drawable.ic_dialog_info).build(),
+        )
         prefs.markShown("2026-12-25")
         summary.onAlarm()
-        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals("Dentist at 17:00", shown().title())
     }
 
     // ─── The buttons ───
@@ -283,7 +449,7 @@ class MorningSummaryTest {
         summary.onMoveAll(batch)
 
         assertEquals(moved, alarms)
-        assertEquals("Moved to today" to "2 things are in today's list", shown().title() to shown().text())
+        assertEquals("Moved to today" to "2 tasks are in today's list", shown().title() to shown().text())
         assertEquals(listOf("Undo", "Open today"), shown().actions.map { it.title.toString() })
         assertEquals(emptyList(), inSession.toList(), "no Activity here: an in-session event starts a phantom session")
         assertEquals(listOf(2, 0), background.filter { it.first == "push_action_tapped" }.map { it.second["item_count"] })
@@ -302,7 +468,7 @@ class MorningSummaryTest {
         assertEquals(emptyMap(), alarms)
         summary.onUndo(batch)
 
-        assertEquals("2 things stayed from yesterday", shown().title())
+        assertEquals("2 tasks left from yesterday", shown().title())
         assertEquals("Move all 2", shown().actions.first().title.toString())
         assertEquals(emptyList(), errors.toList())
     }
@@ -335,13 +501,17 @@ class MorningSummaryTest {
 
     @Test
     fun openToday_isAPushTap_onTheTodayScreen() = runBlocking {
-        put(task("Dentist", "2026-12-25T10:00"))
+        put(task("Dentist", "2026-12-25T17:00"))
         summary.onAlarm()
         val intent = Shadows.shadowOf(shown().contentIntent)
         assertTrue(intent.isImmutable)
         assertTrue(PushAnalytics.isPushIntent(intent.savedIntent))
         assertEquals(MainActivity::class.java.name, intent.savedIntent.component?.className)
+        assertEquals("MorningSummary", destinationOfTap())
     }
+
+    private fun destinationOfTap(): String? =
+        Shadows.shadowOf(shown().contentIntent).savedIntent.getStringExtra("desk_widget_destination")
 
     // ─── The free reminder limit ───
 
@@ -357,7 +527,7 @@ class MorningSummaryTest {
         putOneAheadAndTwoStayed()
         freeLimit(2)
         summary.onAlarm()
-        assertEquals("2 things stayed from yesterday", shown().text())
+        assertEquals("2 tasks left from yesterday", shown().text())
         assertEquals(listOf("Open today"), shown().actions.map { it.title.toString() })
     }
 
@@ -400,6 +570,62 @@ class MorningSummaryTest {
     @Test
     fun digest_isReplacedWhileTheSummaryIsOn_andUnchangedWhileOff() {
         lists = listOf(Checklist(id = 1L, name = "Home", items = emptyList()))
+        withReceiver {
+            // Handled today, so that only the replacement can hold the digest back.
+            runBlocking { prefs.markMorningHandled(localDayKey(Clock.System.now())) }
+            minutes = 480
+            send(RetentionPushReceiver.ACTION_RETENTION_DIGEST)
+            assertEquals(0, notifications.activeNotifications.size)
+            minutes = null
+            send(RetentionPushReceiver.ACTION_RETENTION_DIGEST)
+            assertEquals(1, notifications.activeNotifications.size)
+        }
+    }
+
+    // ─── The day-one comeback ───
+
+    @Test
+    fun comeback_withoutASummary_isShown() = comeback(at = null) {
+        assertEquals("comeback", background.last { it.first == "push_received" }.second["push_type"])
+        assertEquals(1, notifications.activeNotifications.size)
+    }
+
+    @Test
+    fun comeback_beforeTheSummary_isNotSent() = comeback(at = 14 * 60) {
+        assertEquals(0, notifications.activeNotifications.size)
+        assertEquals("frequency_cap", background.last().second["reason"])
+    }
+
+    @Test
+    fun comeback_afterTheSummary_isNotSent() = comeback(
+        at = 11 * 60,
+        before = {
+            putInInbox(task("Buy batteries", null))
+            summary.onAlarm()
+        },
+    ) {
+        assertEquals("Buy batteries", shown().title())
+        assertEquals("frequency_cap", background.last().second["reason"])
+    }
+
+    /** The receiver reads the real clock: the zone is moved so that it is between 12:00 and 13:00 there. */
+    private fun comeback(at: Int?, before: suspend () -> Unit = {}, then: () -> Unit) {
+        val utcHour = (System.currentTimeMillis() / 3_600_000L % 24).toInt()
+        TimeZone.setDefault(TimeZone.getTimeZone("GMT%+03d:00".format(12 - utcHour)))
+        now = Clock.System.now()
+        minutes = at
+        lists = listOf(Checklist(id = PROJECT, name = "Flat", items = emptyList()))
+        withReceiver {
+            runBlocking {
+                prefs.markComebackScheduled(PROJECT, armedAtMs = 1L, fireAtMs = 1L)
+                before()
+            }
+            send(RetentionPushReceiver.ACTION_RETENTION_COMEBACK)
+            then()
+        }
+    }
+
+    private fun withReceiver(work: () -> Unit) {
         val timing = PushTimingResolver(NoRemoteConfig, prefs, analytics, logger)
         startKoin {
             modules(
@@ -416,24 +642,18 @@ class MorningSummaryTest {
             )
         }
         val receiver = RetentionPushReceiver()
-        context.registerReceiver(receiver, IntentFilter(RetentionPushReceiver.ACTION_RETENTION_DIGEST), Context.RECEIVER_NOT_EXPORTED)
+        val actions = IntentFilter(RetentionPushReceiver.ACTION_RETENTION_DIGEST).apply { addAction(RetentionPushReceiver.ACTION_RETENTION_COMEBACK) }
+        context.registerReceiver(receiver, actions, Context.RECEIVER_NOT_EXPORTED)
         try {
-            // Handled today, so that only the replacement can hold the digest back.
-            runBlocking { prefs.markMorningHandled(localDayKey(Clock.System.now())) }
-            minutes = 480
-            digest()
-            assertEquals(0, notifications.activeNotifications.size)
-            minutes = null
-            digest()
-            assertEquals(1, notifications.activeNotifications.size)
+            work()
         } finally {
             context.unregisterReceiver(receiver)
             stopKoin()
         }
     }
 
-    private fun digest() {
-        context.sendBroadcast(Intent(RetentionPushReceiver.ACTION_RETENTION_DIGEST).setPackage(context.packageName))
+    private fun send(action: String) {
+        context.sendBroadcast(Intent(action).setPackage(context.packageName))
         repeat(20) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             Thread.sleep(25)
@@ -459,6 +679,23 @@ class MorningSummaryTest {
         assertEquals(emptyList(), set())
     }
 
+    @Test
+    fun turningItOn_isOneCall_thatSetsTheAlarmToTheChosenTime() = runBlocking {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        lateinit var scheduler: RetentionPushScheduler
+        val repository = MorningSummaryRepositoryImpl(AppDatastore(InMemoryStore()), logger) { scheduler }
+        scheduler = RetentionPushScheduler(context, PushTimingResolver(NoRemoteConfig, prefs, analytics, logger), repository, prefs)
+        for (time in listOf(8 * 60, 21 * 60 + 30)) {
+            repository.setTimeMinutes(time)
+            assertEquals(time, repository.timeMinutes.first())
+            val alarm = Shadows.shadowOf(alarmManager).scheduledAlarms.single().triggerAtMs
+            assertTrue(alarm > System.currentTimeMillis())
+            val local = java.time.Instant.ofEpochMilli(alarm).atZone(java.time.ZoneId.systemDefault())
+            assertEquals(time, local.hour * 60 + local.minute)
+        }
+        assertEquals(emptyList(), errors.toList())
+    }
+
     // ─── Helpers ───
 
     private fun at(local: String): Instant = LocalDateTime.parse(local).toInstant(kotlinx.datetime.TimeZone.of("Europe/Berlin"))
@@ -468,9 +705,16 @@ class MorningSummaryTest {
         fill = fill.copy(items = items.toList())
     }
 
-    private fun infos(): List<TodayReminderInfo.ItemLevel> = fill.items.filter { !it.checked && it.reminderAt != null }.map {
-        TodayReminderInfo.ItemLevel(1L, "Home", fill.id, it.id, it.text, it.reminderAt!!, isRecurring = false)
+    private fun putInInbox(vararg items: ChecklistFillItem) {
+        inbox = Checklist(id = INBOX, name = "Inbox", items = emptyList(), isInbox = true)
+        inboxTasks = items.toList()
     }
+
+    private fun infos(): List<TodayReminderInfo.ItemLevel> = fill.items.filter { !it.checked && it.dueAt() != null }.map {
+        TodayReminderInfo.ItemLevel(1L, "Home", fill.id, it.id, it.text, it.dueAt()!!, isRecurring = false, alarmEnabled = it.alarmEnabled)
+    }
+
+    private fun ChecklistFillItem.dueAt() = reminderAt ?: repeatNextAt
 
     private fun info(text: String, due: String) =
         TodayReminderInfo.ItemLevel(1L, "Home", 10L, text, text, ms(due), isRecurring = false)
@@ -488,6 +732,11 @@ class MorningSummaryTest {
                 else -> answer(method.name, args ?: emptyArray())
             }
         } as T
+
+    private companion object {
+        const val INBOX = 7L
+        const val PROJECT = 8L
+    }
 
     private object NoRemoteConfig : RemoteConfigProvider {
         override suspend fun fetchAndActivate() = true

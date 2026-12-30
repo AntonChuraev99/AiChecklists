@@ -7,7 +7,6 @@ import aichecklists.core.designsystem.generated.resources.nav_add_task_fab_conte
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_attach_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
 import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
-import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
 import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
 import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
 import aichecklists.core.designsystem.generated.resources.nav_tab_overview
@@ -20,17 +19,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -51,14 +56,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * The v2 Compact chrome after redesign B: the raised centre AI circle is gone, and the AI entry
- * point is the flat **Ask pill** at the top of the bottom PLATE, above four equal tabs
- * (DESIGN_SPEC_B §2.5).
+ * The v2 Compact chrome: one action row at the top of the bottom PLATE - "Add task", then the cloud (the
+ * chat) and the voice call - above four equal tabs. The row took the place of the "Message Gisti" pill
+ * (2026-12-26); every case the pill had is asked of the button that inherited it.
  *
  * Every claim is positional or about hit-testing, so it is asserted on a composed tree — "which
  * callback a tap at these coordinates reaches" is the question a state-level test cannot answer.
- * The previous file pinned the 2+2 split, the 76dp gap and the overhanging half of the circle; those
- * cases are gone with the circle, not weakened — the new cases below pin what replaced them.
  *
  * Run:
  *   ./gradlew :composeApp:testAndroidHostTest --tests "*V2ShellAiButtonTest*"
@@ -75,88 +78,88 @@ class V2ShellAiButtonTest {
         const val CONTENT_MARKER = "SCREEN CONTENT UNDER THE SHELL"
         const val PLATE_ROW = "plate row"
         const val CONTENT_TAG = "hostedContent"
+        const val ADD = "plate_add_task"
+        const val CLOUD = "ask_pill_cloud"
+        const val SIDE_BAR_CHAT = "side_bar_chat"
+        const val CALL = "ask_pill_call"
     }
 
-    // ── The pill: where it is and what it is ────────────────────────────────
+    // ── The action row: where it is and what it is ──────────────────────────
 
     /**
-     * Catches: the AI entry point left anywhere but ABOVE the tabs, inside the plate — e.g. a
-     * revived floating circle, or the pill rendered under the bar.
+     * Catches: the actions left anywhere but ABOVE the tabs, inside the plate — e.g. a revived floating
+     * circle, or the row rendered under the bar.
      *
-     * Asserted geometrically: the pill's bottom edge is above every tab's top edge, it spans most of
-     * the window (it is a pill, not a button), and it is centred.
+     * Asserted geometrically: every control's bottom edge is above the tabs' top edge, the row spans most
+     * of the window and is centred, "Add task" is the widest control and none overlaps the next.
      */
     @Test
-    fun compactShell_rendersTheAskPillAboveTheFourTabs() {
-        var pillLabel = ""
+    fun compactShell_rendersTheActionRowAboveTheFourTabs() {
         var inboxLabel = ""
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             inboxLabel = stringResource(Res.string.nav_tab_inbox)
-            V2ShellUnderTest()
+            V2ShellUnderTest(onStartVoiceCall = {})
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(CONTENT_MARKER).assertIsDisplayed()
-        val pill = composeTestRule.onNodeWithText(pillLabel).assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot
+        val (add, cloud, call) = listOf(ADD, CLOUD, CALL).map {
+            composeTestRule.onNodeWithTag(it).assertIsDisplayed()
+            bounds(it)
+        }
         val tab = composeTestRule.onNodeWithText(inboxLabel).fetchSemanticsNode().boundsInRoot
         val rootWidth = composeTestRule.onRoot().fetchSemanticsNode().size.width.toFloat()
 
-        assertTrue(pill.bottom <= tab.top, "The pill must sit above the tabs (pill=$pill, tab=$tab)")
+        listOf(add, cloud, call).forEach {
+            assertTrue(it.bottom <= tab.top, "The action row must sit above the tabs (control=$it, tab=$tab)")
+        }
+        assertTrue(add.right <= cloud.left && cloud.right <= call.left, "add=$add cloud=$cloud call=$call")
+        assertTrue(add.width > cloud.width + call.width, "\"Add task\" is the main action (add=$add)")
         assertTrue(
-            pill.width >= rootWidth * 0.8f,
-            "The pill must span the plate (width=${pill.width}, window=$rootWidth)",
+            call.right - add.left >= rootWidth * 0.8f,
+            "The row must span the plate (add=$add, call=$call, window=$rootWidth)",
         )
-        val tolerancePx = with(composeTestRule.density) { 4.dp.toPx() }
+        val tolerancePx = with(composeTestRule.density) { 8.dp.toPx() }
         assertTrue(
-            abs(pill.center.x - rootWidth / 2f) <= tolerancePx,
-            "The pill must be centred (centre=${pill.center.x}, window centre=${rootWidth / 2f})",
+            abs((add.left + call.right) / 2f - rootWidth / 2f) <= tolerancePx,
+            "The row must be centred (add=$add, call=$call, window centre=${rootWidth / 2f})",
         )
     }
 
-    /** It is an ACTION, not a place: `Role.Button`, never a fifth tab. */
+    /** They are ACTIONS, not places: `Role.Button`, never a fifth tab. */
     @Test
-    fun compactShell_askPillIsAnnouncedAsAButton() {
-        var pillLabel = ""
-        composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            V2ShellUnderTest()
-        }
+    fun compactShell_theRowsControlsAreAnnouncedAsButtons() {
+        composeTestRule.setContent { V2ShellUnderTest(onStartVoiceCall = {}) }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(pillLabel).assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
-        )
+        listOf(ADD, CLOUD, CALL).forEach {
+            composeTestRule.onNodeWithTag(it)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+        }
     }
 
     /**
      * Catches: the hosted screen running UNDER the plate. The content box must end where the plate
-     * starts — the plate's MEASURED height (pill + bar) is what the box consumes, so a regression to
-     * measuring the bar alone shows up here as content overlapping the pill.
+     * starts — the plate's MEASURED height (row + bar) is what the box consumes, so a regression to
+     * measuring the bar alone shows up here as content overlapping the action row.
      */
     @Test
     fun compactShell_contentEndsAboveThePlate() {
-        var pillLabel = ""
-        composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            V2ShellUnderTest()
-        }
+        composeTestRule.setContent { V2ShellUnderTest() }
         composeTestRule.waitForIdle()
 
-        val contentBottom = composeTestRule.onNodeWithTag(CONTENT_TAG).fetchSemanticsNode()
-            .boundsInRoot.bottom
-        val pillTop = composeTestRule.onNodeWithText(pillLabel).fetchSemanticsNode().boundsInRoot.top
+        val contentBottom = bounds(CONTENT_TAG).bottom
+        val rowTop = minOf(bounds(ADD).top, bounds(CLOUD).top)
         assertTrue(
-            contentBottom <= pillTop,
-            "Hosted content must end above the plate (content bottom=$contentBottom, pill top=$pillTop)",
+            contentBottom <= rowTop,
+            "Hosted content must end above the plate (content bottom=$contentBottom, row top=$rowTop)",
         )
     }
 
     // ── No floating "+" on Compact ───────────────────────────────────────────
 
     /**
-     * Capture is the plate's pill; a floating "+" beside it would be a second control for one action.
+     * Capture is the plate's "Add task"; a floating "+" beside it would be a second control for one action.
      */
     @Test
     fun compactShell_onTheInboxTab_rendersNoFloatingCreateFab() {
@@ -171,8 +174,9 @@ class V2ShellAiButtonTest {
         assertEquals(
             0,
             composeTestRule.onAllNodesWithContentDescription(createLabel).fetchSemanticsNodes().size,
-            "Compact must not render a floating create FAB — capture is the pill",
+            "Compact must not render a floating create FAB — capture is the plate's button",
         )
+        assertEquals(1, composeTestRule.onAllNodesWithText(createLabel).fetchSemanticsNodes().size)
     }
 
     // ── Taps reach the right callback ────────────────────────────────────────
@@ -183,57 +187,65 @@ class V2ShellAiButtonTest {
      * routing through `onNavigate` would skip the checklist-context reset only `onOpenChat` performs.
      */
     @Test
-    fun compactShell_tapOnThePill_opensTheChatExactlyOnce_withoutNavigating() {
-        var pillLabel = ""
+    fun compactShell_tapOnTheCloud_opensTheChatExactlyOnce_withoutNavigating() {
         var openChatCount = 0
         var voiceCount = 0
+        var addCount = 0
         val navigations = mutableListOf<String>()
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             V2ShellUnderTest(
                 onOpenChat = { openChatCount++ },
                 onOpenChatVoice = { voiceCount++ },
+                onAddTask = { addCount++ },
                 onNavigate = { navigations += it },
             )
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(pillLabel).performClick()
+        composeTestRule.onNodeWithTag(CLOUD).performClick()
         composeTestRule.waitForIdle()
 
-        assertEquals(1, openChatCount, "One tap on the pill must open the chat exactly once")
-        assertEquals(0, voiceCount, "A tap on the pill body must not start voice")
-        assertTrue(navigations.isEmpty(), "The pill must not route through onNavigate: $navigations")
+        assertEquals(1, openChatCount, "One tap on the cloud must open the chat exactly once")
+        assertEquals(0, voiceCount, "A tap on the cloud must not start voice")
+        assertEquals(0, addCount, "A tap on the cloud must not add a task")
+        assertTrue(navigations.isEmpty(), "The cloud must not route through onNavigate: $navigations")
     }
 
     /**
-     * Catches: a dead strip at the pill's leading edge (the sparkle tile). The WHOLE pill except the
-     * mic is one target — a tap on the sparkle is the most natural "Ask Gisti" tap there is.
+     * Catches: a dead strip at a control's edge. The plus disc is the most natural "add" tap there is, and
+     * the far end of the same button is empty space that still belongs to it; the cloud is 48dp, wider than
+     * its drawing.
      */
     @Test
-    fun compactShell_tapOnThePillsSparkleEdge_opensTheChat() {
-        var pillLabel = ""
+    fun compactShell_tapsAtTheControlsEdges_reachThem() {
         var openChatCount = 0
+        var addCount = 0
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            V2ShellUnderTest(onOpenChat = { openChatCount++ })
+            V2ShellUnderTest(onOpenChat = { openChatCount++ }, onAddTask = { addCount++ })
         }
         composeTestRule.waitForIdle()
 
-        val pill = composeTestRule.onNodeWithText(pillLabel).fetchSemanticsNode().boundsInRoot
-        val sparkleX = pill.left + with(composeTestRule.density) { 24.dp.toPx() }
-        composeTestRule.onRoot().performTouchInput { click(Offset(sparkleX, pill.center.y)) }
+        val add = bounds(ADD)
+        val cloud = bounds(CLOUD)
+        val inset = with(composeTestRule.density) { 24.dp.toPx() }
+        val hair = with(composeTestRule.density) { 2.dp.toPx() }
+        composeTestRule.onRoot().performTouchInput { click(Offset(add.left + inset, add.center.y)) }
         composeTestRule.waitForIdle()
+        composeTestRule.onRoot().performTouchInput { click(Offset(add.right - inset, add.center.y)) }
+        composeTestRule.waitForIdle()
+        assertEquals(2 to 0, addCount to openChatCount, "Both ends of \"Add task\" must add")
 
-        assertEquals(1, openChatCount, "A tap on the pill's sparkle must open the chat")
+        composeTestRule.onRoot().performTouchInput { click(Offset(cloud.left + hair, cloud.center.y)) }
+        composeTestRule.waitForIdle()
+        assertEquals(2 to 1, addCount to openChatCount, "The cloud's edge must open the chat")
     }
 
     /**
-     * The mic is its own target and its own action (owner decision 2026-10-16): it reaches
-     * `onOpenChatVoice`, never `onOpenChat`, and is announced as a button with the chat mic's name.
+     * Voice kept its own action when the mic left the plate: holding the cloud reaches `onOpenChatVoice`,
+     * never `onOpenChat`, and TalkBack offers it under the chat mic's name.
      */
     @Test
-    fun compactShell_tapOnTheMic_startsVoice_notTheTextChat() {
+    fun compactShell_holdingTheCloud_startsVoice_notTheTextChat() {
         var micLabel = ""
         var openChatCount = 0
         var voiceCount = 0
@@ -246,41 +258,31 @@ class V2ShellAiButtonTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithContentDescription(micLabel)
-            .assertIsDisplayed()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
-            .performClick()
+        val cloud = composeTestRule.onNodeWithTag(CLOUD)
+        assertEquals(micLabel, cloud.fetchSemanticsNode().config[SemanticsActions.OnLongClick].label)
+        cloud.performTouchInput { longClick() }
         composeTestRule.waitForIdle()
 
-        assertEquals(1, voiceCount, "The mic must start the voice entry exactly once")
-        assertEquals(0, openChatCount, "The mic must not ALSO open the text chat")
+        assertEquals(1, voiceCount, "Holding the cloud must start the voice entry exactly once")
+        assertEquals(0, openChatCount, "Holding the cloud must not ALSO open the text chat")
     }
 
     /**
-     * Contract with the host: `onOpenChatVoice == null` draws NO mic. A mic that does nothing is a
-     * dead affordance, and App.kt compiles unchanged against the default.
+     * Contract with the host: `onOpenChatVoice == null` offers NO hold. A long press that TalkBack
+     * announces and that does nothing is a dead affordance.
      */
     @Test
-    fun compactShell_withoutAVoiceEntry_drawsNoMic() {
-        var micLabel = ""
-        var pillLabel = ""
-        composeTestRule.setContent {
-            micLabel = stringResource(Res.string.chat_dock_mic_description)
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            V2ShellUnderTest(onOpenChatVoice = null)
-        }
+    fun compactShell_withoutAVoiceEntry_offersNoHold() {
+        composeTestRule.setContent { V2ShellUnderTest(onOpenChatVoice = null) }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onNodeWithText(pillLabel).assertIsDisplayed()
-        assertEquals(
-            0,
-            composeTestRule.onAllNodesWithContentDescription(micLabel).fetchSemanticsNodes().size,
-            "No voice entry → no mic",
-        )
+        composeTestRule.onNodeWithTag(CLOUD)
+            .assertIsDisplayed()
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.OnLongClick))
     }
 
     /**
-     * The leading cloud (2026-12-24, it replaced the "+") is its own target and its own action: it
+     * The cloud is its own target and its own action: it
      * reaches `onOpenChatCloud` only — never the plain open, never voice — and is announced as a
      * button.
      */
@@ -339,7 +341,7 @@ class V2ShellAiButtonTest {
         assertEquals(0, voiceCount, "The call button must not start voice input")
     }
 
-    /** The pill has no "+" any more (attaching lives in the composer), and a null call draws no button. */
+    /** The row has no attach button (attaching lives in the composer), and a null call draws no button. */
     @Test
     fun compactShell_withoutAttachOrCallEntries_drawsNeither() {
         var attachLabel = ""
@@ -405,33 +407,31 @@ class V2ShellAiButtonTest {
     /**
      * Catches: any part of the plate surviving under the quick-capture dock (owner, Pixel 9: "при
      * создании чеклиста в открытом состоянии не должна быть видна нижняя навигация"). Four probes,
-     * because "hidden" can be half-right in four ways: no tab label, no pill, no mic, and a tap where
-     * the plate used to be reaches nothing — while the hosted screen is still there.
+     * because "hidden" can be half-right in four ways: no tab label, no "Add task", no cloud or call, and
+     * a tap where the plate used to be reaches nothing — while the hosted screen is still there.
      */
     @Test
     fun compactShell_whileTheCaptureDockIsUp_thePlateIsGone() {
         var inboxLabel = ""
-        var pillLabel = ""
-        var micLabel = ""
         var openChatCount = 0
         var voiceCount = 0
+        var addCount = 0
         val navigations = mutableListOf<String>()
         composeTestRule.setContent {
             inboxLabel = stringResource(Res.string.nav_tab_inbox)
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            micLabel = stringResource(Res.string.chat_dock_mic_description)
             V2ShellUnderTest(
                 captureOpen = true,
                 onOpenChat = { openChatCount++ },
                 onOpenChatVoice = { voiceCount++ },
+                onStartVoiceCall = { voiceCount++ },
+                onAddTask = { addCount++ },
                 onNavigate = { navigations += it },
             )
         }
         composeTestRule.waitForIdle()
 
         composeTestRule.onNodeWithText(inboxLabel).assertDoesNotExist()
-        composeTestRule.onNodeWithText(pillLabel).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(micLabel).assertDoesNotExist()
+        listOf(ADD, CLOUD, CALL).forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
         composeTestRule.onNodeWithText(CONTENT_MARKER).assertIsDisplayed()
 
         val root = composeTestRule.onRoot().fetchSemanticsNode().size
@@ -443,61 +443,63 @@ class V2ShellAiButtonTest {
 
         assertEquals(0, openChatCount, "No chat affordance may survive under the capture dock")
         assertEquals(0, voiceCount, "No voice affordance may survive under the capture dock")
+        assertEquals(0, addCount, "No second \"Add task\" may survive under the capture dock")
         assertTrue(navigations.isEmpty(), "No destination may survive under the dock: $navigations")
     }
 
     /**
-     * While the chat dock owns the screen the pill hands off (fades) but stays composed; it must be
-     * OUT of the a11y tree meanwhile, or TalkBack reads an "Ask Gisti" button under the open chat.
+     * While the chat dock owns the screen the row hands off (fades) but stays composed; it must be
+     * OUT of the a11y tree meanwhile, or TalkBack reads "Add task" and "Open the chat" under the open chat.
      */
     @Test
-    fun compactShell_whileTheChatIsOpen_thePillLeavesTheA11yTree() {
-        var pillLabel = ""
-        var micLabel = ""
+    fun compactShell_whileTheChatIsOpen_theRowLeavesTheA11yTree() {
+        var addLabel = ""
+        var chatOpen by mutableStateOf(false)
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            micLabel = stringResource(Res.string.chat_dock_mic_description)
-            V2ShellUnderTest(chatOpen = true)
+            addLabel = stringResource(Res.string.nav_add_task_fab_content_description)
+            V2ShellUnderTest(chatOpen = chatOpen, onStartVoiceCall = {})
         }
         composeTestRule.waitForIdle()
+        // The same probes do find the row while the chat is closed.
+        composeTestRule.onNodeWithText(addLabel).assertIsDisplayed()
+        listOf(ADD, CLOUD, CALL).forEach { composeTestRule.onNodeWithTag(it).assertIsDisplayed() }
 
-        composeTestRule.onNodeWithText(pillLabel).assertDoesNotExist()
-        composeTestRule.onNodeWithContentDescription(micLabel).assertDoesNotExist()
+        chatOpen = true
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithText(addLabel).assertDoesNotExist()
+        listOf(ADD, CLOUD, CALL).forEach { composeTestRule.onNodeWithTag(it).assertDoesNotExist() }
         composeTestRule.onNodeWithText(CONTENT_MARKER).assertIsDisplayed()
     }
 
-    // ── The pill is the chat; adding is the screen's row above it ────────────
+    // ── A row the screen puts into the plate ─────────────────────────────────
 
-    /** The pill and the cloud open the chat; a row the screen puts into the plate keeps its own tap. */
+    /** It sits above "Add task" and keeps its own tap; the row under it keeps its own two. */
     @Test
-    fun askPill_isTheChat_andTheRowAboveItOpensCapture() {
-        var pillLabel = ""
-        var cloudLabel = ""
-        var capture = 0
-        var chat = 0
+    fun aScreensRowAboveTheActions_keepsItsOwnTap() {
+        val calls = mutableListOf<String>()
         composeTestRule.setContent {
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
-            cloudLabel = stringResource(Res.string.nav_ask_pill_cloud_description)
-            V2ShellUnderTest(onOpenChat = { chat++ }, plateRow = { Text(PLATE_ROW, Modifier.clickable { capture++ }) })
+            V2ShellUnderTest(
+                onOpenChat = { calls += "chat" },
+                onAddTask = { calls += "add" },
+                plateRow = { Text(PLATE_ROW, Modifier.clickable { calls += "row" }) },
+            )
         }
         composeTestRule.waitForIdle()
 
         val row = composeTestRule.onNodeWithText(PLATE_ROW).assertIsDisplayed()
-        assertTrue(
-            row.fetchSemanticsNode().boundsInRoot.bottom <=
-                composeTestRule.onNodeWithText(pillLabel).fetchSemanticsNode().boundsInRoot.top,
-        )
+        assertTrue(row.fetchSemanticsNode().boundsInRoot.bottom <= bounds(ADD).top)
         row.performClick()
         composeTestRule.waitForIdle()
-        assertEquals(1 to 0, capture to chat)
+        assertEquals(listOf("row"), calls.toList())
 
-        composeTestRule.onNodeWithText(pillLabel).performClick()
+        composeTestRule.onNodeWithTag(ADD).performClick()
         composeTestRule.waitForIdle()
-        assertEquals(1 to 1, capture to chat)
+        assertEquals(listOf("row", "add"), calls.toList())
 
-        composeTestRule.onNodeWithContentDescription(cloudLabel).performClick()
+        composeTestRule.onNodeWithTag(CLOUD).performClick()
         composeTestRule.waitForIdle()
-        assertEquals(1 to 2, capture to chat)
+        assertEquals(listOf("row", "add", "chat"), calls.toList())
     }
 
     // ── Medium and Expanded: the same plate under the content pane ───────────
@@ -505,42 +507,48 @@ class V2ShellAiButtonTest {
     /** Rail width: tabs in the rail, the plate (without tabs) under the pane, no second "+" anywhere. */
     @Test
     @Config(sdk = [34], qualifiers = "w800dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
-    fun mediumShell_hasThePlateUnderThePane_andTheMascotInTheRail() = assertWideShell()
+    fun mediumShell_hasThePlateUnderThePane_andOneMascotOnIt() = assertWideShell()
 
     @Test
     @Config(sdk = [34], qualifiers = "w1000dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
-    fun expandedShell_hasThePlateUnderThePane_andTheMascotInTheDrawer() = assertWideShell()
+    fun expandedShell_hasThePlateUnderThePane_andOneMascotOnIt() = assertWideShell()
 
     private fun assertWideShell() {
         var chatLabel = ""
         var createLabel = ""
-        var pillLabel = ""
         val tabs = mutableListOf<String>()
+        val calls = mutableListOf<String>()
         composeTestRule.setContent {
             chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
             createLabel = stringResource(Res.string.nav_add_task_fab_content_description)
-            pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
             tabs.clear()
             tabs += stringResource(Res.string.nav_tab_inbox)
             tabs += stringResource(Res.string.calendar_nav_label)
             tabs += stringResource(Res.string.nav_tab_projects)
             tabs += stringResource(Res.string.nav_tab_overview)
-            V2ShellUnderTest()
+            V2ShellUnderTest(onOpenChat = { calls += "chat" }, onOpenChatVoice = { calls += "voice" }, onStartVoiceCall = {})
         }
         composeTestRule.waitForIdle()
 
-        val root = composeTestRule.onRoot().fetchSemanticsNode().size
-        val mascot = composeTestRule.onNodeWithContentDescription(chatLabel).assertIsDisplayed()
-            .fetchSemanticsNode().boundsInRoot
-        assertTrue(mascot.center.x < root.width / 3f && mascot.top < root.height / 4f, "mascot at $mascot")
+        // One Gisti: on the plate, where a hold is the voice. The side bar has its own only without a plate.
+        composeTestRule.onNodeWithContentDescription(chatLabel).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(SIDE_BAR_CHAT).assertDoesNotExist()
+        assertTrue(bounds(CLOUD).top >= bounds(CONTENT_TAG).bottom, "the cloud must be on the plate")
+        composeTestRule.onNodeWithTag(CLOUD).performClick()
+        composeTestRule.waitForIdle()
+        composeTestRule.onNodeWithTag(CLOUD).performTouchInput { longClick() }
+        composeTestRule.waitForIdle()
+        assertEquals(listOf("chat", "voice"), calls.toList())
         composeTestRule.onNodeWithContentDescription(createLabel).assertDoesNotExist()
 
-        val pill = composeTestRule.onNodeWithText(pillLabel).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        val pane = composeTestRule.onNodeWithTag(CONTENT_TAG).fetchSemanticsNode().boundsInRoot
-        assertTrue(pill.top >= pane.bottom, "pill=$pill must be under the pane=$pane")
-        val tolerance = with(composeTestRule.density) { 4.dp.toPx() }
-        assertTrue(abs(pill.center.x - pane.center.x) <= tolerance, "pill=$pill must be centred in $pane")
-        assertTrue(pill.width <= with(composeTestRule.density) { 640.dp.toPx() } + 1f, "pill width ${pill.width}")
+        composeTestRule.onNodeWithTag(ADD).assertIsDisplayed()
+        val add = bounds(ADD)
+        val call = bounds(CALL)
+        val pane = bounds(CONTENT_TAG)
+        assertTrue(minOf(add.top, call.top) >= pane.bottom, "add=$add call=$call must be under the pane=$pane")
+        val tolerance = with(composeTestRule.density) { 8.dp.toPx() }
+        assertTrue(abs((add.left + call.right) / 2f - pane.center.x) <= tolerance, "add=$add call=$call must be centred in $pane")
+        assertTrue(call.right - add.left <= with(composeTestRule.density) { 640.dp.toPx() } + 1f, "row ${add.left}..${call.right}")
         // One set of tabs, in the side bar: never a second one in the plate.
         tabs.forEach {
             val tab = composeTestRule.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -548,17 +556,41 @@ class V2ShellAiButtonTest {
         }
     }
 
+    /** A pushed screen (Settings, a checklist) has no plate: the chat is then in the side bar, or nowhere. */
+    @Test
+    @Config(sdk = [34], qualifiers = "w800dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
+    fun mediumShell_withoutThePlate_keepsTheChatInTheRail() = assertSideBarChat()
+
+    @Test
+    @Config(sdk = [34], qualifiers = "w1000dp-h1280dp-normal-long-notround-any-320dpi-keyshidden-nonav")
+    fun expandedShell_withoutThePlate_keepsTheChatInTheDrawer() = assertSideBarChat()
+
+    private fun assertSideBarChat() {
+        var chats = 0
+        composeTestRule.setContent { V2ShellUnderTest(barVisible = false, onOpenChat = { chats++ }) }
+        composeTestRule.waitForIdle()
+
+        composeTestRule.onNodeWithTag(CLOUD).assertDoesNotExist()
+        composeTestRule.onNodeWithTag(SIDE_BAR_CHAT).assertIsDisplayed().performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, chats)
+    }
+
     // ── Harness ──────────────────────────────────────────────────────────────
+
+    private fun bounds(tag: String) = composeTestRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
     @Composable
     private fun V2ShellUnderTest(
         selectedTab: String = V2Destination.Inbox,
         captureOpen: Boolean = false,
+        barVisible: Boolean = true,
         chatOpen: Boolean = false,
         onOpenChat: () -> Unit = {},
         onOpenChatVoice: (() -> Unit)? = {},
         onOpenChatCloud: () -> Unit = onOpenChat,
         onStartVoiceCall: (() -> Unit)? = null,
+        onAddTask: (() -> Unit)? = {},
         onNavigate: (String) -> Unit = {},
         plateRow: (@Composable () -> Unit)? = null,
     ) {
@@ -569,13 +601,14 @@ class V2ShellAiButtonTest {
                 onOpenChat = onOpenChat,
                 onOpenSettings = {},
                 onOpenUpdates = {},
-                barVisible = true,
+                barVisible = barVisible,
                 chatOpen = chatOpen,
                 captureOpen = captureOpen,
                 overlayContent = null,
                 onOpenChatVoice = onOpenChatVoice,
                 onOpenChatCloud = onOpenChatCloud,
                 onStartVoiceCall = onStartVoiceCall,
+                onAddTask = onAddTask,
                 content = {
                     if (plateRow != null) BottomChromeOverrideEffect(BottomChrome.Extend(plateRow))
                     Box(modifier = Modifier.fillMaxSize().testTag(CONTENT_TAG)) {

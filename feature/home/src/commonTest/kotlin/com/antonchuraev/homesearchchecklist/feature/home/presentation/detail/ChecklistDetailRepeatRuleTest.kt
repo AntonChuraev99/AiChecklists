@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -836,6 +837,23 @@ class ChecklistDetailRepeatRuleTest {
     }
 
     // --- Test doubles ---
+
+    // --- "Repeat this list every week?" ---
+
+    private fun TestScope.nudgeOver(isInbox: Boolean): Boolean {
+        repository.storedChecklist = testChecklist.copy(isInbox = isInbox)
+        repository.defaultFillFlow.value = testFill.copy(items = List(6) { ChecklistFillItem("Item $it", checked = false) })
+        val vm = createViewModel()
+        advanceUntilIdle()
+        return contentState(vm).showRecurringNudge
+    }
+
+    @Test
+    fun recurringNudge_isOfferedOverAPlainList() = runTest { assertTrue(nudgeOver(isInbox = false)) }
+
+    /** The Inbox is where tasks land, not a routine: there is nothing to repeat. */
+    @Test
+    fun recurringNudge_isNeverOfferedOverTheInbox() = runTest { assertFalse(nudgeOver(isInbox = true)) }
 
     private class FakeAnalyticsTracker : AnalyticsTracker {
         val events = mutableListOf<Pair<String, Map<String, Any>>>()

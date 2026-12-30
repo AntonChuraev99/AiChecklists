@@ -179,8 +179,10 @@ class DeskSkyShotsTest {
                 }
             }) {
                 composeRule.mainClock.autoAdvance = false
-                fun top() = composeRule.onAllNodesWithText(if (lang == "ru") "готово" else "done", substring = true, useUnmergedTree = true)
-                    .fetchSemanticsNodes().single().positionInRoot.y
+                // The stacked tile (the first of the three) has no "N of M done": its sheet is the anchor.
+                // A sheet that changed height on the tick would move the row ticked.
+                fun top() = composeRule.onAllNodesWithText(last.item.text, useUnmergedTree = true)
+                    .fetchSemanticsNodes().first().positionInRoot.y
                 val tops = mutableListOf(top())
                 data.value = today(now, all + last.ticked(now))
                 for (frame in 1..75) {

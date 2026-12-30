@@ -29,7 +29,7 @@ Column(modifier = Modifier.padding(horizontal = AppDimens.ScreenPaddingHorizonta
 
 ## Per-item actions belong in `ItemDetailsSheet`, NOT on `ChecklistItemCard`
 
-**RULE:** Any new per-item action/toggle/setting (priority/star, due date, tags, color, archive…) MUST be a row in `ItemDetailsSheet` — never a button on `ChecklistItemCard`.
+**RULE:** Any new per-item action/toggle/setting (priority/star, due date, tags, color, archive…) MUST be a chip or a row in `ItemDetailsSheet` — never a button on `ChecklistItemCard`.
 
 **Why:** `ChecklistItemCard` uses a 30/70 hit-zone split (left 30% toggles checkbox, right 70% opens `ItemDetailsSheet`). New clickable elements on the card break this, eat touch targets, and Frankenstein the card. See `docs/solutions/ui-improvements/checklist-item-card-sheet-redesign-2026-05-05.md`.
 
@@ -53,12 +53,10 @@ The action itself goes in the sheet:
 
 ```kotlin
 ItemDetailsSheet(...) {
-    Row(...)  // Reminder
-    Row(...)  // Note
-    Row(onClick = onTogglePriority) {  // ← new actions go HERE
-        Icon(Icons.Filled.Star, null)
-        Text(if (item.priority > 0) "Remove importance" else "Mark as important")
+    TaskSheetRow(...)   // Reminder
+    FlowRow {           // <- new actions go HERE: filled = set, outlined = offer
+        ProjectChip(...); RepeatChip(...); ImportantChip(...); FilesChip(...)
     }
-    Row(...)  // Delete
+    TaskSheetRow(...)   // Delete
 }
 ```

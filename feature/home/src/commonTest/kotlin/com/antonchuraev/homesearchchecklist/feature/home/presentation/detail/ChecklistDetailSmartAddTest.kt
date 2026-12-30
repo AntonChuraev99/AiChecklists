@@ -20,13 +20,17 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistRepeatInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParser
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.SmartDateParserImpl
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.DayKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.LoginResult
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PaywallOffering
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.PurchaseResult
@@ -126,7 +130,7 @@ class ChecklistDetailSmartAddTest {
         Dispatchers.resetMain()
     }
 
-    private fun TestScope.createViewModel(): ChecklistDetailViewModel {
+    private fun TestScope.createViewModel(dateParser: SmartDateParser = parser): ChecklistDetailViewModel {
         val datastore = AppDatastore(
             PreferenceDataStoreFactory.createWithPath(scope = backgroundScope) {
                 "build/test_prefs_smartadd_${Random.nextLong()}.preferences_pb".toPath()
@@ -146,7 +150,7 @@ class ChecklistDetailSmartAddTest {
             analyticsTracker = FakeSmartAddAnalyticsTracker(),
             reminderScheduler = scheduler,
             datastore = datastore,
-            smartDateParser = parser,
+            smartDateParser = dateParser,
             attachmentStorage = FakeAttachmentStorage(),
             calendarEventLauncher = FakeCalendarEventLauncher(),
             logger = NoOpAppLogger,
@@ -433,7 +437,196 @@ class ChecklistDetailSmartAddTest {
         assertNull(state.parsedToken, "parsedToken must be cleared after add")
     }
 
+    // ── A repeat and a one-off time are two alarms for the same minute ────────
+
+    /** "Every day at 9:00": the parser gives the rule AND its first moment. */
+    private fun dailyToken(input: String, phrase: String) = ParsedDateToken(
+        originalSubstring = phrase,
+        startIndex = input.indexOf(phrase),
+        endIndex = input.indexOf(phrase) + phrase.length,
+        display = ChipDisplay.RelativeDay(DayKey.TOMORROW, timeMinutes = 540),
+        reminderAt = System.currentTimeMillis() + 3_600_000L,
+        repeatRule = ReminderRepeatRule(
+            type = RepeatType.DAILY,
+            interval = 1,
+            weekDays = null,
+            endCondition = RepeatEndCondition.Never,
+            resetChecks = false,
+        ),
+        timeOfDayMinutes = 540,
+    )
+
+    @Test
+    fun repeatFromText_armsOneAlarm_theRepeat() = runTest {
+        val input = "standup every day at 9"
+        val token = dailyToken(input, "every day at 9")
+        parser.nextResult = token
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(input))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertEquals("standup", item.text)
+        assertEquals(token.repeatRule, item.repeatRule)
+        assertEquals(
+            listOf(item.repeatNextAt),
+            scheduler.scheduledItemRepeats.map { it.triggerAtMillis } + scheduler.scheduledItemReminders.map { it.triggerAtMillis },
+            "one phrase, one alarm",
+        )
+        assertNull(item.reminderAt, "the repeat already carries the time")
+    }
+
+    /** The text said a day, the chip a repeat: the repeat wins, as in the capture dock. */
+    @Test
+    fun dateFromTextAndARepeatChip_armOneAlarm() = runTest {
+        parser.nextResult = tomorrowToken
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged("купить молоко завтра 7 утра"))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+        assertEquals(1, scheduler.scheduledItemRepeats.size)
+        assertEquals(emptyList(), scheduler.scheduledItemReminders.toList())
+        assertNull(repository.lastUpdatedFill?.items?.last()?.reminderAt)
+    }
+
+    /** Both picked by hand is the person's own choice of two. */
+    @Test
+    fun dateChipAndRepeatChip_keepBoth() = runTest {
+        parser.nextResult = null
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(ItemCreateReminderPreset.ONE_HOUR))
+        val picked = contentState(vm).itemCreateReminderAt
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged("water the plants"))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+        assertNotNull(picked)
+        assertEquals(listOf(picked), scheduler.scheduledItemReminders.map { it.triggerAtMillis })
+        assertEquals(1, scheduler.scheduledItemRepeats.size)
+        assertEquals(picked, repository.lastUpdatedFill?.items?.last()?.reminderAt)
+    }
+
+    // ── The plate of the new layout: a date and a repeat replace each other ──
+
+    /** Real parser: the person picks a date by hand, the words name a repeat. */
+    @Test
+    fun plate_dateByHandThenRepeatInWords_armsOnlyTheDate() = runTest {
+        val typed = "Пить воду каждый день в 9:00"
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(ItemCreateReminderPreset.TOMORROW_MORNING))
+        val picked = contentState(vm).itemCreateReminderAt
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        assertArmedOnlyTheDate(picked, typed)
+    }
+
+    @Test
+    fun plate_repeatInWordsThenDateByHand_armsOnlyTheDate() = runTest {
+        val typed = "Пить воду каждый день в 9:00"
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(9_999_999_999_000L))
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        assertArmedOnlyTheDate(9_999_999_999_000L, typed)
+    }
+
+    /** A repeat picked by hand takes the place of the typed one, whose words stay. */
+    @Test
+    fun plate_repeatByHandOverRepeatInWords_keepsTheWords() = runTest {
+        val typed = "Water plants every week at 9"
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertEquals(typed, item.text)
+        assertEquals(RepeatType.DAILY, item.repeatRule?.type)
+        assertEquals(1, scheduler.scheduledItemRepeats.size)
+        assertEquals(emptyList(), scheduler.scheduledItemReminders.toList())
+    }
+
+    /** Nothing picked by hand: the words act. */
+    @Test
+    fun plate_repeatInWordsAlone_armsTheRepeat() = runTest {
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged("Пить воду каждый день в 9:00"))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertEquals("Пить воду", item.text)
+        assertEquals(1, scheduler.scheduledItemRepeats.size)
+        assertEquals(emptyList(), scheduler.scheduledItemReminders.toList())
+    }
+
+    private fun assertArmedOnlyTheDate(picked: Long?, typed: String) {
+        assertNotNull(picked)
+        assertEquals(listOf(picked), scheduler.scheduledItemReminders.map { it.triggerAtMillis })
+        assertEquals(0, scheduler.scheduledItemRepeats.size, "one reminder on the task, not two")
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertNull(item.repeatRule)
+        assertEquals(picked, item.reminderAt)
+        assertEquals(typed, item.text, "the words of the dropped repeat stay")
+    }
+
     // ── Item-create dock mode: chip overrides on the create path ──────────────
+
+    /** The calendar opens the sheet on Once, whatever tab it was left on; the repeat of the draft is not touched. */
+    @Test
+    fun itemCreate_calendarOpensTheSheetOnOnce() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested)
+        assertEquals(ReminderTab.REPEAT, contentState(vm).activeReminderTab)
+        vm.onIntent(ChecklistDetailIntent.OnDismissItemCreateRepeatSheet)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+
+        assertTrue(contentState(vm).itemCreateRepeatSheetOpen)
+        assertEquals(ReminderTab.ONCE, contentState(vm).activeReminderTab)
+        assertEquals(false, contentState(vm).showCustomPicker, "the bare picker is a step further")
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderPickRequested)
+        assertTrue(contentState(vm).showCustomPicker)
+        assertEquals(false, contentState(vm).itemCreateRepeatSheetOpen)
+    }
+
+    /** Once → Repeat → Save sets the rule; the cross takes it back. */
+    @Test
+    fun itemCreate_repeatFromTheSheetsOtherTab_isSetAndRemoved() = runTest {
+        val vm = createViewModel()
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSheetRequested)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatTabSelected(ReminderTab.REPEAT))
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+        assertNotNull(contentState(vm).itemCreateRepeat)
+        assertEquals(false, contentState(vm).itemCreateRepeatSheetOpen)
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRemoved)
+        assertNull(contentState(vm).itemCreateRepeat)
+    }
 
     // (a) A reminder PRESET chip applies its reminder to the new fill item + schedules it.
     @Test
@@ -650,6 +843,58 @@ class ChecklistDetailSmartAddTest {
         assertNull(newFillItem.weekday, "Standard add must leave weekday null")
     }
 
+    /** The real parser: words that only look like a date stay in the title. */
+    @Test
+    fun onAddItemWithParse_cutsOnlyTheWordsOfTheDate() = runTest {
+        val titles = mapOf(
+            "Send weekly report" to "Send weekly report",
+            "Buy tickets for Friday concert" to "Buy tickets for Friday concert",
+            "Подготовить отчёт за пятницу" to "Подготовить отчёт за пятницу",
+            // Without a time no repeat is set, so nothing but the words says "every day".
+            "Water plants every day" to "Water plants every day",
+            "Water plants every day at 9" to "Water plants",
+            "Call Mum tomorrow at 9" to "Call Mum",
+            "Tomorrow call  Mum" to "Call Mum",
+        )
+        assertTitles(titles)
+    }
+
+    @Test
+    fun onAddItemWithParse_aTimeTakesItsPrepositionAlong() = runTest {
+        assertTitles(
+            mapOf(
+                "Зонт в 17:36" to "Зонт",
+                "Umbrella at 17:36" to "Umbrella",
+                "Зонт завтра в 17:36" to "Зонт",
+            ),
+        )
+    }
+
+    private fun TestScope.assertTitles(titles: Map<String, String>) {
+        for ((typed, title) in titles) {
+            val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+            vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+            advanceTimeBy(201)
+            vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+            assertEquals(title, repository.lastUpdatedFill?.items?.last()?.text, typed)
+        }
+    }
+
+    /** Nothing but a time: the field stays as it was, under a hint. */
+    @Test
+    fun onAddItemWithParse_onlyATime_keepsTheFieldAndHints() = runTest {
+        for (typed in listOf("в 17:36", "завтра")) {
+            val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+            vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+            advanceTimeBy(201)
+            vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+            assertNull(repository.lastUpdatedFill, typed)
+            assertEquals(typed, contentState(vm).pendingItemInput)
+            assertNotNull(contentState(vm).snackbarMessage, typed)
+        }
+    }
+
     // ─── Test doubles ──────────────────────────────────────────────────────────
 
     /**
@@ -675,6 +920,7 @@ class ChecklistDetailSmartAddTest {
 
     private class RecordingReminderScheduler : ChecklistReminderScheduler {
         val scheduledItemReminders = mutableListOf<ScheduledItemReminder>()
+        val scheduledItemRepeats = mutableListOf<ScheduledItemReminder>()
 
         override fun scheduleReminder(checklistId: Long, triggerAtMillis: Long) {}
         override fun cancelReminder(checklistId: Long) {}
@@ -690,7 +936,9 @@ class ChecklistDetailSmartAddTest {
         override fun cancelItemReminder(checklistId: Long, fillId: Long, itemId: String) {}
         override fun scheduleItemRepeat(
             checklistId: Long, fillId: Long, itemId: String, triggerAtMillis: Long
-        ) {}
+        ) {
+            scheduledItemRepeats.add(ScheduledItemReminder(checklistId, fillId, itemId, triggerAtMillis))
+        }
         override fun cancelItemRepeat(checklistId: Long, fillId: Long, itemId: String) {}
     }
 

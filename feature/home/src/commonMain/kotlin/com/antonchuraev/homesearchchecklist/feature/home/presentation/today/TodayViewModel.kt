@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.home.presentation.today
 
 import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.attachment_premium_limit_reached_snackbar
 import aichecklists.core.designsystem.generated.resources.inbox_checklist_name
 import aichecklists.core.designsystem.generated.resources.inbox_reminder_time_in_past
 import aichecklists.core.designsystem.generated.resources.inbox_task_add_failed
@@ -31,6 +32,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiItemCreateAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.titleWithoutDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.withDefaultFills
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueController
@@ -54,10 +60,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -78,7 +87,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.computePresetReminderAt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.defaultDayScreenPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.DayTicks
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.tickKey
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.keepWithinToday
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.oneHourLater
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -90,6 +101,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
 import aichecklists.core.designsystem.generated.resources.calendar_added_to
 import aichecklists.core.designsystem.generated.resources.desk_msg_item_gone
 import com.antonchuraev.homesearchchecklist.core.common.api.AttachmentStoragePort
@@ -101,6 +113,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.I
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.calendar.captureTimeOn
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureTarget
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DueOrigin
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.withCustomReminder
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnavailableAttachmentStorage
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.UnavailableCalendarLauncher
@@ -177,12 +190,11 @@ private const val MY_DAY_STOP_MILLIS = 5_000L
  * restarting from scratch without recreating the ViewModel.
  *
  * Sorting contract:
- *   1. Past-due reminders first (reminderAt < nowMs), ascending by reminderAt.
- *   2. Future reminders for today (reminderAt >= nowMs), ascending by reminderAt.
+ *   1. Past-due reminders first (reminderAt before now), ascending by reminderAt.
+ *   2. Future reminders for today (reminderAt from now on), ascending by reminderAt.
  *
- * Date window is recalculated once at init and treated as stable for the session.
- * If the device clock crosses midnight, the user would need to reopen the app to
- * refresh — acceptable for a v1 Today view (same pattern as Todoist, TickTick).
+ * The day, its date and "past due" follow the clock ([minutes]) while a screen is shown and catch up
+ * when the user comes back to it: this ViewModel lives through the night, a morning notification opens it.
  */
 class TodayViewModel(
     private val repository: ChecklistRepository,
@@ -216,7 +228,7 @@ class TodayViewModel(
     // "N tasks done today" of the My day page. Null (hand-built test VMs) = a finished day reads as empty.
     private val completedItems: CompletedItemsRepository? = null,
     // The end of the day on "My day". Null (hand-built test VMs) = no evening card.
-    carryOver: CarryOverUseCase? = null,
+    private val carryOver: CarryOverUseCase? = null,
     morningSummary: MorningSummaryRepository? = null,
     datastore: AppDatastore? = null,
     // The shared item sheet over the Calendar page.
@@ -225,10 +237,15 @@ class TodayViewModel(
     // Shared write/arm sequence (feature:checklist:data). Defaulted from the two collaborators it is
     // built from so hand-built test VMs keep asserting on their fake scheduler.
     private val reminderCoordinator: ReminderCoordinator = ReminderCoordinator(repository, reminderScheduler),
+    private val exactAlarmAsk: ExactAlarmAsk? = null,
+    /** "When should I remind you?" about the task just captured: the question the Inbox and the desk show too. */
+    val captureQuestion: CaptureQuestionHolder? = null,
+    private val fullScreenAsk: FullScreenAsk? = null,
+    // Shared with the week beside this page; the default is for hand-built test VMs.
+    private val dayTicks: DayTicks = DayTicks(),
+    /** "Now"; tests move it. */
+    private val clock: () -> Long = { currentTimeMillis() },
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
-
-    /** Stable snapshot of "now" at VM creation (epoch millis). */
-    private val nowMs: Long = currentTimeMillis()
 
     /**
      * The task being composed, seeded with THIS screen's default reminder chip.
@@ -290,9 +307,6 @@ class TodayViewModel(
      */
     private var lastCapturedChecklistId: Long? = null
 
-    /** Start-of-today (midnight) and end-of-today (23:59:59.999) in epoch millis. */
-    private val todayRange: Pair<Long, Long> = computeTodayRange(nowMs)
-
     /** Incrementing this cancels the current subscription and re-fetches via flatMapLatest. */
     private val _retryTrigger = MutableStateFlow(0)
 
@@ -310,8 +324,8 @@ class TodayViewModel(
         .defaultStateIn(TodayScreenState.Loading)
 
     /**
-     * The "My day" page of the v2 Calendar tab. Apart from [screenState], which the classic hosts read:
-     * this one ticks every minute while it is on screen and follows the local day across midnight.
+     * The "My day" page of the v2 Calendar tab. Apart from [screenState], which the classic hosts read.
+     * Both tick every minute while on screen and follow the local day across midnight.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     val myDay: StateFlow<MyDayState> = _retryTrigger
@@ -323,7 +337,7 @@ class TodayViewModel(
 
     private val minutes: Flow<Long> = flow {
         while (true) {
-            val now = currentTimeMillis()
+            val now = clock()
             emit(now)
             delay(MINUTE_MILLIS - now % MINUTE_MILLIS)
         }
@@ -336,13 +350,20 @@ class TodayViewModel(
         dropper = TaskDropper(repository, reminderScheduler, logger),
         logger = logger,
         minutes = minutes,
-        now = ::currentTimeMillis,
+        now = clock,
         canAddReminder = { _userLimits.value.canAddReminder(it) },
         onReminderLimit = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_EVENING) },
     )
 
     /** The end of the day: the card on "My day", "Move what's left" and "Good night". */
     val evening: StateFlow<EveningState> = eveningController.state
+
+    private val tomorrowQuestion = TomorrowQuestion(viewModelScope, datastore, analytics, logger)
+
+    /** The row on the card of a finished day. */
+    val tomorrow: StateFlow<TomorrowRow?> =
+        tomorrowQuestion.row(myDay, evening, busy = captureQuestion?.state?.map { it.busy } ?: flowOf(false))
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(MY_DAY_STOP_MILLIS), null)
 
     // ─── Capture target and day ──────────────────────────────────────────────
 
@@ -389,8 +410,16 @@ class TodayViewModel(
             sheetItem.value?.takeIf { target != null && it.id == itemId }?.let { ItemSheetRow(target!!.checklistId, target.fillId, it) }
         },
         onMessage = { text -> viewModelScope.launch { showMessage(text) } },
+        onAttachmentLimit = { limit ->
+            viewModelScope.launch {
+                val text = getPluralString(Res.plurals.attachment_premium_limit_reached_snackbar, limit, limit)
+                emitSideEffect(TodaySideEffect.ShowCaptureMessage(text, actionLabel = null))
+            }
+        },
         onOpenAttachment = { path, mimeType -> emitSideEffect(TodaySideEffect.OpenAttachment(path, mimeType)) },
         onUpgradeClick = { appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_SHEET) },
+        exactAlarm = { exactAlarmAsk?.afterReminderSaved() },
+        fullScreenAsk = fullScreenAsk,
     )
 
     /** The task of the Calendar page the shared sheet is open over; null = shut, or the row is not read yet. */
@@ -423,6 +452,7 @@ class TodayViewModel(
 
     init {
         observePremium()
+        captureQuestion?.let { holder -> viewModelScope.launch { holder.tabChanges.collect { tomorrowQuestion.onLeft() } } }
         // Declared after [_draft] and read by nothing above it — see the property's own note on
         // initialisation order. Both capture hosts call the SAME helper; see its KDoc.
         viewModelScope.observeDraftTextForSmartAdd(_draft, smartDateParser)
@@ -454,8 +484,10 @@ class TodayViewModel(
                 focusItemId = intent.focusItemId,
             )
             TodayIntent.OnRefresh -> _retryTrigger.update { it + 1 }
-            is TodayIntent.OnQuickAddTextChanged ->
+            is TodayIntent.OnQuickAddTextChanged -> {
+                if (intent.text.isNotBlank()) captureQuestion?.onTyping()
                 _draft.value = _draft.value.copy(text = intent.text)
+            }
             TodayIntent.OnQuickAddSubmit -> captureTask()
 
             // Analytics ONLY — raising the dock is the host's job (see CalendarRoute). Same EVENT
@@ -499,6 +531,12 @@ class TodayViewModel(
                 sheet.close()
                 if (target == null) logger.warning(TAG, "open list: no sheet is open")
                 else appNavigator.navigateToChecklistDetail(target.checklistId, focusItemId = target.itemId)
+            }
+            TodayIntent.OnTomorrowShown -> (myDay.value as? MyDayState.Content)?.let { tomorrowQuestion.onShown(it.nowMillis) }
+            // The host raises the dock; the page has named the day. "Add more" answers no question.
+            TodayIntent.OnTomorrowTap -> if (tomorrow.value == TomorrowRow.Ask) {
+                onIntent(TodayIntent.OnTomorrowShown)
+                tomorrowQuestion.onAnswered()
             }
             is TodayIntent.OnEvening -> eveningController.onIntent(intent.evening)
             is TodayIntent.OnCaptureDayChanged -> changeCaptureDay(intent.epochDay?.let(LocalDate::fromEpochDays))
@@ -592,6 +630,7 @@ class TodayViewModel(
             }
         }
 
+        val title = if (dueOutcome.dueAtMillis == null) text else draft.titleWithoutDate(smartDateParser, now, timeZone)
         val pickedTarget = _captureTargetId.value
         viewModelScope.launch {
             runCatching {
@@ -609,9 +648,9 @@ class TodayViewModel(
                 // Priority on BOTH halves of the pair — the template feeds the edit screen, the fill
                 // feeds every list (rule `checklist-domain`).
                 val weekday = checklist.weekdayForNewTask()
-                val templateItem = ChecklistItem(text = text, weekday = weekday, priority = priority)
+                val templateItem = ChecklistItem(text = title, weekday = weekday, priority = priority)
                 val fillItem = ChecklistFillItem(
-                    text = text,
+                    text = title,
                     checked = false,
                     note = null,
                     weekday = weekday,
@@ -638,12 +677,11 @@ class TodayViewModel(
                     reminderAt = dueOutcome.reminderAt,
                     repeatAt = dueOutcome.repeatFirstTriggerAt,
                 )
-                // Same rule as the Inbox quick-add: no time staged -> the task may open the sheet.
-                if (dueOutcome.reminderAt == null && dueOutcome.repeatFirstTriggerAt == null) {
-                    activationCoordinator.onUserTaskCreated(ReminderTarget.Item(inboxId, fill.id, fillItem.id, text))
-                }
-                checklist
-            }.onSuccess { checklist ->
+                // Same rule as the Inbox quick-add: without the question, a task with no time may open the sheet.
+                val task = ReminderTarget.Item(inboxId, fill.id, fillItem.id, title)
+                if (captureQuestion == null && dueOutcome.dueAtMillis == null) activationCoordinator.onUserTaskCreated(task)
+                checklist to task
+            }.onSuccess { (checklist, task) ->
                 // Reset to a FRESH day draft, not an empty one: the next capture on this screen wants
                 // the same default chip, recomputed against the clock as it stands now.
                 _draft.value = freshDraft()
@@ -651,6 +689,7 @@ class TodayViewModel(
                 // left expanded would sit over a fresh draft with the AI source row still hidden.
                 dueController.reset()
                 lastCapturedChecklistId = checklist.id
+                captureQuestion?.onTaskSaved(task, dueOutcome.dueAtMillis, repeats = dueOutcome.repeatFirstTriggerAt != null)
                 // Same event and param shape as `InboxViewModel.addTask`, with this tab's own SOURCE
                 // value: the create-FAB funnel counts `inbox_quick_added`, so a capture made here and
                 // not emitted is a capture the funnel never sees. A third wire value rather than
@@ -675,6 +714,8 @@ class TodayViewModel(
                         }
                     },
                 )
+                // Its confirmation names the time and offers "Change": one message about one task.
+                if (captureQuestion?.state?.value?.saved?.task == task) return@onSuccess
                 emitSideEffect(
                     TodaySideEffect.ShowCaptureMessage(
                         text = if (checklist.isInbox || pickedTarget == null) {
@@ -730,13 +771,34 @@ class TodayViewModel(
      * Called once per [_retryTrigger] emission. [catch] translates repository
      * exceptions into a logged [TodayScreenState.Error] — never a silent stall.
      */
-    private fun buildRemindersFlow() = repository
-        .observeRemindersInRange(todayRange.first, todayRange.second)
-        .map { infos -> mapToState(infos) }
-        .catch { e ->
-            logger.error(TAG, "today_range_fetch_failed", e)
-            emit(TodayScreenState.Error)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun buildRemindersFlow(): Flow<TodayScreenState> {
+        val day = minutes.map { computeTodayRange(it) }.distinctUntilChanged().flatMapLatest { range ->
+            repository.observeRemindersInRange(range.first, range.second)
+                .map<List<TodayReminderInfo>, List<TodayReminderInfo>?> { it }
+                // Here, before combine hands the exception over to its own coroutine: Crashlytics gets the original.
+                .catch { e ->
+                    logRangeFailure(e)
+                    emit(null)
+                }
+                .map { infos -> range to infos }
         }
+        return combine(minutes, day) { now, (range, infos) ->
+            when {
+                infos == null -> TodayScreenState.Error
+                now in range.first..range.second -> mapToState(infos, now)
+                // At midnight the minute may come before the new day's rows: yesterday's are not today's overdue.
+                else -> null
+            }
+        }
+            .filterNotNull()
+            .catch { e ->
+                logRangeFailure(e)
+                emit(TodayScreenState.Error)
+            }
+    }
+
+    private fun logRangeFailure(e: Throwable) = logger.error(TAG, "today_range_fetch_failed", e)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private fun buildMyDayFlow(): Flow<MyDayState> {
@@ -748,17 +810,30 @@ class TodayViewModel(
             }
     }
 
-    /** One local day. Tomorrow and the undated tasks are read only once nothing is left today. */
+    /**
+     * One local day, with every task still open from the days before it ([CarryOverUseCase.observeOverdue]).
+     * The morning notification counts only the last few of those days, so its number can be smaller than
+     * what stands here. Tomorrow and the undated tasks are read only once nothing of it all is left.
+     */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeDay(range: Pair<Long, Long>): Flow<MyDayState.Content> =
-        repository.observeRemindersInRange(range.first, range.second).flatMapLatest { infos ->
-            val today = infos.map { it.toMyDayTask() }
+    private fun observeDay(range: Pair<Long, Long>): Flow<MyDayState.Content> {
+        val stored = combine(
+            carryOver?.observeOverdue(Instant.fromEpochMilliseconds(range.first)) ?: flowOf(emptyList()),
+            repository.observeRemindersInRange(range.first, range.second),
+        ) { overdue, ofToday -> (overdue + ofToday).map { it.toMyDayTask() } }.onEach { tasks ->
+            storedOpen = tasks.mapTo(HashSet()) { it.tickKey }
+            dayTicks.ticks.onStored()
+        }
+        val shown = dayTicks.readBy(stored, isStoredOnMyDay).onCompletion { storedOpen = null }
+            .combine(dayTicks.changes) { tasks, _ -> tasks.withTicks() }
+            .distinctUntilChanged()
+        return shown.flatMapLatest { today ->
             if (today.isNotEmpty()) {
                 flowOf(MyDayState.Content(nowMillis = range.first, today = today))
             } else {
                 val (tomorrowStart, tomorrowEnd) = computeTodayRange(range.second + 1)
                 combine(
-                    completedItems?.observeItemsCompletedSince(range.first)?.map { it.size } ?: flowOf(0),
+                    observeDoneCount(range.first),
                     repository.observeRemindersInRange(tomorrowStart, tomorrowEnd),
                     observeUndated(),
                 ) { done, tomorrow, undated ->
@@ -772,21 +847,60 @@ class TodayViewModel(
                 }
             }
         }
+    }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
+    // ─── Ticks the database has not shown yet ────────────────────────────────
+
+    /** The open tasks of My day as last read; null = the page is not being read. */
+    private var storedOpen: Set<String>? = null
+
+    /** The done ones, read only on an empty day. */
+    private var storedDone: Set<String>? = null
+
+    /** Rows a tick took off the page, for the undo. */
+    private val tickedRows = HashMap<String, List<MyDayTask>>()
+    private val autoDeleted = HashSet<String>()
+
+    private val MyDayTask.tickKey: String get() = tickKey(fillId, itemId)
+
+    private val isStoredOnMyDay: (String, Boolean) -> Boolean = { key, checked ->
+        val open = storedOpen
+        when {
+            open == null -> true
+            checked -> key !in open && (storedDone?.contains(key) != false || key in autoDeleted)
+            else -> key in open || key !in tickedRows
+        }
+    }
+
+    private fun List<MyDayTask>.withTicks(): List<MyDayTask> {
+        val ticks = dayTicks.ticks
+        if (ticks.keys.isEmpty()) return this
+        val rows = groupBy { it.tickKey }
+        val (ticked, unticked) = ticks.keys.partition { ticks.shownAs(it) == true }
+        ticked.forEach { key -> rows[key]?.let { tickedRows[key] = it } }
+        return filterNot { it.tickKey in ticked } + unticked.filterNot { it in rows }.flatMap { tickedRows[it].orEmpty() }
+    }
+
+    private fun observeDoneCount(sinceMillis: Long): Flow<Int> {
+        val done = completedItems?.observeItemsCompletedSince(sinceMillis) ?: return flowOf(0)
+        return done.map { items -> items.mapTo(HashSet()) { tickKey(it.fillId, it.item.id) } }
+            .onEach {
+                storedDone = it
+                dayTicks.ticks.onStored()
+            }
+            .onCompletion { storedDone = null }
+            .combine(dayTicks.changes) { stored, _ ->
+                val ticks = dayTicks.ticks
+                stored.count { ticks.shownAs(it) != false } +
+                    ticks.keys.count { ticks.shownAs(it) == true && it !in stored && it !in autoDeleted }
+            }
+            .distinctUntilChanged()
+    }
+
     private fun observeUndated(): Flow<List<UndatedTask>> =
         combine(repository.observeInbox(), repository.projects) { inbox, projects ->
             listOfNotNull(inbox) + projects
-        }.flatMapLatest { lists ->
-            // An empty combine never emits.
-            if (lists.isEmpty()) {
-                flowOf(emptyList())
-            } else {
-                combine(
-                    lists.map { list -> repository.getDefaultFillByChecklistId(list.id).map { fill -> list to fill } },
-                ) { undatedTasks(it.toList()) }
-            }
-        }
+        }.withDefaultFills(repository).map { (lists, fills) -> undatedTasks(lists.map { it to fills[it.id] }) }
 
     // ─── Capture day ─────────────────────────────────────────────────────────
 
@@ -799,7 +913,9 @@ class TodayViewModel(
     }
 
     private fun freshDraft(): TaskDraft =
-        captureDay?.let { TaskDraft().withCustomReminder(captureTimeOn(it, TimeZone.currentSystemDefault())) } ?: dayScreenDraft()
+        captureDay?.let {
+            TaskDraft().withCustomReminder(captureTimeOn(it, TimeZone.currentSystemDefault())).copy(dueOrigin = DueOrigin.SuggestedDay)
+        } ?: dayScreenDraft()
 
     // ─── Item sheet ──────────────────────────────────────────────────────────
 
@@ -859,15 +975,8 @@ class TodayViewModel(
 
     // ─── My day actions ───────────────────────────────────────────────────────
 
-    /** The Inbox's own tick write. The row leaves the page, so the message carries the way back. */
-    private fun markDone(task: MyDayTask, source: String) = onMyDayTask("mark done", task.itemId) { itemId ->
-        val outcome = checkWriter.setChecked(
-            checklistId = task.checklistId,
-            fillId = task.fillId,
-            itemId = itemId,
-            checked = true,
-            source = source,
-        )
+    /** The Inbox's own tick write. The row leaves the page at once, so the message carries the way back. */
+    private fun markDone(task: MyDayTask, source: String) = tick("mark done", task, done = true, source) { outcome ->
         when (outcome) {
             ItemCheckOutcome.Written -> emitSideEffect(
                 TodaySideEffect.ShowUndoDone(
@@ -879,18 +988,45 @@ class TodayViewModel(
             // Deleted by the list's own setting: there is no row to bring back.
             ItemCheckOutcome.AutoDeleted -> showMessage(Res.string.my_day_marked_done)
             // The second half of a double tap; the first one has already answered.
-            ItemCheckOutcome.Unchanged -> logger.debug(TAG, "mark done: item $itemId already done")
+            ItemCheckOutcome.Unchanged -> logger.debug(TAG, "mark done: item ${task.itemId} already done")
         }
     }
 
-    private fun undoDone(task: MyDayTask, source: String = SOURCE_MY_DAY_UNDO) = onMyDayTask("undo done", task.itemId) { itemId ->
-        checkWriter.setChecked(
-            checklistId = task.checklistId,
-            fillId = task.fillId,
-            itemId = itemId,
-            checked = false,
-            source = source,
-        )
+    private fun undoDone(task: MyDayTask, source: String = SOURCE_MY_DAY_UNDO) {
+        // Only the undo brings a row back to My day; a task unticked on the calendar may be of any day.
+        if (source != SOURCE_MY_DAY_UNDO) tickedRows.remove(task.tickKey)
+        tick("undo done", task, done = false, source) {}
+    }
+
+    private fun tick(what: String, task: MyDayTask, done: Boolean, source: String, onWritten: suspend (ItemCheckOutcome) -> Unit) {
+        val itemId = task.itemId ?: return onMyDayTask(what, null) {}
+        val key = task.tickKey
+        if (dayTicks.ticks.isWriting(key, done)) {
+            logger.debug(TAG, "$what: item $itemId is being written")
+            return
+        }
+        val now = clock()
+        dayTicks.dueAt[key] = task.dueAt
+        dayTicks.ticks.set(
+            scope = viewModelScope,
+            key = key,
+            checked = done,
+            atMillis = now,
+            onFailure = { e ->
+                logger.error(TAG, "$what failed: ${e.message}", e)
+                showMessage(Res.string.inbox_task_update_failed)
+            },
+            onWritten = onWritten,
+        ) {
+            checkWriter.setChecked(
+                checklistId = task.checklistId,
+                fillId = task.fillId,
+                itemId = itemId,
+                checked = done,
+                source = source,
+                atMillis = now,
+            ).also { if (it == ItemCheckOutcome.AutoDeleted) autoDeleted += key }
+        }
     }
 
     private fun moveOneHourLater(task: MyDayTask) = onMyDayTask("move later", task.itemId) { itemId ->
@@ -900,7 +1036,7 @@ class TodayViewModel(
             logger.debug(TAG, "move later: item $itemId is no longer at ${task.dueAt}")
             return@onMyDayTask
         }
-        val now = currentTimeMillis()
+        val now = clock()
         // A reminder that still rings has its place; a passed one needs a new one.
         if (!item.isReminderActive(now) && !_userLimits.value.canAddReminder(repository.countRemindersUnderFreeLimit())) {
             appNavigator.navigateToPaywall(source = PAYWALL_SOURCE_LATER)
@@ -908,6 +1044,8 @@ class TodayViewModel(
         }
         val movedTo = oneHourLater(task.dueAt, now)
         reminderWriter.write(task.checklistId, fill, item, movedTo, source = SOURCE_MY_DAY_LATER)
+        exactAlarmAsk?.afterReminderSaved()
+        fullScreenAsk?.afterReminderSaved(item.reminderFullScreen)
         showMovedTo(movedTo)
     }
 
@@ -919,8 +1057,10 @@ class TodayViewModel(
         }
         val (fill, item) = loadDefaultItem(task.checklistId, itemId)
         // The button says "Today", so the time never slides into tomorrow.
-        val at = keepWithinToday(computePresetReminderAt(defaultDayScreenPreset()), currentTimeMillis())
+        val at = keepWithinToday(computePresetReminderAt(defaultDayScreenPreset()), clock())
         reminderWriter.write(task.checklistId, fill, item, at, source = SOURCE_MY_DAY_UNDATED)
+        exactAlarmAsk?.afterReminderSaved()
+        fullScreenAsk?.afterReminderSaved(item.reminderFullScreen)
         showMovedTo(at)
     }
 
@@ -953,7 +1093,7 @@ class TodayViewModel(
 
     // ─── Mapping ──────────────────────────────────────────────────────────────
 
-    private fun mapToState(infos: List<TodayReminderInfo>): TodayScreenState {
+    private fun mapToState(infos: List<TodayReminderInfo>, nowMs: Long): TodayScreenState {
         if (infos.isEmpty()) return TodayScreenState.Empty
 
         // Build display items, carrying reminderAt and priority for sorting alongside.
@@ -967,7 +1107,7 @@ class TodayViewModel(
         val todayFutureTriples = mutableListOf<Triple<TodayReminderItem, Long, Int>>()
 
         for (info in infos) {
-            val item = info.toDisplayItem()
+            val item = info.toDisplayItem(nowMs)
             val triple = Triple(item, info.reminderAt, info.priority)
             if (item.isPastDue) pastDueTriples.add(triple) else todayFutureTriples.add(triple)
         }
@@ -979,13 +1119,13 @@ class TodayViewModel(
         todayFutureTriples.sortWith(comparator)
 
         return TodayScreenState.Success(
-            dateLabel = buildDateLabel(nowMs),
+            epochDay = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(TimeZone.currentSystemDefault()).date.toEpochDays(),
             pastDue = pastDueTriples.map { it.first },
             today = todayFutureTriples.map { it.first },
         )
     }
 
-    private fun TodayReminderInfo.toDisplayItem(): TodayReminderItem {
+    private fun TodayReminderInfo.toDisplayItem(nowMs: Long): TodayReminderItem {
         return when (this) {
             is TodayReminderInfo.ChecklistLevel -> TodayReminderItem(
                 id = "cl_${checklistId}_${reminderAt}",
@@ -1048,18 +1188,6 @@ class TodayViewModel(
             val startMs = startOfDay.toInstant(tz).toEpochMilliseconds()
             val endMs = endOfDay.toInstant(tz).toEpochMilliseconds()
             return startMs to endMs
-        }
-
-        /**
-         * Formats "Tuesday, May 6" from epoch millis using the current system timezone.
-         * All formatting done with kotlinx-datetime (KMP-safe, no java.time).
-         */
-        internal fun buildDateLabel(nowMs: Long): String {
-            val tz = TimeZone.currentSystemDefault()
-            val dt = Instant.fromEpochMilliseconds(nowMs).toLocalDateTime(tz)
-            val dayName = dt.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
-            val monthName = dt.month.name.lowercase().replaceFirstChar { it.uppercase() }
-            return "$dayName, $monthName ${dt.day}"
         }
 
         /**
@@ -1142,6 +1270,12 @@ sealed interface TodayIntent : Intent {
 
     /** The project row of that sheet. */
     data object OnItemSheetOpenList : TodayIntent
+
+    /** "What about tomorrow?" has been seen. */
+    data object OnTomorrowShown : TodayIntent
+
+    /** The row on the card of a finished day was tapped. */
+    data object OnTomorrowTap : TodayIntent
 
     /** Anything done at the end of the day. */
     data class OnEvening(val evening: EveningIntent) : TodayIntent

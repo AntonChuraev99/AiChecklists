@@ -125,7 +125,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         }
         tapCatalog("catalog_main")
         composeTestRule.waitForIdle()
-        waitForAnyText(listOf("Create Checklist", "Ready to get organized?"), timeoutMs = 8000)
+        waitForAnyText(listOf("Create checklist", "Ready to get organized?"), timeoutMs = 8000)
         composeTestRule.awaitNoLoading()
         composeTestRule.captureScreenshot("main_with_data")
         returnToScreenCatalog()
@@ -138,7 +138,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         }
         tapCatalog("catalog_main")
         composeTestRule.waitForIdle()
-        waitForAnyText(listOf("Create Checklist", "Become Premium to Unlock More"), timeoutMs = 8000)
+        waitForAnyText(listOf("Create checklist", "Become Premium to Unlock More"), timeoutMs = 8000)
         composeTestRule.awaitNoLoading()
         composeTestRule.captureScreenshot("main_free_limit")
         returnToScreenCatalog()
@@ -151,7 +151,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         }
         tapCatalog("catalog_main")
         composeTestRule.waitForIdle()
-        waitForAnyText(listOf("Create Checklist", "Ready to get organized?"), timeoutMs = 8000)
+        waitForAnyText(listOf("Create checklist", "Ready to get organized?"), timeoutMs = 8000)
         composeTestRule.awaitNoLoading()
         composeTestRule.captureScreenshot("main_premium")
         returnToScreenCatalog()
@@ -181,7 +181,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // AppScaffold title = Res.string.create_title = "New Checklist" (verified in TemplatesScreen.kt:134)
         captureFromCatalog(
             tagName = "catalog_templates",
-            anchor = "New Checklist",
+            anchor = "New checklist",
             screenshotName = "templates"
         )
 
@@ -195,7 +195,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         composeTestRule.onNodeWithTag("catalog_template_preview").performClick()
         composeTestRule.waitForIdle()
         val templatePreviewFound = waitForAnyTextSafe(
-            listOf("Preview", "Add new item...", "Create Checklist"),
+            listOf("Preview", "Add a task...", "Create checklist"),
             timeoutMs = 6000
         )
         composeTestRule.awaitNoLoading()
@@ -208,7 +208,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // anchor: "e.g., Project Tasks" placeholder (create_checklist_name_placeholder)
         captureFromCatalog(
             tagName = "catalog_create_new",
-            anchor = "e.g., Project Tasks",
+            anchor = "For example, project tasks",
             screenshotName = "create_new"
         )
 
@@ -270,14 +270,14 @@ class ScreenshotCatalogTest : BaseUiTest() {
                 node.performClick()
                 composeTestRule.waitForIdle()
                 composeTestRule.waitUntil(timeoutMillis = 6000) {
-                    composeTestRule.onAllNodesWithText("Share Checklist").fetchSemanticsNodes().isNotEmpty()
+                    composeTestRule.onAllNodesWithText("Share checklist").fetchSemanticsNodes().isNotEmpty()
                 }
                 composeTestRule.awaitNoLoading()
                 composeTestRule.captureScreenshot("share_checklist")
 
                 // Tap "Plain Text" to select a format, then tap "Share" to trigger native share sheet
                 try {
-                    composeTestRule.onNodeWithText("Plain Text").performClick()
+                    composeTestRule.onNodeWithText("Plain text").performClick()
                     composeTestRule.waitForIdle()
                     composeTestRule.onNodeWithText("Share").performClick()
                     composeTestRule.waitForIdle()
@@ -309,7 +309,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // Credits = 10 after seed-with-data, so input fields ARE shown (not the no-credits state).
         captureFromCatalog(
             tagName = "catalog_analyze_empty",
-            anchor = ANALYZE_SOURCE_HEADING,
+            anchor = ANALYZE_SOURCE_LIST_ANCHOR,
             screenshotName = "analyze_empty"
         )
 
@@ -327,7 +327,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // anchor: "AI Result" (analyze_preview_title in strings.xml line 158)
         captureFromCatalog(
             tagName = "catalog_analyze_result_preview",
-            anchor = "AI Result",
+            anchor = "Your list",
             screenshotName = "analyze_result_preview"
         )
 
@@ -364,7 +364,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // anchor: "Your Subscription" (subscription_status_title)
         captureFromCatalog(
             tagName = "catalog_subscription_success",
-            anchor = "Your Subscription",
+            anchor = "Your subscription",
             screenshotName = "subscription_success"
         )
 
@@ -372,7 +372,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // anchor: "Your Subscription" (same screen, different state param)
         captureFromCatalog(
             tagName = "catalog_subscription_pending",
-            anchor = "Your Subscription",
+            anchor = "Your subscription",
             screenshotName = "subscription_pending"
         )
 
@@ -424,16 +424,16 @@ class ScreenshotCatalogTest : BaseUiTest() {
         // Navigate to Main, open drawer, tap "Rate App" → CsatIntent.ForceShow → sheet appears.
         tapCatalog("catalog_main")
         composeTestRule.waitForIdle()
-        waitForAnyText(listOf("Create Checklist", "Ready to get organized?"), timeoutMs = 8000)
+        waitForAnyText(listOf("Create checklist", "Ready to get organized?"), timeoutMs = 8000)
 
         // Open the Navigation Drawer by tapping the "Menu" icon (contentDescription "Menu")
         try {
             composeTestRule.onNodeWithContentDescription("Menu").performClick()
             composeTestRule.waitForIdle()
             composeTestRule.waitUntil(timeoutMillis = 4000) {
-                composeTestRule.onAllNodesWithText("Rate App").fetchSemanticsNodes().isNotEmpty()
+                composeTestRule.onAllNodesWithText("Rate app").fetchSemanticsNodes().isNotEmpty()
             }
-            composeTestRule.onNodeWithText("Rate App").performClick()
+            composeTestRule.onNodeWithText("Rate app").performClick()
             composeTestRule.waitForIdle()
             // CSAT bottom sheet anchor: "How do you like Gisti?" (csat_title)
             composeTestRule.waitUntil(timeoutMillis = 5000) {
@@ -445,7 +445,7 @@ class ScreenshotCatalogTest : BaseUiTest() {
 
             // Tap "Love It!" rating to advance to step 2
             try {
-                composeTestRule.onNodeWithText("Love It!").performClick()
+                composeTestRule.onNodeWithText("Love it").performClick()
                 composeTestRule.waitForIdle()
                 waitForAnyText(listOf("What do you like most?", "What could be better?"), timeoutMs = 4000)
                 composeTestRule.awaitNoLoading()

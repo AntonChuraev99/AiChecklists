@@ -1,21 +1,35 @@
 package com.antonchuraev.homesearchchecklist.navigation
 
+import aichecklists.core.designsystem.generated.resources.Res
+import aichecklists.core.designsystem.generated.resources.calendar_nav_label
+import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
+import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
+import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
+import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
+import aichecklists.core.designsystem.generated.resources.nav_tab_overview
+import aichecklists.core.designsystem.generated.resources.nav_tab_projects
+import aichecklists.core.designsystem.generated.resources.settings_title
+import aichecklists.core.designsystem.generated.resources.update_feed_menu_item
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -23,8 +37,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
@@ -41,8 +59,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.NavigationRail
@@ -53,6 +69,7 @@ import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.RippleDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -90,36 +108,35 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import aichecklists.core.designsystem.generated.resources.Res
-import aichecklists.core.designsystem.generated.resources.calendar_nav_label
-import aichecklists.core.designsystem.generated.resources.chat_dock_mic_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_cloud_description
-import aichecklists.core.designsystem.generated.resources.nav_ask_pill_call_description
-import aichecklists.core.designsystem.generated.resources.main_ask_gisti_placeholder
-import aichecklists.core.designsystem.generated.resources.nav_chat_fab_content_description
-import aichecklists.core.designsystem.generated.resources.nav_tab_inbox
-import aichecklists.core.designsystem.generated.resources.nav_tab_overview
-import aichecklists.core.designsystem.generated.resources.nav_tab_projects
-import aichecklists.core.designsystem.generated.resources.settings_title
-import aichecklists.core.designsystem.generated.resources.update_feed_menu_item
+import androidx.compose.ui.unit.sp
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.AppWindowSizeClass
 import com.antonchuraev.homesearchchecklist.desingsystem.adaptive.rememberAppWindowSizeClass
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideState
+import com.antonchuraev.homesearchchecklist.desingsystem.chrome.LocalBottomChromeOverride
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.calendarNavBarItem
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBar
-import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.AskGistiBarStyle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.GistiCloud
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.PlateActionRow
+import com.antonchuraev.homesearchchecklist.desingsystem.components.gisti.PlateRowDefaults
 import com.antonchuraev.homesearchchecklist.desingsystem.components.inboxNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.overviewNavBarItem
 import com.antonchuraev.homesearchchecklist.desingsystem.components.projectsNavBarItem
@@ -128,9 +145,6 @@ import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppMotion
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppShapeTokens
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppSurface
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.LocalReducedMotion
-import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChrome
-import com.antonchuraev.homesearchchecklist.desingsystem.chrome.BottomChromeOverrideState
-import com.antonchuraev.homesearchchecklist.desingsystem.chrome.LocalBottomChromeOverride
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -170,25 +184,28 @@ object V2Destination {
  *
  * ## Redesign B: the raised AI circle is gone
  * The 56dp centre button, its 22dp overhang, its 3dp ring and the 76dp 2+2 gap were deleted with it
- * (DESIGN_SPEC_B §2.5). The AI entry point is now the flat Ask pill INSIDE the bottom plate, so no
+ * (DESIGN_SPEC_B §2.5). The AI entry point is Gisti's cloud INSIDE the bottom plate, so no
  * part of the chrome overhangs the hosted screen any more.
  */
 object V2ShellMetrics {
     /**
-     * TalkBack position of the Ask pill inside the plate: FIRST, before the four tabs.
+     * TalkBack position of the action row inside the plate: FIRST, before the four tabs.
      *
      * It sits ABOVE the tabs now, so "read it first" is also the geometric order; the explicit index
-     * (on a traversal group holding the pill) only makes that deterministic instead of heuristic.
+     * (on a traversal group holding the row) only makes that deterministic instead of heuristic.
      * Android-only semantics — a no-op on iOS.
      */
     const val AskPillTraversalIndex: Float = -1f
 
+    /** The action row with its paddings, no tabs under it (74dp). */
+    val ActionRowBand: Dp = PlateRowDefaults.PaddingTop + PlateRowDefaults.Height + PlateRowDefaults.PaddingBottom
+
     /**
-     * Seed for the plate's height before `onSizeChanged` lands: the 64dp pill + its 12dp top and 4dp
-     * bottom padding, on top of the bar's 80dp. Only a first-frame guess — the plate measures itself,
-     * and a wrapped label (fontScale ≥ 1.3, RU/HI) makes it taller.
+     * The whole Compact plate (126dp). Only the seed for its height before `onSizeChanged` lands: the plate
+     * measures itself, and a large font scale makes the tabs taller.
      */
-    val AskPillBand: Dp = 80.dp
+    val PlateHeight: Dp = PlateRowDefaults.PaddingTop + PlateRowDefaults.Height + TabsPaddingTop +
+        TabMinHeight + TabsPaddingBottom
 
     /**
      * The ONLY bottom reserve a Compact v2 tab screen needs: one 8dp breathing gap.
@@ -222,9 +239,9 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  *
  * Layout by window size (mirrors the control shell's breakpoints so the two arms differ in content,
  * never in responsiveness):
- * - Compact (<600dp): the bottom PLATE — the Ask pill (AI chat entry) above four equal tabs
- *   (redesign B). Nothing floats over the content any more.
- * - Medium (600–839dp): [NavigationRail] headed by Gisti's face; the plate, without tabs, under the content.
+ * - Compact (<600dp): the bottom PLATE — "Add task" with the chat and the call beside it
+ *   ([PlateActionRow]) above four equal tabs. Nothing floats over the content any more.
+ * - Medium (600–839dp): [NavigationRail] with Gisti's face only where a pushed screen has no plate; the plate, without tabs, under the content.
  * - Expanded (≥840dp): [PermanentNavigationDrawer] with the four tabs plus Settings / Updates,
  *   which have no tab of their own and would otherwise be unreachable at this size.
  *
@@ -249,11 +266,11 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  * @param onOpenChat the AI chat, opened IN PLACE via [overlayContent] over whatever screen the user is on.
  * @param chatOpen whether the host's chat dock is currently up (and not already on its way out — the
  *   host drops this at the START of the dock's exit so the two movements overlap). Compact-only, and
- *   purely for MOTION: the Ask pill stays composed while it is true so it can hand off to the
+ *   purely for MOTION: the action row stays composed while it is true so it can hand off to the
  *   dock (fade) instead of being cut mid-frame. It is drawn UNDER [overlayContent], so the
- *   dock's scrim takes every touch while this is true, and the pill drops out of the a11y tree.
+ *   dock's scrim takes every touch while this is true, and the row drops out of the a11y tree.
  * @param captureOpen whether the host's quick-capture dock is up. On Compact this REPLACES the bottom
- *   chrome: the whole plate (pill + bar) is off, and the dock becomes the
+ *   chrome: the whole plate (row + tabs) is off, and the dock becomes the
  *   app's bottom edge. That is an owner decision from a device run — "при создании чеклиста в открытом
  *   состоянии не должна быть видна нижняя навигация" — and it reverses the earlier arrangement in
  *   which the bar stayed lit under the dock. See [V2ShellPane] for what the swap costs and for
@@ -272,13 +289,15 @@ private const val ChatKeyboardReleaseTimeoutMs = 500L
  *   through), while on Medium/Expanded it is confined to the CONTENT pane so the rail / permanent
  *   drawer stays visible, undimmed and tappable — spanning the whole window there hid the rail's
  *   lower half behind the dock panel and left its upper half bright above the scrim.
- * @param onOpenChatVoice the Ask pill's mic — opens the chat dock already recording.
- *   Null (the default) draws NO mic: a mic that does nothing is a dead affordance, and the host
- *   wires the "start in voice" entry separately (feature work, owner decision 2026-10-16).
- * @param onOpenChatCloud Gisti's face: the Ask pill's leading cloud and the rail / drawer header. Defaults to
+ * @param onOpenChatVoice a long press on the plate's cloud — opens the chat dock already recording. The
+ *   plate has no mic of its own; the chat composer does.
+ * @param onOpenChatCloud Gisti's face: the plate's cloud, or the rail / drawer one on a pushed screen. Defaults to
  *   [onOpenChat]; attachments are added from the chat composer.
- * @param onStartVoiceCall the Ask pill's trailing filled call button. Null (the
- *   default) draws no call button.
+ * @param onStartVoiceCall the plate's call button. Null (the default) draws none.
+ * @param onAddTask the plate's "Add task" where the screen has no capture dock of its own (Projects,
+ *   Overview, the Home desk): a new task in the Inbox. Inbox and Calendar register theirs
+ *   ([PlateAddActionEffect][com.antonchuraev.homesearchchecklist.desingsystem.chrome.PlateAddActionEffect]).
+ *   Null and nothing registered: no button.
  * @param content the NavDisplay renderer; always receives `null` for the drawer state.
  */
 @Composable
@@ -295,6 +314,7 @@ fun V2NavigationShell(
     onOpenChatVoice: (() -> Unit)? = null,
     onOpenChatCloud: () -> Unit = onOpenChat,
     onStartVoiceCall: (() -> Unit)? = null,
+    onAddTask: (() -> Unit)? = null,
     content: @Composable (drawerState: DrawerState?) -> Unit,
 ) {
     // Same 500ms guard as AdaptiveNavigationShell: a rapid double-tap on a tab otherwise races the
@@ -334,7 +354,9 @@ fun V2NavigationShell(
             val pane: @Composable (tabs: (@Composable () -> Unit)?) -> Unit = { tabs ->
                 V2ShellPane(
                     bottomChromeOverride = bottomChromeOverride,
-                    onPillClick = onOpenChat,
+                    // A page on its way out is still registered: on the other tabs its dock would open nowhere.
+                    onAddTask = onAddTask.takeUnless { selectedTab in TabsWithOwnCapture }
+                        ?: bottomChromeOverride.addAction ?: onAddTask,
                     onOpenChatVoice = onOpenChatVoice,
                     onOpenChatCloud = onOpenChatCloud,
                     onStartVoiceCall = onStartVoiceCall,
@@ -352,6 +374,8 @@ fun V2NavigationShell(
                 AppWindowSizeClass.Medium -> V2ShellRail(
                     selectedTab = selectedTab,
                     onNavigate = ::guardedNavigate,
+                    // One Gisti at a time: the plate has the chat, the voice and the call on a tab.
+                    chatInSideBar = !barVisible,
                     onOpenChatCloud = onOpenChatCloud,
                     pane = { pane(null) },
                 )
@@ -359,6 +383,8 @@ fun V2NavigationShell(
                 AppWindowSizeClass.Expanded -> V2ShellPermanent(
                     selectedTab = selectedTab,
                     onNavigate = ::guardedNavigate,
+                    // One Gisti at a time: the plate has the chat, the voice and the call on a tab.
+                    chatInSideBar = !barVisible,
                     onOpenChatCloud = onOpenChatCloud,
                     onOpenSettings = onOpenSettings,
                     onOpenUpdates = onOpenUpdates,
@@ -400,15 +426,15 @@ private fun V2ShellTabs(selectedTab: String, onNavigate: (String) -> Boolean) {
 }
 
 /**
- * The hosted screen with the bottom PLATE under it (redesign B "Soft & tactile"): the Ask pill, and on
+ * The hosted screen with the bottom PLATE under it (redesign B "Soft & tactile"): the action row, and on
  * Compact the four equal [tabs] below it, on one chrome surface.
  *
  * ## One node is the plate, and it carries three things together
  * `onSizeChanged`, the shoulder backdrop and the clipped chrome fill ([plate]) all sit on the
  * plate `Column`, never on the bar inside it (DESIGN_SPEC_B §11 grabli 2):
- *  - the MEASURED height covers pill + bar, so the inset the content box consumes is the whole plate
+ *  - the MEASURED height covers row + tabs, so the inset the content box consumes is the whole plate
  *    — measuring only the bar would let a hosted screen's keyboard arithmetic lift its dock by the
- *    pill's height too much;
+ *    row's height too much;
  *  - the shoulder backdrop sits BEFORE the clip: the plate has nothing behind it (the content box
  *    ends at its top edge), so a clip without the backdrop cuts a hole straight through the
  *    composition — Robolectric's `#FAFAFA` window backdrop, `windowBackground` on a device, nothing
@@ -416,21 +442,18 @@ private fun V2ShellTabs(selectedTab: String, onNavigate: (String) -> Boolean) {
  *  - the fill is painted inside the clip so the 28dp `SheetTop` corners belong to the plate as a
  *    whole, not to the bar half of it.
  *
- * The seed is `BottomBarHeight + AskPillBand + WindowInsets.navigationBars`, so the common path
- * measures what it guessed and never writes the state; a wrapped label still costs the one
- * recomposition it always did.
+ * The seed is [V2ShellMetrics.PlateHeight] + `WindowInsets.navigationBars`, so the common path
+ * measures what it guessed and never writes the state.
  *
- * ## The pill and the chat dock
- * Tap anywhere on the pill → [onPillClick]; the mic (drawn only when [onOpenChatVoice] is non-null)
- * → [onOpenChatVoice]; the leading cloud → [onOpenChatCloud]; the filled call circle (only with
- * [onStartVoiceCall]) → [onStartVoiceCall].
- * The pill is one row tall: its label ellipsizes rather than growing the plate. While [chatOpen] the pill hands off to the dock: alpha 1→0 on the draw phase
- * (no scale — the pill is wide, a scaled pill reads as a zoom glitch), out of the a11y tree, and back
+ * ## The action row and the chat dock
+ * "Add task" → [onAddTask]; the cloud → [onOpenChatCloud], held → [onOpenChatVoice]; the phone →
+ * [onStartVoiceCall]. While [chatOpen] the row hands off to the dock: alpha 1→0 on the draw phase
+ * (no scale — the row is wide, a scaled one reads as a zoom glitch), out of the a11y tree, and back
  * on `ButtonReturnMs` as soon as the dock begins its exit. It stays composed meanwhile, under
  * [overlayContent], whose scrim takes every touch.
  *
  * ## While the quick-capture dock is up there is no plate
- * The whole plate — pill and bar — is out of the tree while [captureOpen]: the dock IS the bottom
+ * The whole plate — row and tabs — is out of the tree while [captureOpen]: the dock IS the bottom
  * chrome in that state (owner, Pixel 9: "при создании чеклиста в открытом состоянии не должна быть
  * видна нижняя навигация"). Only a strip of chrome exactly `WindowInsets.navigationBars` tall is
  * left, because the dock sits in `AppScaffold`'s bottomBar slot and cannot paint the system-nav
@@ -441,7 +464,7 @@ private fun V2ShellTabs(selectedTab: String, onNavigate: (String) -> Boolean) {
 @Composable
 private fun V2ShellPane(
     bottomChromeOverride: BottomChromeOverrideState,
-    onPillClick: () -> Unit,
+    onAddTask: (() -> Unit)?,
     onOpenChatVoice: (() -> Unit)?,
     onOpenChatCloud: () -> Unit,
     onStartVoiceCall: (() -> Unit)?,
@@ -452,21 +475,18 @@ private fun V2ShellPane(
     overlayContent: (@Composable () -> Unit)?,
     content: @Composable (DrawerState?) -> Unit,
 ) {
-    // The pill is the chat on every tab; adding a task is the screen's own row above it.
-    val pillLabel = stringResource(Res.string.main_ask_gisti_placeholder)
     // Reused from the chat dock's own mic — one action, one name.
     val micDescription = stringResource(Res.string.chat_dock_mic_description)
     val cloudDescription = stringResource(Res.string.nav_ask_pill_cloud_description)
-    val callDescription = stringResource(Res.string.nav_ask_pill_call_description)
 
     val density = LocalDensity.current
     val seedPlateHeightPx = with(density) {
-        (V2ShellMetrics.AskPillBand + if (tabs != null) AppDimens.BottomBarHeight else PillGapBelow - AppDimens.SpacingXs).roundToPx()
+        (if (tabs != null) V2ShellMetrics.PlateHeight else V2ShellMetrics.ActionRowBand).roundToPx()
     } + WindowInsets.navigationBars.getBottom(density)
     var plateHeightPx by remember(seedPlateHeightPx) { mutableIntStateOf(seedPlateHeightPx) }
     val plateHeight = with(density) { plateHeightPx.toDp() }
 
-    // 0 = pill at rest, 1 = fully handed over to the chat dock. Asymmetric by design: the pill is the
+    // 0 = the row at rest, 1 = fully handed over to the chat dock. Asymmetric by design: the row is the
     // EXITING element (M3 emphasized-accelerate, shorter than the dock's entrance) and comes back on a
     // short decelerate as soon as the dock BEGINS its exit. Duration 0 when the platform's animator
     // scale is off — `animateFloatAsState` reads MotionDurationScale from the coroutine context.
@@ -480,7 +500,7 @@ private fun V2ShellPane(
         label = "v2AskPillHandoff",
     )
 
-    // "Which parts of the chrome are on" has ONE answer per frame: pill and bar leave together.
+    // "Which parts of the chrome are on" has ONE answer per frame: row and tabs leave together.
     val chromeVisible = barVisible && !captureOpen
 
     // A hosted screen's request (see BottomChromeOverride.kt). Honoured only where the plate itself
@@ -494,7 +514,7 @@ private fun V2ShellPane(
     }
     SideEffect { bottomChromeOverride.reportPlateHeight(bottomSlotHeight) }
 
-    // The screen's row above the pill. The plate is laid out at its new height at once, so the hosted
+    // The screen's row above the action row. The plate is laid out at its new height at once, so the hosted
     // screen is measured once and not on every frame; only the DRAWN top edge travels, between the height
     // it had and the one it has.
     val extension = chromeOverride as? BottomChrome.Extend
@@ -551,7 +571,7 @@ private fun V2ShellPane(
                     //  - pushed route ([barVisible] false): nothing is painted here, the screen
                     //    insets itself;
                     //  - capture up: only the system-nav strip is left below this box;
-                    //  - otherwise: the MEASURED plate (pill + bar + its own nav inset). Insets are
+                    //  - otherwise: the MEASURED plate (row + tabs + its own nav inset). Insets are
                     //    measured from the bottom of the WINDOW while this box stops one plate
                     //    higher, so a screen lifting its bottomBar by the raw `ime` inset would lift
                     //    it by a plate too much without this consume.
@@ -603,43 +623,41 @@ private fun V2ShellPane(
                             Modifier
                                 .fillMaxWidth()
                                 .onSizeChanged { extensionHeightPx = it.height }
-                                // Leaves with the pill, for the eye and for the a11y tree alike.
+                                // Leaves with the action row, for the eye and for the a11y tree alike.
                                 .then(if (chatOpen) Modifier.clearAndSetSemantics { } else Modifier)
                                 .graphicsLayer { alpha = extended.value * (1f - handoff) },
                         ) { extension.content() }
                     }
-                    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                        val pillWidth = minOf(maxWidth - AppDimens.SpacingMd * 2, AskPillMaxWidth)
-                        AskGistiBar(
-                            placeholder = pillLabel,
-                            onClick = onPillClick,
-                            onMicClick = onOpenChatVoice,
-                            micContentDescription = micDescription,
-                            onCloudClick = onOpenChatCloud,
-                            cloudContentDescription = cloudDescription,
-                            onCallClick = onStartVoiceCall,
-                            callContentDescription = callDescription,
-                            style = AskGistiBarStyle.ChromePill,
-                            modifier = Modifier
-                                .padding(top = extension?.gapBelow ?: AppDimens.SpacingMd, bottom = if (tabs != null) AppDimens.SpacingXs else PillGapBelow)
-                                .width(pillWidth)
-                                // Outermost semantics: while the dock owns the screen the pill and its
-                                // mic leave the a11y tree; otherwise the pill group is read FIRST.
-                                .then(
-                                    if (chatOpen) {
-                                        Modifier.clearAndSetSemantics { }
-                                    } else {
-                                        Modifier.semantics {
-                                            isTraversalGroup = true
-                                            traversalIndex = V2ShellMetrics.AskPillTraversalIndex
-                                        }
+                    PlateActionRow(
+                        onAdd = onAddTask,
+                        onChat = onOpenChatCloud,
+                        chatDescription = cloudDescription,
+                        onChatLongClick = onOpenChatVoice,
+                        chatLongClickLabel = micDescription,
+                        onCall = onStartVoiceCall,
+                        modifier = Modifier
+                            // Outermost semantics: while the dock owns the screen the row leaves the a11y
+                            // tree; otherwise it is read FIRST.
+                            .then(
+                                if (chatOpen) {
+                                    Modifier.clearAndSetSemantics { }
+                                } else {
+                                    Modifier.semantics {
+                                        isTraversalGroup = true
+                                        traversalIndex = V2ShellMetrics.AskPillTraversalIndex
                                     }
-                                )
-                                // Draw-phase read (lambda form): the hand-off does not recompose the
-                                // shell, and with it the hosted screen.
-                                .graphicsLayer { alpha = 1f - handoff },
-                        )
-                    }
+                                }
+                            )
+                            // Draw-phase read (lambda form): the hand-off does not recompose the
+                            // shell, and with it the hosted screen.
+                            .graphicsLayer { alpha = 1f - handoff }
+                            .padding(
+                                start = PlateRowDefaults.PaddingHorizontal,
+                                end = PlateRowDefaults.PaddingHorizontal,
+                                top = PlateRowDefaults.PaddingTop,
+                                bottom = if (tabs != null) 0.dp else PlateRowDefaults.PaddingBottom,
+                            ),
+                    )
                     if (tabs != null) tabs() else Box(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars))
                 }
 
@@ -659,11 +677,13 @@ private fun V2ShellPane(
     }
 }
 
-/** The pill never spans a tablet: a line of text with its controls a screen away from it is hard to aim at. */
-private val AskPillMaxWidth: Dp = 640.dp
+/** The tabs whose screens register their own "Add task": they host the capture dock. */
+private val TabsWithOwnCapture = setOf(V2Destination.Inbox, V2Destination.Calendar)
 
-/** Below the pill where no tabs follow it. */
-private val PillGapBelow: Dp = 12.dp
+/** Action row to tabs. */
+private val TabsPaddingTop: Dp = 8.dp
+private val TabMinHeight: Dp = 50.dp
+private val TabsPaddingBottom: Dp = 6.dp
 
 /** The plate's fill, clipped to its shoulders. [top]: see `plateTop` in [V2ShellPane]; 0 at rest. */
 private fun Modifier.plate(color: Color, top: () -> Float): Modifier = this
@@ -693,9 +713,9 @@ private class SheetTopAt(private val top: Float) : Shape {
  * 2+2 split around the raised AI circle is gone with the circle).
  *
  * ## Why this is not `AppNavigationBar`
- * Same `AppNavBarItem` descriptors, same `alwaysShowLabel`, same M3 container — but this bar sits
- * inside the plate and paints the bottom-chrome tone (`AppSurface.bottomChrome`), with one hand-rolled
- * pill that slides from tab to tab; `AppNavigationBar` stays on the level-2 `docked` tone the v1
+ * Same `AppNavBarItem` descriptors, labels always shown — but this bar sits inside the plate, under its
+ * action row, so its items are [TabMinHeight] tall ([V2Tab]; M3's own are 80dp and cannot be made lower),
+ * with one hand-rolled pill that slides from tab to tab; `AppNavigationBar` stays on the level-2 `docked` tone the v1
  * layout reads correctly in, and stays byte-identical for every other caller.
  *
  * ## The tab change is a slide, not a morph
@@ -704,14 +724,14 @@ private class SheetTopAt(private val top: Float) : Shape {
  * ~2% bounce read as wobble (owner, 2026-10-18). Now a single pill travels to the new tab on a
  * critically damped spring ([PillSlideSpec]), starting on the tap itself, so the eye follows one
  * object from where it was to where it went. The press ripple is off ([NoPressRipple]): the moving
- * pill is the press feedback. Each icon is white exactly where the pill is under it; the labels,
+ * pill is the press feedback. Each icon takes the pill's content colour exactly where the pill is under it; the labels,
  * which sit below the pill, keep their own `effectsDefault` fade.
  *
  * The shape (28dp top corners) and the shoulder backdrop are the PLATE's, not this bar's: clipping
- * here would round the corners between the pill and the tabs.
+ * here would round the corners between the action row and the tabs.
  *
  * ## Labels shrink, they never break mid-word
- * One line, auto-sized down to a `labelSmall` floor ([V2TabLabel]). The old two-line cap broke the
+ * One line, sized down until the word fits ([V2TabLabel]). The old two-line cap broke the
  * one-word labels inside the word ("Календа/рь") at fontScale 1.5.
  */
 @Composable
@@ -723,11 +743,21 @@ private fun V2SplitNavigationBar(
     modifier: Modifier = Modifier,
 ) {
     val idle = AppSurface.onBottomChrome()
-    // The ACTIVE label is the same role at full strength — it sits on the chrome, not on the pill,
-    // so it must not take the pill's content colour, and it must not stay dimmed either.
-    val activeLabel = idle.copy(alpha = 1f)
-    val accent = AppSurface.bottomChromeAccent()
-    val onAccent = AppSurface.onBottomChromeAccent()
+    // The ACTIVE label sits on the chrome, not on the pill, so it takes the text colour.
+    val activeLabel = MaterialTheme.colorScheme.onSurface
+    // Tonal, not the solid accent: the plus above is the plate's one solid blue.
+    val accent = MaterialTheme.colorScheme.primaryContainer
+    val onAccent = MaterialTheme.colorScheme.primary
+
+    val density = LocalDensity.current
+    val labelStyle = MaterialTheme.typography.labelMedium
+    val labelSize = labelStyle.fontSize * (minOf(density.fontScale, TabLabelMaxFontScale) / density.fontScale)
+    val measurer = rememberTextMeasurer(cacheSize = 0)
+    // In bold, the selected tab's weight, so a tab switch moves nothing.
+    val widestAtMax = remember(items, measurer, labelStyle, labelSize) {
+        val style = labelStyle.copy(fontSize = labelSize, fontWeight = FontWeight.Bold, letterSpacing = 0.sp)
+        items.maxOf { measurer.measure(it.label, style, softWrap = false, maxLines = 1).size.width }
+    }
 
     val selectedIndex = items.indexOfFirst { it.id == selectedItemId }
 
@@ -790,16 +820,10 @@ private fun V2SplitNavigationBar(
         return lerp(from, to, position - lower)
     }
 
-    NavigationBar(
-        // Transparent, and the chrome tone is painted by the modifier instead: the pill must sit
-        // ABOVE the container and BELOW every tab, which only a draw on the bar's own node between
-        // its background and its content can do. Same colour, same rect — identical pixels at rest.
-        containerColor = Color.Transparent,
-        contentColor = idle,
-        tonalElevation = 0.dp,
+    Row(
         modifier = modifier
+            .fillMaxWidth()
             .onGloballyPositioned { barOrigin = it.positionInRoot() }
-            .background(AppSurface.bottomChrome())
             // Draw phase only: the slide reads `pillPosition` here and nowhere in composition, so
             // the bar does not recompose per frame. Nothing here is measured either — the bar's
             // height is read by the shell as the plate height, and the pill must never move it.
@@ -813,11 +837,18 @@ private fun V2SplitNavigationBar(
                     size = pill.size,
                     cornerRadius = CornerRadius(pill.height / 2f),
                 )
-            },
+            }
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(
+                start = PlateRowDefaults.PaddingHorizontal,
+                end = PlateRowDefaults.PaddingHorizontal,
+                top = TabsPaddingTop,
+                bottom = TabsPaddingBottom,
+            )
+            .selectableGroup(),
     ) {
-        // No PRESS ripple on the tabs: M3 paints it in its own indicator shape (64×32, wider than this
-        // 56dp pill) on the item, i.e. ABOVE the pill drawn on the bar. On a tap that read as a grey
-        // pill appearing at once on the target tab, then becoming a grey rim around the blue one as it
+        // No PRESS ripple on the tabs: it is painted on the item, i.e. ABOVE the pill drawn on the bar. On a
+        // tap that read as a grey pill appearing at once on the target tab, then becoming a grey rim around the blue one as it
         // arrived (owner, Pixel 9: "сразу обводка серая появляется и потом доделывает анимация"). The
         // sliding pill is the press feedback now. Focus and hover keep M3's default state layers, so a
         // keyboard focus on web/desktop stays visible.
@@ -838,16 +869,14 @@ private fun V2SplitNavigationBar(
                 val pillClip = remember { Path() }
 
                 // The label sits under the pill, not on it, so it keeps its own EFFECT timing — the
-                // critically damped token, because a colour that overshoots is a flicker. Both slots get
-                // the SAME animated value on purpose: `NavigationBarItem` picks a slot by the `selected`
-                // flag, so two different colours would snap on the frame the flag flips.
+                // critically damped token, because a colour that overshoots is a flicker.
                 val labelColor by animateColorAsState(
                     targetValue = if (isSelected) activeLabel else idle,
                     animationSpec = AppMotion.effectsDefaultAs(),
                     label = "v2NavLabel",
                 )
 
-                NavigationBarItem(
+                V2Tab(
                     selected = isSelected,
                     onClick = {
                         // Navigate first: only an accepted tap moves the pill. The back-stack write
@@ -857,7 +886,7 @@ private fun V2SplitNavigationBar(
                     icon = {
                         Icon(
                             painter = iconPainter,
-                            contentDescription = item.contentDescription ?: item.label,
+                            contentDescription = null, // the label names the tab
                             // Transparent: `Icon` keeps the size, the semantics and the slot, and paints
                             // nothing; the glyph is drawn by `drawBehind` below with the SAME painter,
                             // size and tint filter `Icon` uses, so at rest the pixels are its own.
@@ -900,19 +929,37 @@ private fun V2SplitNavigationBar(
                                 },
                         )
                     },
-                    label = { V2TabLabel(text = item.label) },
-                    alwaysShowLabel = true,
-                    colors = NavigationBarItemDefaults.colors(
-                        // Transparent: the pill above is the indicator now. M3 still lays its own out,
-                        // which is what keeps the icon in the same place as in a stock bar.
-                        indicatorColor = Color.Transparent,
-                        selectedTextColor = labelColor,
-                        unselectedTextColor = labelColor,
-                    ),
-                    modifier = Modifier.semantics { traversalIndex = traversal },
+                    label = { V2TabLabel(text = item.label, widestAtMax = widestAtMax, largest = labelSize, selected = isSelected, color = labelColor) },
+                    modifier = Modifier.weight(1f).semantics { traversalIndex = traversal },
                 )
             }
         }
+    }
+}
+
+/** One tab: the pill's place with the icon in it, the label under it. The pill itself is drawn by the bar. */
+@Composable
+private fun V2Tab(
+    selected: Boolean,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .selectable(selected = selected, interactionSource = interactions, indication = null, role = Role.Tab, onClick = onClick)
+            .heightIn(min = TabMinHeight),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Box(
+            // Focus and hover show in the pill's shape; the press is the pill's own slide.
+            Modifier.size(TabPillWidth, TabPillHeight).clip(AppShapeTokens.Pill).indication(interactions, ripple()),
+            contentAlignment = Alignment.Center,
+        ) { icon() }
+        label()
     }
 }
 
@@ -921,31 +968,59 @@ private fun V2SplitNavigationBar(
  *
  * Every tab label is one word ("Входящие", "Календарь", "कैलेंडर"), and a one-word label wrapped
  * to two lines is broken MID-WORD ("Входящи/е", "Календа/рь" at 360dp RU fontScale 1.5 — present
- * since the v2 bar shipped). So the label is single-line and steps its size DOWN to fit, floored at
- * `labelSmall` (which still scales with the user's font scale); only below that floor does it
- * ellipsize. The full word stays the accessible name: the icon's `contentDescription` and the
- * label's semantics both carry the untruncated text.
+ * since the v2 bar shipped). So the label is single-line and steps its size DOWN to fit. It grows with
+ * the user's font scale only up to [TabLabelMaxFontScale] (Android's own bottom bars do not scale their
+ * labels at all): past that four words cannot share a 320dp bar, and the longest ones were cut while the
+ * short one towered over them. All the labels take one size, that of the longest ([SharedTabLabelSize]).
+ * The full word stays the accessible name either way.
  */
 @Composable
-private fun V2TabLabel(text: String) {
-    val style = MaterialTheme.typography.labelMedium
+private fun V2TabLabel(text: String, widestAtMax: Int, largest: TextUnit, selected: Boolean, color: Color) {
+    val density = LocalDensity.current
+    val base = MaterialTheme.typography.labelMedium
+    val style = base.copy(
+        fontWeight = if (selected) FontWeight.Bold else base.fontWeight,
+        letterSpacing = 0.sp,
+    )
     Text(
         text = text,
         style = style,
+        color = color,
         textAlign = TextAlign.Center,
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
-        autoSize = TextAutoSize.StepBased(
-            minFontSize = MaterialTheme.typography.labelSmall.fontSize,
-            maxFontSize = style.fontSize,
-        ),
+        autoSize = SharedTabLabelSize(widestAtMax, min = with(density) { TabLabelFloor.toSp() }, max = largest),
+        // Two neighbours that both fill their slot must not read as one word.
+        modifier = Modifier.padding(horizontal = 3.dp),
     )
 }
 
-/** The active destination's pill — M3's own indicator size, so the resting bar is unchanged. */
-private val PlinthPillWidth: Dp = 56.dp
-private val PlinthPillHeight: Dp = 32.dp
+/**
+ * The largest size at which the WIDEST label of the bar fits a slot: the slots are equal, so each tab comes
+ * to the same answer on its own.
+ *
+ * @param widestAtMax the widest label's width at [max], px.
+ */
+private data class SharedTabLabelSize(val widestAtMax: Int, val min: TextUnit, val max: TextUnit) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        // Two pixels off: the bar's width does not divide evenly, and glyphs are not rounded in proportion.
+        val slot = constraints.maxWidth - 2
+        if (widestAtMax <= slot) return max
+        val fitting = floor(max.value * slot / widestAtMax / TabLabelStep) * TabLabelStep
+        return fitting.coerceAtLeast(min.value).sp
+    }
+}
+
+private const val TabLabelStep = 0.25f
+private const val TabLabelMaxFontScale = 1.3f
+
+/** A size on screen, not in sp: the floor must not grow with the font scale it protects from. */
+private val TabLabelFloor: Dp = 10.dp
+
+/** The active destination's pill. */
+private val TabPillWidth: Dp = 52.dp
+private val TabPillHeight: Dp = 28.dp
 
 /**
  * The tab pill's slide: critically damped, so it never overshoots (the owner's "без отскока"), and
@@ -973,8 +1048,8 @@ private val NoPressRipple = RippleConfiguration(
 
 /** The pill's rect centred on [centre], in whatever coordinate space [centre] is in. */
 private fun Density.pillRect(centre: Offset): Rect {
-    val halfWidth = PlinthPillWidth.toPx() / 2f
-    val halfHeight = PlinthPillHeight.toPx() / 2f
+    val halfWidth = TabPillWidth.toPx() / 2f
+    val halfHeight = TabPillHeight.toPx() / 2f
     return Rect(
         left = centre.x - halfWidth,
         top = centre.y - halfHeight,
@@ -996,11 +1071,12 @@ private fun pillCovers(pill: Rect, bounds: Rect): Boolean {
     return bounds.left >= pill.left + capInset && bounds.right <= pill.right - capInset
 }
 
-/** Medium: a rail with the same four destinations, headed by Gisti's face (the chat, without the keyboard). */
+/** Medium: a rail with the same four destinations. [chatInSideBar]: Gisti's face below them, the way to the chat on a screen without the plate. */
 @Composable
 private fun V2ShellRail(
     selectedTab: String,
     onNavigate: (String) -> Unit,
+    chatInSideBar: Boolean,
     onOpenChatCloud: () -> Unit,
     pane: @Composable () -> Unit,
 ) {
@@ -1010,8 +1086,12 @@ private fun V2ShellRail(
     val overviewLabel = stringResource(Res.string.nav_tab_overview)
     val chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
     val itemColors = NavigationRailItemDefaults.colors(
-        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-        indicatorColor = MaterialTheme.colorScheme.primary,
+        // The tabs of the phone's plate: the plus on it is the one solid blue.
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        unselectedIconColor = AppSurface.onBottomChrome(),
+        unselectedTextColor = AppSurface.onBottomChrome(),
     )
 
     Row(modifier = Modifier.fillMaxSize()) {
@@ -1032,17 +1112,7 @@ private fun V2ShellRail(
         ) {
             NavigationRail(
                 containerColor = AppSurface.bottomChrome(),
-                header = {
-                    IconButton(
-                        onClick = onOpenChatCloud,
-                        modifier = Modifier.padding(vertical = AppDimens.SpacingMd).size(56.dp),
-                    ) {
-                        GistiCloud(
-                            width = 44.dp,
-                            modifier = Modifier.semantics { contentDescription = chatLabel },
-                        )
-                    }
-                },
+                header = { Spacer(Modifier.height(AppDimens.SpacingSm)) },
             ) {
                 NavigationRailItem(
                     colors = itemColors,
@@ -1072,6 +1142,17 @@ private fun V2ShellRail(
                     icon = { Icon(Icons.Outlined.Apps, contentDescription = null) },
                     label = { Text(overviewLabel) },
                 )
+                if (chatInSideBar) {
+                    IconButton(
+                        onClick = onOpenChatCloud,
+                        modifier = Modifier.padding(vertical = AppDimens.SpacingSm).size(56.dp).testTag("side_bar_chat"),
+                    ) {
+                        GistiCloud(
+                            width = 44.dp,
+                            modifier = Modifier.semantics { contentDescription = chatLabel },
+                        )
+                    }
+                }
             }
         }
 
@@ -1092,6 +1173,7 @@ private fun V2ShellRail(
 private fun V2ShellPermanent(
     selectedTab: String,
     onNavigate: (String) -> Unit,
+    chatInSideBar: Boolean,
     onOpenChatCloud: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenUpdates: () -> Unit,
@@ -1105,6 +1187,9 @@ private fun V2ShellPermanent(
     val updatesLabel = stringResource(Res.string.update_feed_menu_item)
     val chatLabel = stringResource(Res.string.nav_chat_fab_content_description)
     val itemColors = NavigationDrawerItemDefaults.colors(
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedIconColor = MaterialTheme.colorScheme.primary,
+        selectedTextColor = MaterialTheme.colorScheme.onSurface,
         unselectedTextColor = MaterialTheme.colorScheme.onSurface,
         unselectedIconColor = MaterialTheme.colorScheme.onSurface,
     )
@@ -1126,15 +1211,7 @@ private fun V2ShellPermanent(
                         .fillMaxHeight()
                         .verticalScroll(rememberScrollState())
                 ) {
-                    IconButton(
-                        onClick = onOpenChatCloud,
-                        modifier = Modifier.padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd).size(56.dp),
-                    ) {
-                        GistiCloud(
-                            width = 44.dp,
-                            modifier = Modifier.semantics { contentDescription = chatLabel },
-                        )
-                    }
+                    Spacer(Modifier.height(AppDimens.SpacingMd))
                     NavigationDrawerItem(
                         label = { Text(inboxLabel) },
                         icon = { Icon(Icons.Outlined.Inbox, contentDescription = null) },
@@ -1190,6 +1267,17 @@ private fun V2ShellPermanent(
                         colors = itemColors,
                         modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
                     )
+                    if (chatInSideBar) {
+                        IconButton(
+                            onClick = onOpenChatCloud,
+                            modifier = Modifier.padding(horizontal = AppDimens.SpacingLg, vertical = AppDimens.SpacingMd).size(56.dp).testTag("side_bar_chat"),
+                        ) {
+                            GistiCloud(
+                                width = 44.dp,
+                                modifier = Modifier.semantics { contentDescription = chatLabel },
+                            )
+                        }
+                    }
                 }
             }
         },

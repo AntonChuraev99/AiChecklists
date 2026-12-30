@@ -104,6 +104,7 @@ class ExactAlarmPermissionReceiverTest {
         when (name) {
             "getActiveReminders" -> if (listsFail) error("no lists") else listOf(ChecklistReminderInfo(1L, "Home", start + 3 * HOUR))
             "getPastDueRepeatSchedules" -> emptyList<ChecklistRepeatInfo>()
+            "reopenDoneRepeats" -> false
             "getActiveRepeatSchedules" -> listOf(ChecklistRepeatInfo(1L, "Home", start + 4 * HOUR, DAILY, 0))
             "getAllItemRemindersForRescheduling" -> listOf(dentist, plants, passed).map {
                 ItemReminderInfo(1L, 11L, it.id, it.reminderAt, it.repeatRule, it.repeatNextAt, it.repeatOccurrenceCount)

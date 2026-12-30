@@ -47,19 +47,27 @@ data class NotificationPermissionResult(
  *  - [NotificationPermissionAction.Settings] → app notification settings opened; NO `onResult` —
  *    the caller re-reads the state on ON_RESUME;
  *  - [NotificationPermissionAction.AlreadyEnabled] → `onResult(granted = true)` fired synchronously.
+ *
+ * @property refusedBefore Android has recorded one "Don't allow" (a swiped-away dialog is not one). The dialog can
+ *   still come up, but only the person's own "Turn on" may bring it.
  */
 class NotificationPermissionController(
     val nextAction: () -> NotificationPermissionAction,
     val request: () -> NotificationPermissionAction,
+    val refusedBefore: () -> Boolean = { false },
 )
 
 /**
  * Remembers a [NotificationPermissionController]. Android: POST_NOTIFICATIONS dialog with
  * permanent-deny detection (NotificationPermissionLedger + classifyNotificationDialogResult);
  * web/iOS: always [NotificationPermissionAction.AlreadyEnabled] (no OS push permission here).
+ *
+ * @param openSettingsWhenBlocked false for a caller the person did not ask to turn notifications on: a dialog the OS
+ *   refuses to show is then simply a "denied", nothing opens.
  */
 @Composable
 expect fun rememberNotificationPermissionController(
+    openSettingsWhenBlocked: Boolean = true,
     onResult: (NotificationPermissionResult) -> Unit,
 ): NotificationPermissionController
 

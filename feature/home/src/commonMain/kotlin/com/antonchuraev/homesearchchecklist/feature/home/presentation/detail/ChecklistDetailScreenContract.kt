@@ -9,12 +9,14 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatEndCondition
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.ItemCreateReminderPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.PendingItemAttachment
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.ProjectLookUi
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.projectmenu.RemovedTasks
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
@@ -170,13 +172,6 @@ sealed interface ChecklistDetailState : State {
         // Which item the shared custom date/time picker is scoped to.
         // null = checklist-level picker; non-null = per-item picker for that itemId.
         val customPickerItemId: String? = null,
-        val showExactAlarmSheet: Boolean = false,
-        val exactAlarmDontShowAgain: Boolean = false,
-        // Full-screen-intent (alarm-style) permission instruction sheet — a clone of the exact-alarm
-        // flow, shown when the user enables the per-item full-screen toggle but the OS FSI permission
-        // is not granted (API 34+).
-        val showFullScreenIntentSheet: Boolean = false,
-        val fsiDontShowAgain: Boolean = false,
         val showNotificationPermissionSheet: Boolean = false,
         val snackbarMessage: String? = null,
         val showOverflowSheet: Boolean = false,
@@ -187,6 +182,10 @@ sealed interface ChecklistDetailState : State {
         // Disabling a checklist that has NO folders skips this and flips foldersEnabled straight off.
         val showFlattenFoldersConfirm: Boolean = false,
         val pendingUndoItem: UndoableDeleteItem? = null,
+        /** Tasks just taken away by "Delete completed", while the message offers them back. */
+        val pendingUndoCompleted: RemovedTasks? = null,
+        /** The task as it was before its repeat was switched off in the open task sheet. */
+        val pausedSeries: ChecklistFillItem? = null,
         // Weekly mode: non-null while MoveToDayBottomSheet is open
         val moveToDayItemId: String? = null,
         // Reminder sheet tab state
@@ -233,7 +232,8 @@ sealed interface ChecklistDetailState : State {
         // Independent property toggles for the new item.
         val itemCreateImportant: Boolean = false,
         val itemCreateRepeat: PendingRepeatConfig? = null,
-        // Repeat-config sheet (reuses ReminderSheet on the REPEAT tab) for the item-create Repeat chip.
+        // The reminder sheet of the new item (reuses ReminderSheet, both tabs). Locked = the Repeat tab at
+        // the free limit; a one-off date is never locked here.
         val itemCreateRepeatSheetOpen: Boolean = false,
         val itemCreateRepeatSheetLocked: Boolean = false,
         // True while the shared custom date/time picker is scoped to the item-create reminder
@@ -266,6 +266,9 @@ sealed interface ChecklistDetailState : State {
         // The open "Colour and emoji" sheet; null = closed. While open, the header shows its choice.
         val projectLook: ProjectLookUi? = null,
     ) : ChecklistDetailState {
+        /** The number at "Delete completed": only what it would remove. */
+        val deletableCount: Int get() = defaultFill?.items.orEmpty().count { it.isDoneForGood() }
+
         /** The limit the locked reminder banners name; null while limits are loading and for premium. */
         val freeReminderLimit: Int? get() = userLimits?.takeUnless { it.isPremium }?.maxRecurringReminders
     }
@@ -317,6 +320,14 @@ sealed interface ChecklistDetailIntent : Intent {
      * [OnAddItem] in all screen call-sites (Option B — single intent, branching inside VM).
      */
     data object OnAddItemWithParse : ChecklistDetailIntent
+
+    /**
+     * [OnAddItemWithParse] sent by the capture plate of the new layout. Its line answers "when" once, so a
+     * date and a repeat replace each other whatever they came from: a date or a repeat picked by hand
+     * drops a repeat read from the words, and those words stay in the title. The classic dock sends
+     * [OnAddItemWithParse] and keeps both.
+     */
+    data object OnAddItemFromPlate : ChecklistDetailIntent
 
     // ── Folders (nested checklists) ──
     /** Drill into folder [folderId] (pushes a new ChecklistDetail entry scoped to it). */
@@ -435,6 +446,8 @@ sealed interface ChecklistDetailIntent : Intent {
     data object OnToggleSeparateCompleted : ChecklistDetailIntent
     data object OnToggleAutoDeleteCompleted : ChecklistDetailIntent
     data object OnDeleteCompletedItems : ChecklistDetailIntent
+    data object OnUndoDeleteCompleted : ChecklistDetailIntent
+    data object OnUndoCompletedDismissed : ChecklistDetailIntent
 
     /**
      * Toggle the per-checklist folders feature on/off.
@@ -482,6 +495,8 @@ sealed interface ChecklistDetailIntent : Intent {
     data class OnItemCreatePresetSelected(val preset: ItemCreateReminderPreset) : ChecklistDetailIntent
     /** "Pick time…" chip: open the shared date/time picker scoped to the item-create reminder. */
     data object OnItemCreateReminderPickRequested : ChecklistDetailIntent
+    /** The calendar of the "when" pill: open the reminder sheet of the new item on Once. Asks no limit. */
+    data object OnItemCreateReminderSheetRequested : ChecklistDetailIntent
     /** Toggle the "⭐ Important" chip (priority = 1 on the new item). */
     data object OnItemCreateImportantToggled : ChecklistDetailIntent
     /** "🔁 Repeat" chip: open the repeat-config sheet (free-user limit gated). */
@@ -518,12 +533,6 @@ sealed interface ChecklistDetailIntent : Intent {
     data class OnEndConditionSelected(val condition: RepeatEndCondition) : ChecklistDetailIntent
     data object OnDismissEndConditionPicker : ChecklistDetailIntent
 
-    // Exact alarm permission
-    data object OnExactAlarmOpenSettings : ChecklistDetailIntent
-    data object OnExactAlarmSkip : ChecklistDetailIntent
-    data class OnExactAlarmDontShowChanged(val checked: Boolean) : ChecklistDetailIntent
-    data object OnDismissExactAlarmSheet : ChecklistDetailIntent
-    data object OnReturnedFromSettings : ChecklistDetailIntent
     data object OnSnackbarDismissed : ChecklistDetailIntent
 
     // Weekly mode intents
@@ -593,7 +602,9 @@ sealed interface ChecklistDetailIntent : Intent {
         val reminderAt: Long?,
         val repeatRule: ReminderRepeatRule?,
         val repeatTimeOfDayMinutes: Int?,
-        val fullScreen: Boolean
+        val fullScreen: Boolean,
+        /** `PendingRepeatConfig.startAt` of the repeat being saved. */
+        val repeatStartAt: Long? = null,
     ) : ChecklistDetailIntent
     data class OnRemoveItemReminder(val itemId: String) : ChecklistDetailIntent
     data object OnDismissItemReminderSheet : ChecklistDetailIntent
@@ -615,14 +626,6 @@ sealed interface ChecklistDetailIntent : Intent {
     /** Toggle the "full-screen reminder" switch inside the per-item reminder sheet. */
     data class OnItemReminderFullScreenToggled(val enabled: Boolean) : ChecklistDetailIntent
     data class OnChecklistReminderFullScreenToggled(val enabled: Boolean) : ChecklistDetailIntent
-    /** FSI-instruction sheet: open the system full-screen-intent permission settings. */
-    data object OnFsiOpenSettings : ChecklistDetailIntent
-    /** FSI-instruction sheet: dismiss without opening settings ("Skip"). */
-    data object OnFsiSkip : ChecklistDetailIntent
-    /** FSI-instruction sheet: toggle the "don't show again" checkbox. */
-    data class OnFsiDontShowChanged(val checked: Boolean) : ChecklistDetailIntent
-    /** FSI-instruction sheet: dismissed via scrim/back (same effect as Skip). */
-    data object OnDismissFsiSheet : ChecklistDetailIntent
 
     // Calendar export (one-way) — fired from the "Add to Google Calendar" row in the reminder sheet.
     // Synchronous handler (Web popup-safety): the calendar launch must happen inside the click

@@ -78,15 +78,15 @@ class CsatFlowTest : BaseUiTest() {
 
         // And: All 3 emojis are visible
         composeTestRule
-            .onNodeWithText("Not Good")
+            .onNodeWithText("Not good")
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("It's Okay")
+            .onNodeWithText("It's okay")
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("Love It!")
+            .onNodeWithText("Love it")
             .assertIsDisplayed()
     }
 
@@ -98,7 +98,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // When: Tap "Not Good" emoji
         composeTestRule
-            .onNodeWithText("Not Good")
+            .onNodeWithText("Not good")
             .performClick()
 
         waitForIdle()
@@ -118,7 +118,7 @@ class CsatFlowTest : BaseUiTest() {
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("Too Expensive")
+            .onNodeWithText("Too expensive")
             .assertIsDisplayed()
 
         // And: Feedback text field and submit button are shown
@@ -127,7 +127,7 @@ class CsatFlowTest : BaseUiTest() {
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .assertIsDisplayed()
     }
 
@@ -139,7 +139,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // When: Tap "It's Okay" emoji
         composeTestRule
-            .onNodeWithText("It's Okay")
+            .onNodeWithText("It's okay")
             .performClick()
 
         waitForIdle()
@@ -151,7 +151,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // And: Okay chips are visible (improvements, different from Not Good)
         composeTestRule
-            .onNodeWithText("More Features")
+            .onNodeWithText("More features")
             .assertIsDisplayed()
 
         composeTestRule
@@ -164,7 +164,7 @@ class CsatFlowTest : BaseUiTest() {
             .assertIsDisplayed()
 
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .assertIsDisplayed()
     }
 
@@ -176,7 +176,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // When: Tap "Love It!" emoji
         composeTestRule
-            .onNodeWithText("Love It!")
+            .onNodeWithText("Love it")
             .performClick()
 
         waitForIdle()
@@ -197,12 +197,12 @@ class CsatFlowTest : BaseUiTest() {
 
         // And: Submit button is shown
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .assertIsDisplayed()
 
         // When: Tap Submit
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .performClick()
 
         waitForIdle()
@@ -230,7 +230,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // Select negative rating
         composeTestRule
-            .onNodeWithText("Not Good")
+            .onNodeWithText("Not good")
             .performClick()
 
         waitForIdle()
@@ -244,7 +244,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // When: Submit
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .performClick()
 
         // Then: Sheet is dismissed
@@ -262,14 +262,14 @@ class CsatFlowTest : BaseUiTest() {
 
         // Select positive rating
         composeTestRule
-            .onNodeWithText("Love It!")
+            .onNodeWithText("Love it")
             .performClick()
 
         waitForIdle()
 
         // Submit to proceed to ThankYou screen
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .performClick()
 
         waitForIdle()
@@ -310,7 +310,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // Select negative rating to show chips
         composeTestRule
-            .onNodeWithText("Not Good")
+            .onNodeWithText("Not good")
             .performClick()
 
         waitForIdle()
@@ -340,7 +340,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // When: Submit with selected chips
         composeTestRule
-            .onNodeWithText("Submit")
+            .onNodeWithText("Send")
             .performClick()
 
         // Then: Sheet is dismissed
@@ -356,7 +356,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // Select negative rating and see Not Good chips
         composeTestRule
-            .onNodeWithText("Not Good")
+            .onNodeWithText("Not good")
             .performClick()
 
         waitForIdle()
@@ -367,7 +367,7 @@ class CsatFlowTest : BaseUiTest() {
 
         // When: Switch to positive rating
         composeTestRule
-            .onNodeWithText("Love It!")
+            .onNodeWithText("Love it")
             .performClick()
 
         waitForIdle()

@@ -29,7 +29,7 @@ class MainScreenFlowTest : BaseUiTest() {
 
         // And: Create Checklist button is displayed
         composeTestRule
-            .onNodeWithText("Create Checklist")
+            .onNodeWithText("Create checklist")
             .assertIsDisplayed()
     }
 
@@ -54,7 +54,7 @@ class MainScreenFlowTest : BaseUiTest() {
 
         // Then: Analyze screen is displayed, on its source picker with nothing chosen
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_HEADING)
+            .onNodeWithText(ANALYZE_SOURCE_LIST_ANCHOR)
             .assertIsDisplayed()
     }
 

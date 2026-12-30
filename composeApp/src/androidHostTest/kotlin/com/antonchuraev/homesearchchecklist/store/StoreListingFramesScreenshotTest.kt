@@ -466,7 +466,7 @@ class StoreListingFramesScreenshotTest {
             content = {
                 CalendarScreen(
                     todayState = TodayScreenState.Success(
-                        dateLabel = "Friday, September 18",
+                        epochDay = kotlinx.datetime.LocalDate(2026, 9, 18).toEpochDays(),
                         pastDue = emptyList(),
                         today = listOf(
                             row("r1", "Gym", "7:30 AM", recurring = true),
@@ -508,6 +508,7 @@ class StoreListingFramesScreenshotTest {
                 onAddItem = {},
                 captureDockOpen = false,
                 onOpenProjects = {},
+                onOpenChat = {},
             )
         }
     }
@@ -550,7 +551,6 @@ class StoreListingFramesScreenshotTest {
             swallowRootBack = false,
             createDockOpen = false,
             onCreateDockDismiss = {},
-            creditsSource = CreditsChipSource.V2_INBOX,
             sharedHeader = sharedHeader,
         )
     }

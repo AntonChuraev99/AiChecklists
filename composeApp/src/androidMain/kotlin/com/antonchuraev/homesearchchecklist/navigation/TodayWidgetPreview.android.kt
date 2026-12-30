@@ -14,6 +14,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -28,12 +30,17 @@ import com.antonchuraev.homesearchchecklist.widget.data.WidgetRepository
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetContent
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetData
 import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetTarget
+import com.antonchuraev.homesearchchecklist.widget.desk.DeskWidgetWidth
+import com.antonchuraev.homesearchchecklist.widget.desk.deskTodayPictureDp
+import com.antonchuraev.homesearchchecklist.widget.desk.deskTodayWidgetModel
+import com.antonchuraev.homesearchchecklist.widget.desk.deskWidgetWidth
 import com.antonchuraev.homesearchchecklist.widget.desk.observeDeskWidgetData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.datetime.TimeZone
 import org.koin.compose.currentKoinScope
 
 /** Two launcher rows, the height the Today widget is designed for. */
@@ -68,16 +75,22 @@ internal fun TodayWidgetView(
 ) {
     val context = LocalContext.current.applicationContext
     BoxWithConstraints(modifier) {
-        val size = DpSize(maxWidth, PreviewHeight)
-        val views by produceState<RemoteViews?>(null, size) {
+        val width = maxWidth
+        val fontScale = LocalDensity.current.fontScale
+        fun heightFor(rows: Int) =
+            if (deskWidgetWidth(width.value) == DeskWidgetWidth.Narrow) PreviewHeight else deskTodayPictureDp(rows, fontScale, PreviewHeight.value).dp
+        val picture by produceState<Pair<RemoteViews, Dp>?>(null, width, fontScale) {
             try {
                 combine(data, language, ::Pair).collectLatest { (tasks, inLanguage) ->
                     if (tasks != null) {
+                        val now = clock()
+                        val rows = (tasks as? DeskWidgetData.Tasks)?.let { deskTodayWidgetModel(it.tasks, now, TimeZone.currentSystemDefault(), rowCapacity = Int.MAX_VALUE).pendingCount } ?: 0
+                        val size = DpSize(width, heightFor(rows))
                         value = GlanceRemoteViews().compose(context, size) {
                             InLanguage(inLanguage) {
-                                DeskWidgetContent(DeskTileKind.Today, DeskWidgetTarget.Global, tasks, nowMillis = clock(), cells = listOf(size))
+                                DeskWidgetContent(DeskTileKind.Today, DeskWidgetTarget.Global, tasks, nowMillis = now, cells = listOf(size))
                             }
-                        }.remoteViews
+                        }.remoteViews to size.height
                     }
                 }
             } catch (e: CancellationException) {
@@ -90,9 +103,9 @@ internal fun TodayWidgetView(
             factory = { PictureFrame(context) },
             update = { frame ->
                 frame.removeAllViews()
-                views?.let { frame.addView(it.apply(context, frame), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+                picture?.let { (views, _) -> frame.addView(views.apply(context, frame), ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
             },
-            modifier = Modifier.fillMaxWidth().height(PreviewHeight),
+            modifier = Modifier.fillMaxWidth().height(picture?.second ?: heightFor(rows = 1)),
         )
     }
 }

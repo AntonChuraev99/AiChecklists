@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
+import com.antonchuraev.homesearchchecklist.notification.reopenDoneRepeats
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -135,6 +136,8 @@ private fun BroadcastReceiver.redraw(context: Context, kinds: List<DeskTileKind>
     if (DeskWidgetAlarm.placed(appContext, kinds).isEmpty()) return
     val async = goAsync()
     redrawScope.launch {
+        // After midnight a done repeating task may be open again, and this process may have just started for that.
+        GlobalContext.getOrNull()?.reopenDoneRepeats(DeskWidgetMoment.clock())
         DeskWidgetAlarm.redraw(appContext, kinds)
         async.finish()
     }

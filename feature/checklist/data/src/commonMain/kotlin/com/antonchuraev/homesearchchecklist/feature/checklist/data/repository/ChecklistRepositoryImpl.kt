@@ -11,6 +11,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistE
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillDao
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistFillEntity
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistItemConverters
+import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistRow
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ChecklistTransactionRunner
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.ReminderConverters
 import com.antonchuraev.homesearchchecklist.feature.checklist.data.db.colorIndexOrNull
@@ -28,17 +29,31 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ItemR
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterRoundReset
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.expandInRange
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isReminderActive
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.nextRoundAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.reopenedIfDue
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.repeatDueAt
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.tickedOccurrenceAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.normalizeProjectEmoji
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class ChecklistRepositoryImpl(
     private val checklistDao: ChecklistDao,
@@ -47,7 +62,11 @@ class ChecklistRepositoryImpl(
     private val attachmentCloudStorage: AttachmentCloudStoragePort,
     private val transactionRunner: ChecklistTransactionRunner,
     private val logger: AppLogger,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ChecklistRepository {
+
+    /** For what the caller must not wait for: without a network Storage retries for minutes. */
+    private val cloudCleanupScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     // Converters instantiated once; reused by the crash-tolerant checklists mapping below.
     private val itemConverters = ChecklistItemConverters()
@@ -57,25 +76,67 @@ class ChecklistRepositoryImpl(
     // items JSON) to safe defaults instead of throwing. A single bad row in the accumulated OPFS DB
     // used to kill this flow and every collector (all four Home boot flows) → infinite spinner on
     // the prod web origin. See ChecklistRow.toChecklistSafe.
-    override val checklists: Flow<List<Checklist>> = checklistDao.observeChecklistRows().map { rows ->
-        rows.map { it.toChecklistSafe(itemConverters, reminderConverters, logger) }
-    }
+    //
+    // The sync push listens to this stream, so only an identical table is left out: every edit that has to
+    // be uploaded moves `updatedAt`, and `touchForSync` after a fill edit still comes through.
+    override val checklists: Flow<List<Checklist>> = checklistDao.observeChecklistRows()
+        .distinctUntilChanged()
+        .map { rows -> rows.map { it.toChecklistSafe(itemConverters, reminderConverters, logger) } }
+        .mappedOffTheCollector()
 
     /**
      * Overrides the interface's in-memory `filterNot { it.isInbox }` with a SQL-level filter so the
      * Inbox row never even reaches the mapper. Same crash-tolerant ChecklistRow path as [checklists].
+     *
+     * Silent when only the sync fields have moved: each emission makes the screens subscribe to the fills
+     * of every list again, and a tick anywhere (then its upload) used to cost them that. So `updatedAt`
+     * and `syncStatus` of what a long-lived collector holds may be old; [checklists] has them fresh.
      */
-    override val projects: Flow<List<Checklist>> = checklistDao.observeProjectRows().map { rows ->
-        rows.map { it.toChecklistSafe(itemConverters, reminderConverters, logger) }
-    }
+    override val projects: Flow<List<Checklist>> = checklistDao.observeProjectRows()
+        .distinctUntilChanged { old, new -> old.size == new.size && old.indices.all { old[it].showsTheSameAs(new[it]) } }
+        .map { rows -> rows.map { it.toChecklistSafe(itemConverters, reminderConverters, logger) } }
+        .mappedOffTheCollector()
 
     /**
-     * Derived from [checklists] rather than a dedicated query: the Inbox screen already collects
-     * projects, and reusing the same upstream flow means the Inbox page and the project pages always
-     * come from one consistent snapshot instead of two independently-emitting queries.
+     * The same query as [checklists], but only the Inbox row is decoded. Silent when only its sync fields
+     * have moved, see [projects].
      */
-    override fun observeInbox(): Flow<Checklist?> =
-        checklists.map { list -> list.firstOrNull { it.isInbox } }
+    override fun observeInbox(): Flow<Checklist?> = checklistDao.observeChecklistRows()
+        .map { rows -> rows.firstOrNull { it.isInbox } }
+        .distinctUntilChanged { old, new -> if (old == null || new == null) old == new else old.showsTheSameAs(new) }
+        .map { it?.toChecklistSafe(itemConverters, reminderConverters, logger) }
+        .mappedOffTheCollector()
+
+    private fun ChecklistRow.showsTheSameAs(other: ChecklistRow): Boolean =
+        this == other.copy(updatedAt = updatedAt, syncStatus = syncStatus)
+
+    /**
+     * Room decodes its rows off the main thread, but operators after its flow run where the flow is
+     * collected, and the screens collect on main. Conflated, as Room's own flow is: without it [flowOn]
+     * would keep up to 64 outdated lists for a slow collector, and the sync would push once for each.
+     */
+    private fun <T> Flow<T>.mappedOffTheCollector(): Flow<T> = flowOn(dispatcher).conflate()
+
+    /**
+     * Writes [fill] as edited now and marks its parent, together: observers never see one without the other.
+     * Call it inside a transaction.
+     *
+     * The sync push is triggered by writes to the CHECKLISTS table (SessionCoordinator observes
+     * `repository.checklists`). A fill-only edit (checkbox, note, cover, name) never touches that table, so
+     * without the touch the push would fire late, on the next unrelated change. It also advances the
+     * document's updatedAt for cross-device LWW: fills are embedded in the parent's cloud document.
+     */
+    private suspend fun writeFillForSync(fill: ChecklistFillEntity, now: Long = currentTimeMillis()): Long {
+        val id = fillDao.insert(fill.copy(updatedAt = now, syncStatus = SyncStatus.PENDING_UPLOAD.value))
+        checklistDao.touchForSync(fill.checklistId, now)
+        return id
+    }
+
+    /** [write]s columns of the list's row and marks it for sync, in one transaction. */
+    private suspend fun editForSync(checklistId: Long, write: suspend () -> Unit) = transactionRunner.withTransaction {
+        write()
+        checklistDao.touchForSync(checklistId, currentTimeMillis())
+    }
 
     /**
      * Creates the system Inbox on first use and returns its id; a no-op returning the existing id
@@ -96,29 +157,32 @@ class ChecklistRepositoryImpl(
         checklistDao.getInbox()?.let { return it.id }
 
         val now = currentTimeMillis()
-        val inboxId = checklistDao.insert(
-            ChecklistEntity(
-                name = name,
-                items = emptyList(),
-                position = -1,
-                isInbox = true,
-                cloudId = generateCloudId(),
-                updatedAt = now,
-                syncStatus = SyncStatus.PENDING_UPLOAD.value,
+        var inboxId = 0L
+        transactionRunner.withTransaction {
+            inboxId = checklistDao.insert(
+                ChecklistEntity(
+                    name = name,
+                    items = emptyList(),
+                    position = -1,
+                    isInbox = true,
+                    cloudId = generateCloudId(),
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING_UPLOAD.value,
+                )
             )
-        )
-        fillDao.insert(
-            ChecklistFill(
-                checklistId = inboxId,
-                name = "",
-                items = emptyList(),
-                createdAt = now,
-                isDefault = true,
-                cloudId = generateCloudId(),
-                updatedAt = now,
-                syncStatus = SyncStatus.PENDING_UPLOAD.value,
-            ).toEntity()
-        )
+            fillDao.insert(
+                ChecklistFill(
+                    checklistId = inboxId,
+                    name = "",
+                    items = emptyList(),
+                    createdAt = now,
+                    isDefault = true,
+                    cloudId = generateCloudId(),
+                    updatedAt = now,
+                    syncStatus = SyncStatus.PENDING_UPLOAD.value,
+                ).toEntity()
+            )
+        }
         logger.info(TAG, "ensureInbox: created system inbox id=$inboxId")
         return inboxId
     }
@@ -169,7 +233,6 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun addChecklist(checklist: Checklist): Long {
-        checklistDao.incrementAllPositions()
         val now = currentTimeMillis()
         val entity = checklist.toEntity().copy(
             position = 0,
@@ -177,10 +240,8 @@ class ChecklistRepositoryImpl(
             updatedAt = now,
             syncStatus = SyncStatus.PENDING_UPLOAD.value,
         )
-        val checklistId = checklistDao.insert(entity)
-
         val defaultFill = ChecklistFill(
-            checklistId = checklistId,
+            checklistId = 0L, // the row's id, once it has one
             name = "",
             items = checklist.items.map { item ->
                 ChecklistFillItem(
@@ -196,13 +257,18 @@ class ChecklistRepositoryImpl(
             updatedAt = now,
             syncStatus = SyncStatus.PENDING_UPLOAD.value,
         )
-        fillDao.insert(defaultFill.toEntity())
+        var checklistId = 0L
+        transactionRunner.withTransaction {
+            checklistDao.incrementAllPositions()
+            checklistId = checklistDao.insert(entity)
+            fillDao.insert(defaultFill.copy(checklistId = checklistId).toEntity())
+        }
 
         return checklistId
     }
 
-    override suspend fun updateChecklist(checklist: Checklist) {
-        transactionRunner.withTransaction { writeChecklistRow(checklist, currentTimeMillis()) }
+    override suspend fun updateChecklist(checklist: Checklist) = transactionRunner.withTransaction {
+        writeChecklistRow(checklist, currentTimeMillis())
 
         // Sync default fill items with updated checklist items.
         // Reconcile by the stable templateItemId link, falling back to text for legacy fill
@@ -267,8 +333,10 @@ class ChecklistRepositoryImpl(
             attachmentStorage.deleteAttachmentsForFill(fill.id)
         }
 
-        checklistDao.softDelete(checklist.id, currentTimeMillis())
-        reindexPositions()
+        transactionRunner.withTransaction {
+            checklistDao.softDelete(checklist.id, currentTimeMillis())
+            reindexPositions()
+        }
     }
 
     override suspend fun getChecklistById(id: Long): Checklist? {
@@ -276,7 +344,9 @@ class ChecklistRepositoryImpl(
     }
 
     override fun observeChecklistById(id: Long): Flow<Checklist?> {
-        return checklistDao.observeChecklistById(id).map { it?.toDomain() }
+        return checklistDao.observeChecklistById(id).distinctUntilChanged()
+            .map { it?.toDomain() }
+            .mappedOffTheCollector()
     }
 
     // Display preferences
@@ -289,13 +359,12 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun setFoldersEnabled(checklistId: Long, value: Boolean) {
-        checklistDao.setFoldersEnabled(checklistId, value)
         // Mark the parent dirty so this per-checklist setting propagates cross-device.
         // The column update above does not touch syncStatus/updatedAt, so without this the
         // change would only push on the next unrelated checklist edit (the existing gap for
         // setSeparateCompleted/setAutoDeleteCompleted). touchForSync also bumps updatedAt for
         // other devices' Last-Write-Wins merge and skips rows already PENDING_DELETE.
-        checklistDao.touchForSync(checklistId, currentTimeMillis())
+        editForSync(checklistId) { checklistDao.setFoldersEnabled(checklistId, value) }
     }
 
     override suspend fun updateChecklistAppearance(checklistId: Long, colorIndex: Int?, emoji: String?) {
@@ -308,10 +377,9 @@ class ChecklistRepositoryImpl(
     //
     // Every checklist-level reminder column below is a synced field (the server-side Telegram
     // reminder trigger reads it from Firestore), and none of the column UPDATEs touches
-    // syncStatus/updatedAt — so each one is followed by touchForSync, exactly like setFoldersEnabled.
+    // syncStatus/updatedAt — so each one goes through editForSync, exactly like setFoldersEnabled.
     override suspend fun setReminder(checklistId: Long, reminderAt: Long?) {
-        checklistDao.updateReminder(checklistId, reminderAt)
-        checklistDao.touchForSync(checklistId, currentTimeMillis())
+        editForSync(checklistId) { checklistDao.updateReminder(checklistId, reminderAt) }
     }
 
     // Alarm bookkeeping: local only, no touchForSync (see ChecklistRepository's schedule comment —
@@ -325,8 +393,7 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun setReminderFullScreen(checklistId: Long, fullScreen: Boolean) {
-        checklistDao.updateReminderFullScreen(checklistId, fullScreen)
-        checklistDao.touchForSync(checklistId, currentTimeMillis())
+        editForSync(checklistId) { checklistDao.updateReminderFullScreen(checklistId, fullScreen) }
     }
 
     override suspend fun countActiveReminders(): Int {
@@ -370,8 +437,7 @@ class ChecklistRepositoryImpl(
         firstTriggerAt: Long
     ) {
         val ruleJson = reminderConverters.repeatRuleToString(rule)
-        checklistDao.setRepeatSchedule(checklistId, ruleJson, timeOfDayMinutes, firstTriggerAt)
-        checklistDao.touchForSync(checklistId, currentTimeMillis())
+        editForSync(checklistId) { checklistDao.setRepeatSchedule(checklistId, ruleJson, timeOfDayMinutes, firstTriggerAt) }
     }
 
     override suspend fun advanceRepeatSchedule(
@@ -386,8 +452,7 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun clearRepeatSchedule(checklistId: Long) {
-        checklistDao.clearRepeatSchedule(checklistId)
-        checklistDao.touchForSync(checklistId, currentTimeMillis())
+        editForSync(checklistId) { checklistDao.clearRepeatSchedule(checklistId) }
     }
 
     // End condition reached in the background: local only, same reason as advanceRepeatSchedule.
@@ -395,7 +460,7 @@ class ChecklistRepositoryImpl(
         checklistDao.clearRepeatSchedule(checklistId)
     }
 
-    override suspend fun resetDefaultFillChecks(checklistId: Long) {
+    override suspend fun resetDefaultFillChecks(checklistId: Long) = transactionRunner.withTransaction {
         val defaultFillEntity = fillDao.getDefaultFillByChecklistId(checklistId)
         if (defaultFillEntity != null) {
             // Reset the checked state and the past date of the done items (afterRoundReset);
@@ -403,12 +468,7 @@ class ChecklistRepositoryImpl(
             // the reminders of undone items. Re-creating items from text alone would wipe them all.
             val now = currentTimeMillis()
             val resetItems = defaultFillEntity.items.map { it.afterRoundReset(now) }
-            fillDao.insert(defaultFillEntity.copy(
-                items = resetItems,
-                updatedAt = now,
-                syncStatus = SyncStatus.PENDING_UPLOAD.value,
-            ))
-            checklistDao.touchForSync(defaultFillEntity.checklistId, now)
+            writeFillForSync(defaultFillEntity.copy(items = resetItems), now)
         }
     }
 
@@ -433,15 +493,16 @@ class ChecklistRepositoryImpl(
         return fillsWithReminders().flatMap { entity ->
             entity.items
                 // A done item keeps its reminder fields but has no alarm; neither has a muted one.
-                .filter { item -> item.hasActiveReminder && item.alarmEnabled && !item.checked }
+                // A done repeating one has the alarm of the day it comes back on.
+                .filter { item -> item.hasActiveReminder && item.alarmEnabled && (!item.checked || item.nextRoundAt() != null) }
                 .map { item ->
                     ItemReminderInfo(
                         checklistId = entity.checklistId,
                         fillId = entity.id,
                         itemId = item.id,
-                        reminderAt = item.reminderAt,
+                        reminderAt = item.reminderAt.takeUnless { item.checked },
                         repeatRule = item.repeatRule,
-                        repeatNextAt = item.repeatNextAt,
+                        repeatNextAt = item.repeatDueAt(),
                         repeatOccurrenceCount = item.repeatOccurrenceCount
                     )
                 }
@@ -470,42 +531,45 @@ class ChecklistRepositoryImpl(
 
             // 3. Persist updated fill — mark dirty so the priority change syncs to the cloud.
             val now = currentTimeMillis()
-            fillDao.insert(fillEntity.copy(
-                items = updatedFillItems,
-                updatedAt = now,
-                syncStatus = SyncStatus.PENDING_UPLOAD.value,
-            ))
-
-            // 4. Dual update: sync priority to the matching template item.
-            // Match by the stable templateItemId link, falling back to text for legacy fill
-            // rows that predate the link. Text fallback can mis-target when two items share the
-            // same text, but the link makes the common case exact.
-            val checklistEntity = checklistDao.getById(fillEntity.checklistId)
-            if (checklistEntity != null) {
-                val updatedTemplateItems = checklistEntity.items.map { templateItem ->
-                    val matches = if (item.templateItemId != null) {
-                        templateItem.id == item.templateItemId
-                    } else {
-                        templateItem.text == item.text
-                    }
-                    if (matches) {
-                        templateItem.withPriority(newPriority)
-                    } else {
-                        templateItem
-                    }
-                }
-                checklistDao.update(checklistEntity.copy(
-                    items = updatedTemplateItems,
+            transactionRunner.withTransaction {
+                fillDao.insert(fillEntity.copy(
+                    items = updatedFillItems,
                     updatedAt = now,
                     syncStatus = SyncStatus.PENDING_UPLOAD.value,
                 ))
+
+                // 4. Dual update: sync priority to the matching template item.
+                // Match by the stable templateItemId link, falling back to text for legacy fill
+                // rows that predate the link. Text fallback can mis-target when two items share the
+                // same text, but the link makes the common case exact.
+                val checklistEntity = checklistDao.getById(fillEntity.checklistId)
+                if (checklistEntity != null) {
+                    val updatedTemplateItems = checklistEntity.items.map { templateItem ->
+                        val matches = if (item.templateItemId != null) {
+                            templateItem.id == item.templateItemId
+                        } else {
+                            templateItem.text == item.text
+                        }
+                        if (matches) {
+                            templateItem.withPriority(newPriority)
+                        } else {
+                            templateItem
+                        }
+                    }
+                    checklistDao.update(checklistEntity.copy(
+                        items = updatedTemplateItems,
+                        updatedAt = now,
+                        syncStatus = SyncStatus.PENDING_UPLOAD.value,
+                    ))
+                }
             }
         }
     }
 
     override suspend fun deleteCompletedItems(checklistId: Long): Int {
         val fill = getDefaultFillOneShot(checklistId) ?: return 0
-        val completedItems = fill.items.filter { it.checked }
+        // A repeating task that comes back is done for its day only.
+        val completedItems = fill.items.filter { it.isDoneForGood() }
         if (completedItems.isEmpty()) return 0
 
         // Identify the template rows to drop. Prefer the stable link; fall back to text only for
@@ -515,16 +579,17 @@ class ChecklistRepositoryImpl(
         val completedLegacyTexts = completedItems.filter { it.templateItemId == null }.map { it.text }.toSet()
 
         // Dual-write, same as the AI-chat dispatcher and ChecklistDetailViewModel:
-        // fill (detail screen) then template (edit screen). updateFill marks the fill dirty and
-        // touches the parent for sync; updateChecklistTemplate marks the template dirty.
-        updateFill(fill.copy(items = fill.items.filter { !it.checked }))
+        // fill (detail screen) and template (edit screen), both marked dirty for sync.
+        transactionRunner.withTransaction {
+            writeFillForSync(fill.copy(items = fill.items.filterNot { it.isDoneForGood() }).toEntity())
 
-        val checklist = getChecklistById(checklistId)
-        if (checklist != null) {
-            val remainingTemplateItems = checklist.items.filterNot { templateItem ->
-                templateItem.id in completedLinkIds || templateItem.text in completedLegacyTexts
+            val checklist = getChecklistById(checklistId)
+            if (checklist != null) {
+                val remainingTemplateItems = checklist.items.filterNot { templateItem ->
+                    templateItem.id in completedLinkIds || templateItem.text in completedLegacyTexts
+                }
+                writeChecklistRow(checklist.copy(items = remainingTemplateItems), currentTimeMillis())
             }
-            updateChecklistTemplate(checklist.copy(items = remainingTemplateItems))
         }
 
         return completedItems.size
@@ -537,15 +602,7 @@ class ChecklistRepositoryImpl(
         val updatedItems = fillEntity.items.map { item ->
             if (item.id == itemId) item.withAttachmentAdded(attachment) else item
         }
-        // Mark dirty so the change reaches the cloud, and touch the parent so the sync
-        // push fires promptly (see updateFill). Without this the edit stays local-only.
-        val now = currentTimeMillis()
-        fillDao.insert(fillEntity.copy(
-            items = updatedItems,
-            updatedAt = now,
-            syncStatus = SyncStatus.PENDING_UPLOAD.value,
-        ))
-        checklistDao.touchForSync(fillEntity.checklistId, now)
+        transactionRunner.withTransaction { writeFillForSync(fillEntity.copy(items = updatedItems)) }
     }
 
     override suspend fun removeAttachment(fillId: Long, itemId: String, attachmentId: String) {
@@ -556,10 +613,11 @@ class ChecklistRepositoryImpl(
         // fails) is safer than file orphan (silently consumes user storage forever).
         val targetItem = fillEntity.items.firstOrNull { it.id == itemId }
         val targetAttachment = targetItem?.attachments?.firstOrNull { it.id == attachmentId }
-        // Cloud object first (orphan there leaks Storage quota), then the local cache.
+        // Cloud object first (orphan there leaks Storage quota), then the local cache. Not waited for: the
+        // caller holds the queue that every other write of a fill waits in.
         val storagePath = targetAttachment?.storagePath
         if (storagePath != null) {
-            deleteCloudObject(storagePath)
+            cloudCleanupScope.launch(start = CoroutineStart.UNDISPATCHED) { deleteCloudObject(storagePath) }
         }
         val attachmentPath = targetAttachment?.path
         if (attachmentPath != null) {
@@ -569,13 +627,7 @@ class ChecklistRepositoryImpl(
         val updatedItems = fillEntity.items.map { item ->
             if (item.id == itemId) item.withAttachmentRemoved(attachmentId) else item
         }
-        val now = currentTimeMillis()
-        fillDao.insert(fillEntity.copy(
-            items = updatedItems,
-            updatedAt = now,
-            syncStatus = SyncStatus.PENDING_UPLOAD.value,
-        ))
-        checklistDao.touchForSync(fillEntity.checklistId, now)
+        transactionRunner.withTransaction { writeFillForSync(fillEntity.copy(items = updatedItems)) }
     }
 
     /**
@@ -614,20 +666,25 @@ class ChecklistRepositoryImpl(
     override val weeklyChecklistCount: Flow<Int> = checklistDao.observeWeeklyChecklistCount()
 
     // Fills (instances)
+    //
+    // A write to any fill runs the query of every observed list again, hence distinctUntilChanged: the
+    // fills it has not changed stay silent.
     override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> {
-        return fillDao.observeFillsByChecklistId(checklistId).map { list ->
-            list.map { it.toDomain() }
-        }
+        return fillDao.observeFillsByChecklistId(checklistId).distinctUntilChanged()
+            .map { list -> list.map { it.toDomain() } }
+            .mappedOffTheCollector()
     }
 
     override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> {
-        return fillDao.observeDefaultFillByChecklistId(checklistId).map { it?.toDomain() }
+        return fillDao.observeDefaultFillByChecklistId(checklistId).distinctUntilChanged()
+            .map { it?.toDomain() }
+            .mappedOffTheCollector()
     }
 
     override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> {
-        return fillDao.observeAdditionalFillsByChecklistId(checklistId).map { list ->
-            list.map { it.toDomain() }
-        }
+        return fillDao.observeAdditionalFillsByChecklistId(checklistId).distinctUntilChanged()
+            .map { list -> list.map { it.toDomain() } }
+            .mappedOffTheCollector()
     }
 
     override suspend fun getFillById(id: Long): ChecklistFill? {
@@ -639,31 +696,14 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun addFill(fill: ChecklistFill): Long {
-        val now = currentTimeMillis()
-        val entity = fill.toEntity().copy(
-            cloudId = fill.cloudId ?: generateCloudId(),
-            updatedAt = now,
-            syncStatus = SyncStatus.PENDING_UPLOAD.value,
-        )
-        val id = fillDao.insert(entity)
-        // Touch parent so the sync push fires promptly (see updateFill).
-        checklistDao.touchForSync(fill.checklistId, now)
+        val entity = fill.toEntity().copy(cloudId = fill.cloudId ?: generateCloudId())
+        var id = 0L
+        transactionRunner.withTransaction { id = writeFillForSync(entity) }
         return id
     }
 
     override suspend fun updateFill(fill: ChecklistFill) {
-        val now = currentTimeMillis()
-        fillDao.insert(fill.toEntity().copy(
-            updatedAt = now,
-            syncStatus = SyncStatus.PENDING_UPLOAD.value,
-        ))
-        // The sync push is triggered by writes to the CHECKLISTS table
-        // (MainScreenViewModel observes repository.checklists). A fill-only edit (checkbox,
-        // note, cover, name) never touches that table, so the push would fire late — only
-        // on the next unrelated checklist change — making checked items sync very slowly.
-        // Touch the parent so the trigger fires immediately and the document's updatedAt
-        // advances for cross-device LWW. Fills are embedded in the parent's cloud document.
-        checklistDao.touchForSync(fill.checklistId, now)
+        transactionRunner.withTransaction { writeFillForSync(fill.toEntity()) }
     }
 
     override suspend fun updateFillLocalOnlyFromAlarm(fill: ChecklistFill) {
@@ -702,18 +742,34 @@ class ChecklistRepositoryImpl(
         return result
     }
 
+    override suspend fun reopenDoneRepeats(nowMillis: Long): Boolean {
+        fun ChecklistFillEntity.reopened() = items.map { it.reopenedIfDue(nowMillis) }
+        // Asked after every change of the tables, and almost always there is nothing to write.
+        if (fillsWithReminders().none { it.reopened() != it.items }) return false
+        var reopened = false
+        transactionRunner.withTransaction {
+            for (stored in fillsWithReminders()) {
+                val items = stored.reopened()
+                if (items == stored.items) continue
+                // The sync metadata stays as stored, see updateFillLocalOnlyFromAlarm.
+                fillDao.insert(stored.copy(items = items))
+                reopened = true
+            }
+        }
+        return reopened
+    }
+
     override suspend fun deleteFill(fill: ChecklistFill) {
         // Clean up attachments before removing the DB row.
         // Cloud objects first (orphan there leaks the user's Storage quota), then the local files.
         // A DB orphan is recoverable on the next delete; a file/cloud orphan is not.
         deleteCloudObjects(fill.items.flatMap { it.attachments })
         attachmentStorage.deleteAttachmentsForFill(fill.id)
-        fillDao.deleteById(fill.id)
         // Fills live inside the parent checklist's Firestore document. A hard local delete
         // leaves no PENDING_UPLOAD tombstone for the sync push to act on, so the parent
         // must be re-uploaded (now missing this fill) for other devices' per-fill
         // reconciliation to drop it too. Bump the parent so pushPendingChanges picks it up.
-        checklistDao.touchForSync(fill.checklistId, currentTimeMillis())
+        editForSync(fill.checklistId) { fillDao.deleteById(fill.id) }
     }
 
     override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {
@@ -724,10 +780,9 @@ class ChecklistRepositoryImpl(
         // Atomic: both writes commit together, so Room's InvalidationTracker fires the `checklists`
         // observer (which drives the sync push in MainScreenViewModel) only ONCE, post-commit, with
         // the new order already in place. Critically we do NOT call updateFill() here: that path
-        // also touchForSync()es the parent with the OLD items before the template write, opening the
-        // exact window where a push could upload the stale snapshot and have its echo clobber the
-        // local reorder. Writing the fill row (which does not touch the `checklists` table) and the
-        // template row (new items) inside one transaction removes that window entirely.
+        // also touchForSync()es the parent with the OLD items and commits before the template write,
+        // opening the exact window where a push could upload the stale snapshot and have its echo
+        // clobber the local reorder. Both rows inside one transaction remove that window entirely.
         transactionRunner.withTransaction {
             fillDao.insert(
                 fill.toEntity().copy(
@@ -740,8 +795,8 @@ class ChecklistRepositoryImpl(
     }
 
     override suspend fun reorderChecklists(orderedIds: List<Long>) {
-        orderedIds.forEachIndexed { index, id ->
-            checklistDao.updatePosition(id, index)
+        transactionRunner.withTransaction {
+            orderedIds.forEachIndexed { index, id -> checklistDao.updatePosition(id, index) }
         }
     }
 
@@ -807,18 +862,21 @@ class ChecklistRepositoryImpl(
         ) { checklistEntities, fillEntities ->
             buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs, includeDone)
         }
-            // Two observable sources mean a single capture ticks this twice (the fill insert, then the
-            // parent touch that updateFill does for sync), and most writes to either table change
+            // Two observable sources mean a single capture may tick this twice (the fill and the parent
+            // that updateFill touches for sync), and most writes to either table change
             // nothing inside the window at all. TodayReminderInfo is a data class, so an equal list is
             // by definition nothing new to draw — dropping it keeps both tabs off the recomposition
             // treadmill without ever hiding a real change.
             .distinctUntilChanged()
+            .mappedOffTheCollector()
     }
 
     override suspend fun getRemindersInRange(fromMs: Long, toMs: Long): List<TodayReminderInfo> {
         val checklistEntities = checklistDao.observeChecklists().first()
         val fillEntities = fillDao.getAllDefaultFills()
-        return buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs, includeDone = false)
+        return withContext(dispatcher) {
+            buildRemindersInRange(checklistEntities, fillEntities, fromMs, toMs, includeDone = false)
+        }
     }
 
     /**
@@ -845,6 +903,7 @@ class ChecklistRepositoryImpl(
         includeDone: Boolean,
     ): List<TodayReminderInfo> {
         val result = mutableListOf<TodayReminderInfo>()
+        val nowMillis = currentTimeMillis()
 
         // Build the parent lookup once. The Inbox flag rides along so the screens can print the
         // localized Inbox name — the stored one is frozen in the language that created the row.
@@ -862,6 +921,7 @@ class ChecklistRepositoryImpl(
                     startOccurrenceCount = entity.repeatOccurrenceCount,
                     fromMs = fromMs,
                     toMs = toMs,
+                    nowMillis = nowMillis,
                 )
             } else {
                 emptyList()
@@ -908,26 +968,27 @@ class ChecklistRepositoryImpl(
             val emoji = emojiOrNull(parent.emoji)
             val folderIds = parent.items.filter { it.isFolder }.map { it.id }.toSet()
             for (item in fillEntity.items) {
-                // A done item keeps its reminder fields, but nothing about it is still due.
-                if (item.checked && !includeDone) continue
-                // Recurring — same expansion pattern as checklist-level.
                 val itemRule = item.repeatRule
-                val itemRepeatNextAt = item.repeatNextAt
-                val itemOccurrences = if (itemRule != null && itemRepeatNextAt != null && item.checked) {
-                    listOf(itemRepeatNextAt).filter { it in fromMs..toMs }
-                } else if (itemRule != null && itemRepeatNextAt != null) {
+                // The occurrence a done repeating task was ticked at. It keeps its reminder fields, but nothing of
+                // that day is still due.
+                val tickedAt = if (includeDone) item.tickedOccurrenceAt()?.takeIf { it in fromMs..toMs } else null
+                // Recurring — same expansion pattern as checklist-level. A done one goes on from its next round.
+                val itemRepeatNextAt = item.repeatDueAt()
+                val dueOccurrences = if (itemRule != null && itemRepeatNextAt != null) {
                     itemRule.expandInRange(
                         startTriggerMillis = itemRepeatNextAt,
-                        startOccurrenceCount = item.repeatOccurrenceCount,
-                        fromMs = fromMs,
+                        startOccurrenceCount = item.repeatOccurrenceCount + if (itemRepeatNextAt == item.repeatNextAt) 0 else 1,
+                        fromMs = if (item.checked) maxOf(fromMs, itemRepeatNextAt) else fromMs,
                         toMs = toMs,
+                        nowMillis = nowMillis,
                     )
                 } else {
                     emptyList()
                 }
+                val itemOccurrences = listOfNotNull(tickedAt) + dueOccurrences
                 // One-shot — same dedupe as checklist-level: the Today key is
                 // `il_<fillId>_<itemId>_<at>`, so a one-shot on a recurring instant is dropped.
-                val reminderAt = item.reminderAt
+                val reminderAt = item.reminderAt.takeIf { includeDone || !item.checked }
                 if (reminderAt != null && reminderAt in fromMs..toMs && reminderAt !in itemOccurrences) {
                     result += TodayReminderInfo.ItemLevel(
                         checklistId = fillEntity.checklistId,
@@ -945,6 +1006,7 @@ class ChecklistRepositoryImpl(
                         repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
                         isDone = item.checked,
                         isFolder = item.templateItemId in folderIds,
+                        alarmEnabled = item.alarmEnabled,
                     )
                 }
                 itemOccurrences.forEach { occurrenceMs ->
@@ -962,8 +1024,9 @@ class ChecklistRepositoryImpl(
                         emoji = emoji,
                         repeatRule = itemRule,
                         repeatTimeOfDayMinutes = item.repeatTimeOfDayMinutes,
-                        isDone = item.checked,
+                        isDone = occurrenceMs == tickedAt,
                         isFolder = item.templateItemId in folderIds,
+                        alarmEnabled = item.alarmEnabled,
                     )
                 }
             }

@@ -21,7 +21,7 @@ object DeskWidgetIntents {
      * `Capture*` = the Analyze screen with that source already chosen, the same door the desk's capture tile uses.
      * [MorningSummary] = the Today view, opened from the morning notification and not from a widget.
      */
-    enum class Destination { Today, Calendar, CapturePhoto, CapturePdf, CaptureLink, MorningSummary }
+    enum class Destination { Today, Calendar, CapturePhoto, CapturePdf, CaptureLink, MorningSummary, Inbox, MorningSummaryInbox }
 
     fun open(context: Context, destination: Destination): Intent = open(context).putExtra(EXTRA_DESTINATION, destination.name)
 

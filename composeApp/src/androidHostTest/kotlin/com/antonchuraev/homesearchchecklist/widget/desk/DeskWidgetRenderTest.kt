@@ -75,6 +75,7 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
         ReminderLong(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 18, LONG_LIST)))),
         ReminderLongMissed(DeskTileKind.NextReminder, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf(task(LONG_TASK, 6, LONG_LIST, 17)))),
         ChecklistLong(DeskTileKind.Checklist, DeskWidgetTarget.List(6L, null), DeskWidgetData.OneList(list(2, 7, name = LONG_LIST).let { it.copy(items = it.items + task(LONG_TASK, -20, LONG_LIST).item) })),
+        TodayUndated(DeskTileKind.Today, DeskWidgetTarget.Global, DeskWidgetData.Tasks(listOf("Buy batteries", "Milk").map { DeskTask(ChecklistFillItem(text = it, checked = false), checklistId = 1L, listTitle = "Inbox") })),
         Loading(DeskTileKind.Today, null, null),
         Removed(DeskTileKind.Checklist, DeskWidgetTarget.Removed("gone"), DeskWidgetData.Static),
         Choose(DeskTileKind.Checklist, DeskWidgetTarget.NeedsChoice, DeskWidgetData.Static),
@@ -129,6 +130,10 @@ class DeskWidgetRenderTest(private val case: Case, private val lang: String, pri
             }
             if (case == Case.Week && h >= 180 && spoken.none { it.count { c -> c == ':' } == 7 }) {
                 problems += "${w}x$h (step $step): the week's days are not spoken"
+            }
+            // "4 left" of what? Three columns have room for the word.
+            if (case == Case.Checklist && fontScale == 1f && w == 198 && h >= 180 && context.resources.getQuantityString(R.plurals.desk_widget_phrase_left_tasks, 4, 4) !in whole) {
+                problems += "${w}x$h (step $step): the count says no word"
             }
             // At the default font setting, three columns always say in words that something is overdue.
             if (case == Case.TodayOverdue && fontScale == 1f && w >= 198 && context.getString(R.string.desk_widget_overdue, 2) !in view.texts()) {

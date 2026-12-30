@@ -85,7 +85,7 @@ class EndToEndFlowTest : BaseUiTest() {
 
         // Verify analyze screen — nothing preselected, so its source heading is on screen.
         composeTestRule
-            .onNodeWithText(ANALYZE_SOURCE_HEADING)
+            .onNodeWithText(ANALYZE_SOURCE_LIST_ANCHOR)
             .assertIsDisplayed()
 
         // Go back twice (analyze → templates → main)

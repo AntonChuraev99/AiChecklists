@@ -22,9 +22,6 @@ import kotlinx.datetime.toLocalDateTime
 
 internal const val DAYS_PER_WEEK = 7
 
-/** How many bars fit under a day. */
-internal const val MAX_DAY_BARS = 4
-
 /** The week pager covers these years; the date picker offers the same ones. */
 internal val CalendarYears = 1970..2100
 
@@ -100,11 +97,27 @@ internal val TodayReminderInfo.calendarKey: String
         is TodayReminderInfo.ChecklistLevel -> "list_${checklistId}_$reminderAt"
     }
 
-/** The first entry of a time carries the label, the ones at the same time follow without it. */
-internal fun timeShownAt(entries: List<TodayReminderInfo>, index: Int): Boolean =
-    index == 0 || entries[index].reminderAt / MILLIS_PER_MINUTE != entries[index - 1].reminderAt / MILLIS_PER_MINUTE
+/** What the page draws for one day, top to bottom. */
+internal data class DayPlan(
+    /** Missed on earlier days; today only. */
+    val overdue: List<TodayReminderInfo>,
+    val open: List<TodayReminderInfo>,
+    /** Folded under the open ones. */
+    val done: List<TodayReminderInfo>,
+    /** What is ahead tomorrow; today only. */
+    val tomorrow: List<TodayReminderInfo>,
+)
 
-private const val MILLIS_PER_MINUTE = 60_000L
+internal fun CalendarDays.planOf(day: LocalDate): DayPlan {
+    val (done, open) = byDay[day].orEmpty().partition { it.isDone }
+    val isToday = day == today
+    return DayPlan(
+        overdue = if (isToday) overdue else emptyList(),
+        open = open,
+        done = done,
+        tomorrow = if (isToday) byDay[today.plus(1, DateTimeUnit.DAY)].orEmpty().filterNot { it.isDone } else emptyList(),
+    )
+}
 
 /** The time a task captured for a later [day] gets: 09:00, the "morning" of the capture presets. */
 internal fun captureTimeOn(day: LocalDate, zone: TimeZone): Long =

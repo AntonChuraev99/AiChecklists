@@ -5,6 +5,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Remin
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.firstRepeatTriggerAt
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.repeatConfigOf
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import kotlinx.datetime.TimeZone
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -36,11 +38,13 @@ class InboxItemSheetLogicTest {
     ) = InboxScreenState.Content(
         pages = emptyList(),
         sheetForTaskId = sheetForTaskId,
-        movePickerOpen = movePickerOpen,
-        noteDraft = noteDraft,
-        reminderSheet = reminderSheet,
-        customPicker = customPicker,
-        notificationPermissionOpen = notificationPermissionOpen,
+        itemSheet = ItemSheetUi(
+            movePickerOpen = movePickerOpen,
+            noteDraft = noteDraft,
+            reminder = reminderSheet,
+            customPicker = customPicker,
+            notificationPermissionOpen = notificationPermissionOpen,
+        ),
     )
 
     // ── The task's own list ──────────────────────────────────────────────────────────────────
@@ -197,7 +201,7 @@ class InboxItemSheetLogicTest {
         val now = Instant.parse("2026-08-07T06:30:00Z")
         assertEquals(
             Instant.parse("2026-08-07T09:00:00Z").toEpochMilliseconds(),
-            firstRepeatTriggerAt(timeOfDayMinutes = 9 * 60, now = now, timeZone = TimeZone.UTC),
+            firstRepeatTriggerAt(rule = ReminderRepeatRule(type = RepeatType.DAILY), timeOfDayMinutes = 9 * 60, now = now, timeZone = TimeZone.UTC),
         )
     }
 
@@ -206,7 +210,7 @@ class InboxItemSheetLogicTest {
         val now = Instant.parse("2026-08-07T21:15:00Z")
         assertEquals(
             Instant.parse("2026-08-08T09:00:00Z").toEpochMilliseconds(),
-            firstRepeatTriggerAt(timeOfDayMinutes = 9 * 60, now = now, timeZone = TimeZone.UTC),
+            firstRepeatTriggerAt(rule = ReminderRepeatRule(type = RepeatType.DAILY), timeOfDayMinutes = 9 * 60, now = now, timeZone = TimeZone.UTC),
         )
     }
 
@@ -215,7 +219,7 @@ class InboxItemSheetLogicTest {
         // The boundary that matters: AlarmManager fires a past trigger IMMEDIATELY, so treating
         // "equal" as "still ahead" makes a daily reminder ring the moment it is created.
         val now = Instant.parse("2026-08-07T09:00:00Z")
-        val trigger = firstRepeatTriggerAt(timeOfDayMinutes = 9 * 60, now = now, timeZone = TimeZone.UTC)
+        val trigger = firstRepeatTriggerAt(rule = ReminderRepeatRule(type = RepeatType.DAILY), timeOfDayMinutes = 9 * 60, now = now, timeZone = TimeZone.UTC)
         assertTrue(trigger > now.toEpochMilliseconds())
         assertEquals(Instant.parse("2026-08-08T09:00:00Z").toEpochMilliseconds(), trigger)
     }
@@ -228,7 +232,7 @@ class InboxItemSheetLogicTest {
         val kolkata = TimeZone.of("Asia/Kolkata")
         assertEquals(
             Instant.parse("2026-08-08T03:30:00Z").toEpochMilliseconds(),
-            firstRepeatTriggerAt(timeOfDayMinutes = 9 * 60, now = now, timeZone = kolkata),
+            firstRepeatTriggerAt(rule = ReminderRepeatRule(type = RepeatType.DAILY), timeOfDayMinutes = 9 * 60, now = now, timeZone = kolkata),
         )
     }
 

@@ -2,11 +2,14 @@ package com.antonchuraev.homesearchchecklist.navigation
 
 import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.desk_msg_pinned
-import aichecklists.core.designsystem.generated.resources.error_save_failed
+import aichecklists.core.designsystem.generated.resources.open_link_failed
+import aichecklists.core.designsystem.generated.resources.overview_sync_error
+import aichecklists.core.designsystem.generated.resources.overview_sync_ok
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,14 +25,17 @@ import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsEvents
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsScreens
 import com.antonchuraev.homesearchchecklist.core.common.api.AnalyticsTracker
 import com.antonchuraev.homesearchchecklist.core.common.api.AppLogger
+import com.antonchuraev.homesearchchecklist.core.common.api.AppResult
+import com.antonchuraev.homesearchchecklist.desingsystem.containers.AdaptiveSheetOrDialog
 import com.antonchuraev.homesearchchecklist.desingsystem.containers.AppScaffold
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileKind
 import com.antonchuraev.homesearchchecklist.feature.paywall.data.PaywallConfig
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.premium.PremiumEntryPoint
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsToolbarAction
-import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 import org.koin.compose.koinInject
 
@@ -41,15 +47,15 @@ private const val TAG = "Overview"
 // The drawer's promo badge keeps the same two links as private constants.
 private const val WEB_APP_URL = "https://app.gisti-ai.com/"
 
-private enum class OverviewSheet { MorningSummary, Widgets, Voice }
+private enum class OverviewSheet { MorningSummary, Widgets, Account, Apps, Help }
 
 /**
- * The "Overview" tab of the v2 navigation: the plan, the account, the settings people look for and every
- * door the drawer holds in the classic layout.
+ * The "Overview" tab of the v2 navigation: the plan, the account and every door the drawer holds in the
+ * classic layout, some of them one tap deeper, in a sheet.
  *
  * ⚠️ The classic layout still draws [AppNavigationDrawerContent]. v2 has no drawer, so an item added there
- * must be added to `overviewGroups` too, or it is lost in v2. Projects and Calendar are left out on
- * purpose: both are tabs of the bottom bar.
+ * must be added to [OverviewContent] or to one of its sheets too, or it is lost in v2. Projects, Calendar
+ * and the AI chat are left out on purpose: they are in the bottom bar.
  *
  * @param contentBottomPadding room under the last row for the bottom bar and the chat pill.
  * @param onNavigate receives a [DrawerDestination]; App.kt sends it to the router the drawer uses.
@@ -80,15 +86,47 @@ fun OverviewScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     var sheet by rememberSaveable { mutableStateOf<OverviewSheet?>(null) }
+    var retryingSync by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { analytics.screenView(AnalyticsScreens.OVERVIEW) }
 
+    fun open(url: String) {
+        if (!safeOpenUriResult(uriHandler, logger, url, TAG)) scope.launch { snackbar.showSnackbar(getString(Res.string.open_link_failed)) }
+    }
+
+    fun retrySync() {
+        val sync = sources.syncRepository ?: return
+        if (retryingSync) return
+        retryingSync = true
+        scope.launch {
+            try {
+                // The same order as after signing in: ours first, so that the cloud is complete when it is read.
+                // Leaving the tab must not cut an upload in half.
+                val failed = withContext(NonCancellable) {
+                    listOf(sync.pushPendingChanges(), sync.pullAndMerge()).any { it is AppResult.Error }
+                }
+                // The reason is logged by the repository.
+                snackbar.currentSnackbarData?.dismiss()
+                retryingSync = false
+                snackbar.showSnackbar(getString(if (failed) Res.string.overview_sync_error else Res.string.overview_sync_ok))
+            } finally {
+                retryingSync = false
+            }
+        }
+    }
+
     fun onAction(action: OverviewAction) {
+        // Every action of a sheet closes it; those that open one set it below.
+        sheet = null
         when (action) {
             OverviewAction.Plan -> premium.open(isPremium = state.plan is OverviewPlan.Premium, source = OVERVIEW_PLAN_CARD_SOURCE)
-            // "Account" opens the same Google flow, as the drawer's row does.
-            OverviewAction.SignIn, OverviewAction.Account -> onSignInClick()
+            // "Switch account" opens the same Google flow, as the drawer's account row does.
+            OverviewAction.SignIn, OverviewAction.SwitchAccount -> onSignInClick()
             OverviewAction.SignOut -> onSignOutClick()
+            OverviewAction.RetrySync -> retrySync()
+            OverviewAction.Account -> sheet = OverviewSheet.Account
+            OverviewAction.Apps -> sheet = OverviewSheet.Apps
+            OverviewAction.Help -> sheet = OverviewSheet.Help
             OverviewAction.MorningSummary -> sheet = OverviewSheet.MorningSummary
             OverviewAction.Widgets -> {
                 analytics.event(
@@ -97,18 +135,16 @@ fun OverviewScreen(
                 )
                 sheet = OverviewSheet.Widgets
             }
-            OverviewAction.Voice -> sheet = OverviewSheet.Voice
-            OverviewAction.Language, OverviewAction.Theme, OverviewAction.Settings -> onNavigate(DrawerDestination.Settings)
-            OverviewAction.AiChat -> onNavigate(DrawerDestination.AiChat)
+            OverviewAction.Settings -> onNavigate(DrawerDestination.Settings)
             OverviewAction.Telegram -> onNavigate(DrawerDestination.Telegram)
             OverviewAction.Mcp -> onNavigate(DrawerDestination.Mcp)
             OverviewAction.Updates -> onNavigate(DrawerDestination.UpdateFeed)
             OverviewAction.Rate -> onRateApp()
             OverviewAction.Feedback -> onLeaveFeedback()
-            OverviewAction.Support -> safeOpenUri(uriHandler, logger, "mailto:${PaywallConfig.SUPPORT_EMAIL}")
-            OverviewAction.OtherPlatform -> safeOpenUri(uriHandler, logger, WEB_APP_URL)
-            OverviewAction.Privacy -> safeOpenUri(uriHandler, logger, PaywallConfig.PRIVACY_POLICY_URL)
-            OverviewAction.Terms -> safeOpenUri(uriHandler, logger, PaywallConfig.TERMS_OF_USE_URL)
+            OverviewAction.Support -> open("mailto:${PaywallConfig.SUPPORT_EMAIL}")
+            OverviewAction.OtherPlatform -> open(WEB_APP_URL)
+            OverviewAction.Privacy -> open(PaywallConfig.PRIVACY_POLICY_URL)
+            OverviewAction.Terms -> open(PaywallConfig.TERMS_OF_USE_URL)
         }
     }
 
@@ -119,7 +155,12 @@ fun OverviewScreen(
             state = state,
             bottomPadding = contentBottomPadding,
             onAction = ::onAction,
-            headerActions = { if (creditsSource != null) CreditsToolbarAction(source = creditsSource) },
+            retryingSync = retryingSync,
+            headerActions = {
+                if (creditsSource != null) {
+                    CreditsToolbarAction(source = creditsSource, modifier = Modifier.minimumInteractiveComponentSize(), quiet = true)
+                }
+            },
         )
     }
 
@@ -143,25 +184,11 @@ fun OverviewScreen(
                 onDismiss = { sheet = null },
             )
         }
-        OverviewSheet.Voice -> state.voiceSlower?.let { slower ->
-            VoiceSpeedSheet(
-                slower = slower,
-                onSelect = { value ->
-                    sheet = null
-                    scope.launch {
-                        try {
-                            sources.voiceSpeed?.setSlower(value)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            logger.error(TAG, "saving the voice speed failed: ${e.message}", e)
-                            snackbar.showSnackbar(getString(Res.string.error_save_failed))
-                        }
-                    }
-                },
-                onDismiss = { sheet = null },
-            )
+        OverviewSheet.Account -> state.account?.let { account ->
+            AdaptiveSheetOrDialog(onDismiss = { sheet = null }) { AccountSheetContent(account, state.sync, ::onAction) }
         }
+        OverviewSheet.Apps -> AdaptiveSheetOrDialog(onDismiss = { sheet = null }) { AppsSheetContent(::onAction) }
+        OverviewSheet.Help -> AdaptiveSheetOrDialog(onDismiss = { sheet = null }) { HelpSheetContent(versionName, ::onAction) }
         null -> Unit
     }
 }

@@ -63,6 +63,23 @@ class DeskTodayWidgetModelTest {
         assertEquals(DeskTodayEmpty.AllClear, deskTodayWidgetModel(listOf(undated), at(15), zone, rowCapacity = 5).empty)
     }
 
+    /** The launcher widget shares Home's rule: a task without a date stands on Today, after the dated ones. */
+    @Test
+    fun aTaskWithoutADateStandsOnToday_andTheWordSaysWhoseTasksTheNumberCounts() {
+        val undated = DeskTask(ChecklistFillItem(text = "u", checked = false), checklistId = 1L, listTitle = "L")
+        fun model(vararg tasks: DeskTask) = deskTodayWidgetModel(tasks.toList(), at(10), zone, rowCapacity = 5)
+
+        val only = model(undated)
+        assertEquals(listOf("u"), only.rows.map { it.item.text })
+        assertNull(only.empty)
+        assertEquals(DeskTodayWord.NoDate, only.word)
+        val mixed = model(undated, task("a", 11))
+        assertEquals(listOf("a", "u"), mixed.rows.map { it.item.text })
+        assertNull(mixed.word)
+        assertEquals(DeskTodayWord.Today, model(task("a", 11)).word)
+        assertEquals(DeskTodayWord.Tomorrow, deskTodayWidgetModel(listOf(task("t", 33)), at(21), zone, rowCapacity = 5).word)
+    }
+
     @Test
     fun rowsLeaveRoomForTheOverflowLine() {
         val tasks = (11..15).map { task("t$it", it) }

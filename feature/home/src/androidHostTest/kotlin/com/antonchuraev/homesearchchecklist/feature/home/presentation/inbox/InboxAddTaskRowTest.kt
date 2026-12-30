@@ -48,8 +48,8 @@ import androidx.compose.ui.test.onNodeWithTag
  * The carrier depends on whether the page has anything on it, and that is the part these tests pin:
  *  - **with tasks** — the pill of the shell's bottom plate, always in sight (owner, 2026-12-25: a row
  *    at the end of the list went under that plate). The list itself has no add row;
- *  - **empty** — the dashed first row at the top of the page, on the Inbox and on a project alike,
- *    (design refresh, 2026-12-24).
+ *  - **empty** — the question of the start block, on the Inbox and on a project alike; not drawn as a
+ *    button (lighter screens, 2026-12-26).
  *
  * Tested through the real [InboxScreen] composable rather than through state, because every claim
  * here is about what is COMPOSED and where: "the row exists", "it is below the last task", "it is
@@ -97,16 +97,16 @@ class InboxAddTaskRowTest {
     // ── A2. On an EMPTY page the action is PART OF THE PLACEHOLDER ───────────
 
     /**
-     * The empty INBOX is a start, not a blank (design refresh, 2026-12-24; replaces the start card of
-     * 2026-11-16, which carried the sources above an "Add task" row). Three claims:
+     * The empty INBOX is a start, not a blank (lighter screens, 2026-12-26). Three claims:
      *
-     *  1. **Exactly ONE add-task control** — unchanged invariant: the first row is the carrier and the
+     *  1. **Exactly ONE add-task control** — unchanged invariant: the question is the carrier and the
      *     trailing "Add task" row stands down.
-     *  2. **ONE start block** (`inbox_empty_start`) holds the first row and the four material doors.
-     *  3. **The first row is on top**: adding a task is the main action of an empty Inbox.
+     *  2. **ONE start block** (`inbox_empty_start`) holds the question and one link; the four material doors
+     *     wait in the sheet behind it, none lost.
+     *  3. **The question is on top**: adding a task is the main action of an empty Inbox.
      */
     @Test
-    fun inboxScreen_withEmptyInbox_startsWithTheFirstRow_andKeepsTheSourcesBelow() {
+    fun inboxScreen_withEmptyInbox_startsWithTheQuestion_andKeepsTheSourcesBehindOneLink() {
         var addTaskLabel = ""
         val sources = mutableListOf<String>()
         composeTestRule.setContent {
@@ -129,12 +129,14 @@ class InboxAddTaskRowTest {
 
         sources.forEach { source ->
             val nodes = composeTestRule.onAllNodes(hasText(source) and inStart).fetchSemanticsNodes()
-            assertEquals(1, nodes.size, "the \"$source\" door must be INSIDE the start block, exactly once")
-            assertTrue(
-                nodes.single().boundsInRoot.top >= firstRowBottom,
-                "the \"$source\" door must sit BELOW the first row",
-            )
+            assertEquals(0, nodes.size, "the \"$source\" door waits in the sheet")
         }
+        val link = composeTestRule.onAllNodes(hasTestTag("inbox_empty_sources") and inStart).fetchSemanticsNodes()
+        assertTrue(link.single().boundsInRoot.top >= firstRowBottom, "the link must sit BELOW the question")
+
+        composeTestRule.onNodeWithTag("inbox_empty_sources").performClick()
+        composeTestRule.waitForIdle()
+        sources.forEach { composeTestRule.onNodeWithText(it).assertIsDisplayed() }
     }
 
     /** Same guarantee on a PROJECT page — its empty state is a different branch of the same `when`. */

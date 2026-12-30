@@ -19,8 +19,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Today
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -386,6 +389,44 @@ class CreateChecklistFromGalleryTemplateUseCaseTest {
         assertFailsWith<CancellationException> { running.await() }
         assertNull(completedResult, "a cancelled invocation must not produce a Result at all")
         assertEquals(emptyList(), rig.logger.errors, "cancellation is not a failure and must not be logged as one")
+    }
+
+    /** Android wraps the cancelled fetch in an Error (emulator log: "… left the composition"): not a failure. */
+    @Test
+    fun invoke_whenCancelledDuringFetch_wrappedInAnError_isStillACancellation() = runTest {
+        val rig = buildRig(AppResult.Error(Exception("left the composition")))
+        val running = async(start = CoroutineStart.UNDISPATCHED) {
+            currentCoroutineContext().cancel()
+            rig.useCase(SLUG)
+        }
+        assertFailsWith<CancellationException> { running.await() }
+        assertEquals(emptyList(), rig.logger.errors)
+    }
+
+    /** The id is out before the wait for the notes, so a caller cancelled there knows the list exists. */
+    @Test
+    fun invoke_reportsTheSavedListBeforeTheNotes() = runTest {
+        val rig = buildRig(
+            AppResult.Success(template(GalleryTemplateItemData(text = "Passport", note = "Front pocket"))),
+            emitDefaultFill = false,
+        )
+        val saved = mutableListOf<Long>()
+        val running = async(start = CoroutineStart.UNDISPATCHED) { rig.useCase(SLUG) { saved += it } }
+        running.cancel()
+        advanceUntilIdle()
+        assertEquals(listOf(NEW_CHECKLIST_ID), saved)
+    }
+
+    /** The screen turned right after the list was saved: nobody comes back for its notes later. */
+    @Test
+    fun invoke_whenCancelledRightAfterTheListIsSaved_theNotesAreSavedToo() = runTest {
+        val rig = buildRig(AppResult.Success(template(GalleryTemplateItemData(text = "Passport", note = "Front pocket"))))
+        lateinit var running: Deferred<CreateChecklistFromGalleryTemplateUseCase.Result>
+        running = async { rig.useCase(SLUG) { running.cancel() } }
+        advanceUntilIdle()
+
+        assertFailsWith<CancellationException> { running.await() }
+        assertEquals(listOf<String?>("Front pocket"), rig.repository.updatedFills.single().items.map { it.note })
     }
 
     private companion object {

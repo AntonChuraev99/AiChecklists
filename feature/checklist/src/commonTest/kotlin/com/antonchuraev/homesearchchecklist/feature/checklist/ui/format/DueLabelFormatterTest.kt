@@ -68,6 +68,28 @@ class DueLabelFormatterTest {
         assertNull(oneShot(at = null))
     }
 
+    // ── A year that is not this one is said ──
+
+    @Test
+    fun anotherYear_isPartOfEveryDatedForm() {
+        assertEquals<DueLabelForm?>(DueLabelForm.Date(12, 22, year = 2027), oneShot(utc(2027, 12, 22, 9, 0))?.form)
+        assertEquals<DueLabelForm?>(DueLabelForm.OverdueDate(12, 22, year = 2025), oneShot(utc(2025, 12, 22, 9, 0))?.form)
+        assertEquals<DueLabelForm?>(
+            DueLabelForm.DateTime(12, 22, "09:00", year = 2027),
+            oneShot(utc(2027, 12, 22, 9, 0), DueLabelStyle.Absolute)?.form,
+        )
+        assertEquals<DueLabelForm?>(
+            DueLabelForm.Missed(12, 22, year = 2025),
+            oneShot(utc(2025, 12, 22, 9, 0), DueLabelStyle.Absolute)?.form,
+        )
+    }
+
+    @Test
+    fun thisYear_isNotSaid() {
+        assertEquals<DueLabelForm?>(DueLabelForm.Date(12, 31, year = null), oneShot(utc(2026, 12, 31, 9, 0))?.form)
+        assertEquals<DueLabelForm?>(DueLabelForm.OverdueDate(1, 1, year = null), oneShot(utc(2026, 1, 1, 9, 0))?.form)
+    }
+
     // ── Someday: the parked state ──
 
     @Test

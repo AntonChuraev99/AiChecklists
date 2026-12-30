@@ -37,7 +37,7 @@ import org.koin.dsl.module
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** "+ Add task" in the plate: there on a page with tasks, gone on an empty one, raising the capture. */
+/** "Add task" in the plate: on every page, empty or not, always one, raising the capture of the screen it is on. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-port-xhdpi")
 class V2PinnedAddTaskTest {
@@ -71,7 +71,7 @@ class V2PinnedAddTaskTest {
     )
 
     @Test
-    fun buttonFollowsTheEmptyPageRule_andRaisesTheCapture() {
+    fun buttonStaysOnAnEmptyPage_andRaisesTheCapture() {
         var current by mutableStateOf(page(false))
         val intents = mutableListOf<InboxIntent>()
         rule.setContent {
@@ -97,23 +97,19 @@ class V2PinnedAddTaskTest {
             }
         }
 
-        rule.onNodeWithTag(TAG).performClick()
-        rule.waitForIdle()
-        assertEquals(1, intents.count { it == InboxIntent.OnAddTaskRowClick })
-
-        current = page()
-        rule.waitForIdle()
-        rule.onNodeWithTag(TAG).assertDoesNotExist()
-
-        // Everything done is not empty: the page has no add row of its own.
-        current = page(true, true)
-        rule.waitForIdle()
-        rule.onNodeWithTag(TAG).assertExists()
+        // With tasks, with nothing yet, with everything done: the same button, the same dock.
+        listOf(page(false), page(), page(true, true)).forEachIndexed { i, next ->
+            current = next
+            rule.waitForIdle()
+            rule.onNodeWithTag(TAG).performClick()
+            rule.waitForIdle()
+            assertEquals("page $i", i + 1, intents.count { it == InboxIntent.OnAddTaskRowClick })
+        }
     }
 
-    /** A page that offers adding itself takes the plate's button away. */
+    /** My day and Calendar: whatever the page shows, the button is there and opens this tab's capture. */
     @Test
-    fun calendarButtonYieldsToThePagesOwnAdd() {
+    fun calendarButtonStaysOnEveryPage() {
         var doneToday by mutableStateOf(3)
         var taps = 0
         rule.setContent {
@@ -146,15 +142,19 @@ class V2PinnedAddTaskTest {
         rule.waitForIdle()
         assertEquals(1, taps)
 
-        // An empty day starts with its own add row.
+        // An empty day starts with its own add row; the plate does not change under the thumb.
         doneToday = 0
         rule.waitForIdle()
-        rule.onNodeWithTag(TAG).assertDoesNotExist()
+        rule.onNodeWithTag(TAG).performClick()
+        rule.waitForIdle()
+        assertEquals(2, taps)
 
         // The week page that failed to load offers no add of its own. "Calendar" is the page tab first.
         rule.onAllNodesWithText("Calendar").onFirst().performClick()
         rule.waitForIdle()
-        rule.onNodeWithTag(TAG).assertExists()
+        rule.onNodeWithTag(TAG).performClick()
+        rule.waitForIdle()
+        assertEquals(3, taps)
     }
 
     private object NoopLogger : AppLogger {

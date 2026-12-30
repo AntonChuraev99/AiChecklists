@@ -99,7 +99,7 @@ import org.jetbrains.compose.resources.stringResource
  * Resolving one of these to an instant is the host's job and deliberately not this module's: the
  * arithmetic needs a time zone and the current clock (`Instant.plus(1, DateTimeUnit.DAY, zone)`,
  * never a field-wise add on `LocalDateTime`, which breaks across a DST switch), and it has to be
- * re-run at SEND time so a "Tonight" picked at 17:50 and sent at 18:10 does not land in the past.
+ * re-run at SEND time so a "Tonight" picked at 18:50 and sent at 19:10 does not land in the past.
  * `core:designsystem` therefore names the offers and renders them; it never computes one.
  *
  * There is no `PICK_DATE` entry. Picking an arbitrary date is not a preset — it opens a picker the
@@ -419,7 +419,7 @@ fun DueRailRow(
  * composition they would recompose the whole rail on every scrolled pixel — the recomposition-scope
  * defect this project has already paid for once with window insets.
  */
-private fun Modifier.scrollableEdgeFade(state: ScrollState): Modifier = this
+internal fun Modifier.scrollableEdgeFade(state: ScrollState): Modifier = this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
@@ -604,18 +604,19 @@ private val LeadChipIconSize = 18.dp
 /**
  * A pill-shaped band centred vertically in a taller box: the painted chip inside a 48dp target.
  *
- * The band is [SoftChipVisualHeight] at rest and grows with the box once the content outgrows it
+ * The band is [visualHeight] at rest and grows with the box once the content outgrows it
  * (large font scale), keeping 8dp of the target above and below. [roundStart] / [roundEnd] let the
  * two halves of the lead chip each clip their ripple to their own end of one shared pill; they follow
  * the layout direction, so the rounded side stays the outer one in RTL.
  */
-private class CenteredBandShape(
+internal class CenteredBandShape(
     private val roundStart: Boolean,
     private val roundEnd: Boolean,
+    private val visualHeight: Dp = SoftChipVisualHeight,
 ) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        val minBand = with(density) { SoftChipVisualHeight.toPx() }
-        val margin = with(density) { ((AppDimens.MinTouchTarget - SoftChipVisualHeight) / 2).toPx() }
+        val minBand = with(density) { visualHeight.toPx() }
+        val margin = with(density) { ((AppDimens.MinTouchTarget - visualHeight) / 2).toPx() }
         val band = maxOf(minOf(minBand, size.height), size.height - 2 * margin)
         val top = (size.height - band) / 2f
         val radius = CornerRadius(band / 2f)
@@ -717,6 +718,7 @@ private fun DuePresetPill(label: String, onClick: () -> Unit) {
  *   fitting the equal column measured for it.
  * @param timeValueLabel the resolved time shown on the Time row ("19:00").
  * @param repeatValueLabel the repeat summary shown on the Repeat row ("Off", "Daily").
+ * @param onDoneClick null = no Done: the chip that opened the panel closes it.
  */
 @Composable
 fun DuePlannerPanel(
@@ -729,7 +731,7 @@ fun DuePlannerPanel(
     onPickDateClick: () -> Unit,
     onTimeClick: () -> Unit,
     onRepeatClick: () -> Unit,
-    onDoneClick: () -> Unit,
+    onDoneClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
     horizontalPadding: Dp = AppDimens.ScreenPaddingHorizontal,
     pickDateLabel: String = stringResource(Res.string.due_planner_pick_date),
@@ -847,7 +849,7 @@ fun DuePlannerPanel(
                 // The old `Row(Bottom) { FlowRow(weight(1f)) { two chips } Done }` went away with the
                 // chips, and with it the wrap-at-fontScale-1.5 hazard that construction existed to
                 // survive: nothing shares this row now.
-                Row(
+                if (onDoneClick != null) Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(end = horizontalPadding, bottom = AppDimens.SpacingXs),

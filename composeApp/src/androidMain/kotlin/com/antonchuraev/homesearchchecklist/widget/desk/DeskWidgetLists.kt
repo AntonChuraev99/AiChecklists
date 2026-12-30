@@ -61,13 +61,14 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
     val zone = TimeZone.currentSystemDefault()
     val items = DeskOpenItems(list, now, zone)
     val name = list.fillName ?: list.name
+    val chip = context.getString(R.string.desk_widget_overdue, items.overdue).takeIf { items.overdue > 0 }
     val phrase = when {
         list.items.isEmpty() -> context.getString(R.string.widget_no_items)
         items.tasks.isEmpty() -> context.getString(R.string.desk_widget_all_done, list.totalCount)
-        else -> context.getString(R.string.desk_widget_phrase_left, items.tasks.size)
+        frame.height == DeskWidgetHeight.Line -> tasksLeft(context, frame, items.tasks.size)
+        else -> tasksLeft(context, frame, items.tasks.size, beside = frame.besidePhraseDp(chip))
     }
     val doneOf = context.getString(R.string.desk_widget_done_of, list.checkedCount, list.totalCount).takeIf { items.tasks.isNotEmpty() }
-    val chip = context.getString(R.string.desk_widget_overdue, items.overdue).takeIf { items.overdue > 0 }
     val large = frame.fontScale <= 1.05f && frame.height >= DeskWidgetHeight.Tall
     // A finished list shows what is done, struck, latest first. From here it is not un-ticked.
     val rows = items.tasks.mapIndexed { i, it ->
@@ -158,6 +159,17 @@ internal fun ChecklistTile(list: ChecklistWidgetData, now: Long) {
         }
     }
 }
+
+/** What stands next to the count on the Checklist tile: the pad (the words get a third of the tile), the overdue [chip] or the next item. */
+private fun DeskWidgetFrame.besidePhraseDp(chip: String?): Float = when {
+    width == DeskWidgetWidth.Wide && height > DeskWidgetHeight.Short -> widthDp - 28f - (minOf(widthDp * 0.34f, 140f) - 13f)
+    chip != null -> if (roomy()) 0f else width(chip, 12f) + 18f
+    height == DeskWidgetHeight.Low && width != DeskWidgetWidth.Narrow -> NEXT_ITEM_DP
+    else -> 0f
+}
+
+/** The ring and a title of a few letters. */
+private const val NEXT_ITEM_DP = 130f
 
 // Two launcher rows hold the name, the count and two items; from three on there is room for the mockup's letters.
 private fun DeskWidgetFrame.roomy() = height > DeskWidgetHeight.Tall

@@ -18,6 +18,13 @@ interface DeskPrefsRepository {
     suspend fun getBriefDay(): Long
     suspend fun setBriefDay(briefDay: Long)
 
+    /**
+     * The tile kinds a new desk has already been given on its own, so that one the person removed does
+     * not come back. Null = this device's desk was not seeded as a new desk (it is left as it is).
+     */
+    suspend fun getAutoAddedTiles(): Set<String>? = null
+    suspend fun setAutoAddedTiles(kinds: Set<String>) {}
+
     /** The first tick from any surface happened — hides the "Tick the circle" hint. Default false. */
     val firstTickDone: Flow<Boolean>
     suspend fun markFirstTickDone()

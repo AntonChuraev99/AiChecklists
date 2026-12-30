@@ -25,6 +25,7 @@ import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.Choi
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceOption
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChoiceRole
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.DispatchOutcome
+import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.IntentClassification
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.RowKind
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.RoutingLayer
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ToolCall
@@ -64,6 +65,7 @@ import com.antonchuraev.homesearchchecklist.feature.user.domain.model.UserData
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.CreditsConfigProvider
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.StoreEntitlementSource
 import com.antonchuraev.homesearchchecklist.feature.user.domain.repository.UserDataRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -260,6 +262,8 @@ class ChatSessionController(
                 bannerUser = userData
                 _state.value = _state.value.copy(
                     creditBalance = userData.aiCredits,
+                    // The same "registered" the out-of-credits rule stands on.
+                    isBalanceKnown = userData.userId.isNotBlank(),
                     isPremium = userData.isPremium,
                 )
                 recomputeOutOfCredits(BANNER_REASON_BALANCE)
@@ -891,7 +895,7 @@ class ChatSessionController(
         scope.launch {
             runCatching {
                 val locale = localeProvider.current()
-                val classification = aiChatRepository.classify(text, locale)
+                val classification = aiChatRepository.classify(text, locale, listNames = nameableLists())
                 logger.debug(TAG, "Classified '${text.take(40)}' → ${classification.intent::class.simpleName} conf=${classification.confidence}")
 
                 // Update user message with routing metadata + cost, then persist it.
@@ -902,7 +906,9 @@ class ChatSessionController(
                     // alone (until 2026-07-16) this row claimed 1 credit and made the chat's own
                     // history disagree with the wallet. Must stay ahead of the Classifier branch.
                     classification.intent is ChatIntent.InsufficientCredits -> 0
-                    // Layer 2: a successful classify_chat_intent is billed.
+                    // The server says what it took: 0 when the phrase went on to the assistant.
+                    classification.creditsCharged != null -> classification.creditsCharged ?: 0
+                    // A server without the field: a successful classify_chat_intent is billed.
                     classification.layer == RoutingLayer.Classifier -> ChatCreditCost.CLASSIFY
                     // Layer 1 (local, parked) is free; unknown → 0.
                     else -> 0
@@ -974,17 +980,21 @@ class ChatSessionController(
                             // Escalate to Layer 3 (full chat) which has conversation history and can
                             // understand what the user is referring to from previous messages.
                             logger.info(TAG, "ToolCall null for ${intent::class.simpleName} — escalating to Layer 3 (agent)")
-                            runAgentTurn(text, locale, turn)
+                            handToAgent(text, locale, turn, classification, ifPaid = DispatchOutcome.NotFound("chat_extract_fail", emptyList()))
                             return@runCatching
                         }
                         // P5: bias list-less commands to the currently-open checklist. Resolved to
                         // the checklist name (not id) so it flows through the dispatcher's existing
                         // hint → name-match path. Explicit hints are preserved (user choice wins).
                         val toolCall = biasToolCallToContext(builtToolCall)
+                        if (namesUnknownList(toolCall)) {
+                            handToAgent(text, locale, turn, classification, ifPaid = noSuchList(toolCall))
+                            return@runCatching
+                        }
                         // Generic-target "add to a checklist" with no resolvable list AND no open
                         // checklist (hint still null after context-bias) → ask "which list?" up front
                         // when 2+ lists exist (ambiguous). With 0 or 1 list there is nothing to pick,
-                        // so fall through — the dispatcher resolves a null hint to the single/none list.
+                        // so fall through — the dispatcher files a null hint into the Inbox.
                         // Covers both single (AddItem) and multi (AddItems) adds; withTarget() handles both.
                         val hintlessAdd = (toolCall is ToolCall.AddItem && toolCall.checklistHint == null) ||
                             (toolCall is ToolCall.AddItems && toolCall.checklistHint == null)
@@ -1065,6 +1075,57 @@ class ChatSessionController(
             }
         }
         return SendResult.Sent
+    }
+
+    /**
+     * True when [toolCall] names a list that no list matches. The app turns a Layer 2 verdict into
+     * one action without reading the lists, so an inflected or retold name would end in "list not
+     * found"; Layer 3 can read the lists and pick. Checked before anything is shown or written.
+     */
+    private suspend fun namesUnknownList(toolCall: ToolCall): Boolean {
+        val unknown = toolCallDispatcher.namesUnknownList(toolCall)
+        if (unknown) logger.info(TAG, "no list matches the named one — escalating to Layer 3 (agent)")
+        return unknown
+    }
+
+    private fun noSuchList(toolCall: ToolCall) =
+        DispatchOutcome.NotFound("chat_dispatch_no_checklist_match", listOf(extractHint(toolCall).orEmpty()))
+
+    /**
+     * The lists a command can name on this screen, for the classifier: every one [namesUnknownList] knows, and the list
+     * the screen stands for (the Inbox, which no other name lookup finds). Null when they could not be read.
+     */
+    private suspend fun nameableLists(): List<String>? = runCatching {
+        val names = checklistRepository.projects.first().map { it.name }
+        (listOfNotNull(resolveContextChecklist()?.target?.name) + names).distinct()
+    }.getOrElse { e ->
+        logger.error(TAG, "nameableLists failed, the classifier judges without them — ${e.message}", e)
+        null
+    }
+
+    /**
+     * The assistant takes a command this app cannot carry out. It bills its own 3 credits, so it runs only if the
+     * classifier returned its one: together they would make the reply cost 4. The server returns it for every such command
+     * it can see. What is left (the list was deleted meanwhile, or the Inbox was named where this screen does not take
+     * the command for it) is answered with [ifPaid].
+     * A server that does not say what it took is older than this rule and never returns the credit.
+     */
+    private suspend fun handToAgent(
+        text: String,
+        locale: ChatLocale,
+        turn: Int,
+        classification: IntentClassification,
+        ifPaid: DispatchOutcome.NotFound,
+    ) {
+        if ((classification.creditsCharged ?: 0) == 0) {
+            runAgentTurn(text, locale, turn)
+            return
+        }
+        logger.warning(TAG, "the classifier kept its credit — answering without Layer 3")
+        if (isStopped(turn)) return
+        handleOutcomeInline(ifPaid, routedLayer = classification.layer)
+        trackResponseReceived(classification.layer, outcome = "answer")
+        _state.value = _state.value.copy(isProcessing = false)
     }
 
     // ─── Choice block — build (write-intent path) ─────────────────────────────
@@ -1175,6 +1236,7 @@ class ChatSessionController(
         val candidates = rankCandidates(names)
         val shown = candidates.take(MAX_CHOICE_OPTIONS)
         val metas = buildCandidateMetas(shown)
+        val details = sameNameDetails(shown.map { it.name to it.updatedAt })
         val options = shown.mapIndexedNotNull { index, candidate ->
             val tc = sourceToolCall.withTarget(candidate.id, candidate.name)
                 ?: return@mapIndexedNotNull null
@@ -1189,6 +1251,8 @@ class ChatSessionController(
                 seedId = candidate.id,
                 colorIndex = candidate.colorIndex,
                 emoji = candidate.emoji,
+                itemCount = candidate.itemCount.takeIf { candidate.id != null },
+                detail = details[index],
             )
         }
         val escape = ChoiceOption(
@@ -1390,6 +1454,14 @@ class ChatSessionController(
         }
     }
 
+    /** Per list (name to last change), index-aligned: the day, only where another one has the same name. */
+    private suspend fun sameNameDetails(lists: List<Pair<String, Long>>): List<String?> {
+        val repeated = lists.groupingBy { it.first }.eachCount().filterValues { it > 1 }.keys
+        return lists.map { (name, updatedAt) ->
+            if (name in repeated && updatedAt > 0L) dateFormatter.formatDay(updatedAt) else null
+        }
+    }
+
     // ─── Reversible path — apply now, offer Undo after (D1 "C-branch") ────────
 
     /**
@@ -1522,6 +1594,7 @@ class ChatSessionController(
                 // count out loud instead of silently dropping them — an invisible 7th list reads as
                 // "the app lost my list", and the user has no way to know the picker is partial.
                 val names = candidates.take(MAX_CHOICE_OPTIONS)
+                val details = sameNameDetails(names.map { it.name to it.updatedAt })
                 val options = names.mapIndexed { index, list ->
                     ChoiceOption(
                         id = "$CHOICE_MOVE_PREFIX$index",
@@ -1531,6 +1604,8 @@ class ChatSessionController(
                         seedId = list.id,
                         colorIndex = list.colorIndex,
                         emoji = list.emoji,
+                        itemCount = list.items.count { it.type == ChecklistNodeType.ITEM },
+                        detail = details[index],
                     )
                 }
                 val prompt = if (candidates.size > names.size) {
@@ -1872,8 +1947,8 @@ class ChatSessionController(
         )
 
         if (isAgentBatch) {
-            // The agent loop owns clearing pendingChoice after the deferred resolves (it sends
-            // declined results then continues). Just resolve the decision with "declined".
+            // The agent loop owns clearing pendingChoice after the deferred resolves (it keeps the
+            // declined results, replies and ends the turn). Just resolve the decision.
             _pendingAgentDecision?.complete(AgentPlanDecision.Declined)
             return
         }
@@ -1947,6 +2022,7 @@ class ChatSessionController(
                             input = originalText,
                             locale = locale,
                             skipLayer1 = true,
+                            listNames = nameableLists(),
                         )
                         logger.debug(TAG, "Escalate re-classify → ${classification.intent::class.simpleName} layer=${classification.layer}")
                         if (isStopped(turn)) {
@@ -1986,6 +2062,10 @@ class ChatSessionController(
                                     return@runCatching
                                 }
                                 val toolCall = biasToolCallToContext(builtToolCall)
+                                if (namesUnknownList(toolCall)) {
+                                    handToAgent(originalText, locale, turn, classification, ifPaid = noSuchList(toolCall))
+                                    return@runCatching
+                                }
                                 if (isStopped(turn)) return@runCatching
                                 showWriteChoice(toolCall, originalText = originalText, sourceLayer = classification.layer)
                             }
@@ -2235,7 +2315,8 @@ class ChatSessionController(
      *    b. On [AgentStepResult.ToolCalls]: split into readOnly / mutating.
      *       - Read-only (find_items, read_checklist) are dispatched immediately without a plan-card.
      *       - Mutating calls → build a batch [PendingChoice], show the choice block, suspend until
-     *         user decides (ExecuteAll chip → dispatch; escape/Dismiss chip → declined results).
+     *         user decides (ExecuteAll chip → dispatch; escape/Dismiss chip → declined results
+     *         are persisted for later turns and the turn ends, with no further request).
      *       - COUNT INVARIANT: allResults.size == calls.size (one result per call, in order).
      *    c. Append [ModelToolCalls] + [ToolResults] to transcript, increment round, continue.
      *    d. On [AgentStepResult.Final]: persist assistant message, return.
@@ -2256,8 +2337,7 @@ class ChatSessionController(
         // cannot move under a turn, and a list deleted mid-turn is still caught by the dispatcher's
         // "a missed id never retries by name" rule.
         //
-        // It biases the v2 TAB surfaces only; an open checklist is left alone here so the control
-        // arm's agent dispatch stays where it was before this work — see [withTurnContext].
+        // Calls that name no list work with this one — see [withTurnContext].
         val turnContext = resolveContextChecklist()
         // The screen the dock is anchored to, for the two surfaces checklistsSummary cannot see.
         // Null (and therefore absent from the wire) on every other surface and in the control arm.
@@ -2349,6 +2429,7 @@ class ChatSessionController(
                 stepResult.creditsRemainingOrNull()?.let { balance ->
                     _state.value = _state.value.copy(creditBalance = balance)
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
+                    persistCreditBalance(balance)
                 }
                 if (stepResult == AgentStepResult.InsufficientCredits) latchRefusal()
                 return
@@ -2371,6 +2452,9 @@ class ChatSessionController(
                         creditBalance = stepResult.creditsRemaining,
                     )
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
+                    // Billed already, and this may be the turn's last round (decline, stop, abandon,
+                    // which-list picker): stored now, not at the exits.
+                    persistCreditBalance(stepResult.creditsRemaining)
 
                     // Partition into read-only (no confirmation needed) and mutating (plan-card).
                     val readOnlyNames = setOf("find_items", "read_checklist")
@@ -2397,6 +2481,7 @@ class ChatSessionController(
 
                     // Dispatch mutating calls — show choice block if any.
                     val mutatingResults = mutableListOf<AgentToolResult>()
+                    var declined = false
                     if (mutatingCalls.isNotEmpty()) {
                         // Build numbered batch items for the prompt bubble.
                         val planItems = mutatingCalls.map { call ->
@@ -2433,11 +2518,11 @@ class ChatSessionController(
                         _pendingAgentDecision = decision
                         // Agent batch choice: one Primary "Do it all" (ExecuteAll) + Dismiss escape.
                         val batchChoice = ChatChoice(
-                            prompt = copy.text(ChatCopyKey.ApplyActions),
+                            prompt = copy.text(ChatCopyKey.PlanTitle),
                             options = listOf(
                                 ChoiceOption(
                                     id = CHOICE_EXECUTE_ALL,
-                                    label = copy.text(ChatCopyKey.ExecuteAll),
+                                    label = copy.text(if (planItems.size == 1) ChatCopyKey.ExecuteOne else ChatCopyKey.ExecuteAll),
                                     role = ChoiceRole.Primary,
                                     action = ChoiceAction.ExecuteAll,
                                 ),
@@ -2473,7 +2558,7 @@ class ChatSessionController(
                             // turn's state on a dispatcher that runs the new turn first.
                             return
                         }
-                        val approved = outcome == AgentPlanDecision.Approved
+                        declined = outcome == AgentPlanDecision.Declined
 
                         // Clear choice block and resume processing.
                         _state.value = _state.value.copy(
@@ -2485,7 +2570,7 @@ class ChatSessionController(
                         for (call in mutatingCalls) {
                             // Stopped halfway: what is done stays done, the rest does not run.
                             if (isStopped(turn)) break
-                            val resultJson = if (!approved) {
+                            val resultJson = if (declined) {
                                 AgentToolResultSerializer.declinedResult()
                             } else {
                                 // Same id-bias as the plan card above — the two must agree.
@@ -2552,6 +2637,19 @@ class ChatSessionController(
                         )
                     }
                     if (isStopped(turn)) return
+                    if (declined) {
+                        // The user's "no" ends the turn on the client: a round only to report it could
+                        // fail, and then a cancel answered with an error. The declined pair is kept
+                        // above, so the next message still tells the model what was refused.
+                        _state.value = _state.value.copy(isProcessing = false)
+                        _events.emit(
+                            ChatSessionEvent.ShowAssistantMessage(
+                                "chat_choice_dismissed_message",
+                                routedLayer = RoutingLayer.FullChat,
+                            ),
+                        )
+                        return
+                    }
                     round++
                 }
 
@@ -2562,12 +2660,7 @@ class ChatSessionController(
                         isProcessing = false,
                     )
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
-                    runCatching {
-                        val currentUserData = userDataRepository.getUserData()
-                        userDataRepository.update(currentUserData.copy(aiCredits = stepResult.creditsRemaining))
-                    }.onFailure { e ->
-                        logger.error(TAG, "runAgentTurn: failed to persist credit balance — ${e.message}", e)
-                    }
+                    persistCreditBalance(stepResult.creditsRemaining)
                     trackResponseReceived(
                         RoutingLayer.FullChat,
                         outcome = "answer",
@@ -2591,12 +2684,7 @@ class ChatSessionController(
                         isProcessing = false,
                     )
                     recomputeOutOfCredits(BANNER_REASON_BALANCE)
-                    runCatching {
-                        val currentUserData = userDataRepository.getUserData()
-                        userDataRepository.update(currentUserData.copy(aiCredits = stepResult.creditsRemaining))
-                    }.onFailure { e ->
-                        logger.error(TAG, "runAgentTurn: failed to persist credit balance — ${e.message}", e)
-                    }
+                    persistCreditBalance(stepResult.creditsRemaining)
                     trackResponseReceived(
                         RoutingLayer.FullChat,
                         outcome = "options",
@@ -2943,17 +3031,13 @@ class ChatSessionController(
      * already resolved once for the whole turn (see [runAgentTurn]). Non-suspending, so it can be
      * applied inside the plan-card `map` without re-hitting the repository per row.
      *
-     * **[ContextOrigin.OpenChecklist] is deliberately NOT biased here.** Before the screen-aware
-     * work the agent path applied no context bias at all: a hintless `add_item` landed in
-     * `projects.first()` and a hintless `clear_completed_items` raised the which-list picker. An
-     * open checklist is reachable in BOTH arms of the live nav_v2_arm A/B — the control arm's dock
-     * is opened from ChecklistDetailScreen — so biasing on it would move the frozen baseline's
-     * dispatch destinations and silently stop a destructive bulk clear from asking which list.
-     * The two v2-only tab surfaces below are new ground and carry no baseline to preserve.
+     * One exception for [ContextOrigin.OpenChecklist]: `clear_completed_items` stays untargeted,
+     * so a destructive bulk clear keeps asking which list. Every other call that names no list
+     * works with the open one.
      */
     private fun ToolCall.withTurnContext(context: ScreenContext?): ToolCall = when {
         context == null -> this
-        context.origin == ContextOrigin.OpenChecklist -> this
+        context.origin == ContextOrigin.OpenChecklist && this is ToolCall.ClearCompleted -> this
         else -> applyContextChecklist(this, context)
     }
 
@@ -3542,10 +3626,11 @@ class ChatSessionController(
     }
 
     /**
-     * Extracts the query term from a "find X" / "найди X" command.
+     * Extracts the query term from a "find X" / "найди X" command. Without the signs at the end: no task is called
+     * "milk?". The server serves the search on the same terms (`_FIND_END_SIGNS` in chat_intent_logic.py).
      */
     private fun extractQuery(text: String): String {
-        val lower = text.trim().lowercase()
+        val lower = text.trim().lowercase().trimEnd(' ', '?', '.', '!')
         val prefixesRu = listOf("найди ", "найти ", "поищи ")
         val prefixesEn = listOf("find ", "search for ", "look for ", "show me ")
         val prefixes = prefixesRu + prefixesEn
@@ -3554,7 +3639,7 @@ class ChatSessionController(
                 return lower.removePrefix(prefix).trim()
             }
         }
-        return text.trim()
+        return text.trim().trimEnd(' ', '?', '.', '!')
     }
 
     // ─── State helpers ────────────────────────────────────────────────────────
@@ -3663,6 +3748,17 @@ class ChatSessionController(
         activeTurn++
         trackResponseReceived(routedLayer = null, outcome = OUTCOME_STOPPED)
         _state.value = _state.value.copy(isProcessing = false)
+    }
+
+    /** The balance the server reported, into the stored wallet every other screen reads. A failed write does not end the turn. */
+    private suspend fun persistCreditBalance(balance: Int) {
+        try {
+            userDataRepository.update(userDataRepository.getUserData().copy(aiCredits = balance))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logger.error(TAG, "runAgentTurn: failed to persist credit balance — ${e.message}", e)
+        }
     }
 
     /**

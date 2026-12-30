@@ -110,4 +110,16 @@ class DeskWidgetSizesTest {
         assertEquals(listOf("late", "first"), open.tasks.map { it.item.text })
         assertEquals(1, open.overdue)
     }
+
+    @Test
+    fun thePictureInTheAppIsAsTallAsItsRows() {
+        for (scale in listOf(1f, 1.3f, 2f)) {
+            val rowDp = if (scale == 1f) deskTwoLineRowDp(scale, ROW_TITLE_LARGE_SP, ROW_META_LARGE_SP) else deskTwoLineRowDp(scale)
+            val height = deskTodayPictureDp(1, scale, maxDp = 180f)
+            assertEquals(DeskRowPlan(1, more = false, spare = 0), deskRowPlan(height - 16f - TODAY_HEAD_DP, 1, rowDp, 20f), "scale $scale")
+            assertEquals(DeskWidgetHeight.Short, deskWidgetHeight(height))
+        }
+        assertEquals(180f, deskTodayPictureDp(0, 1f, maxDp = 180f))
+        assertEquals(180f, deskTodayPictureDp(9, 1f, maxDp = 180f))
+    }
 }

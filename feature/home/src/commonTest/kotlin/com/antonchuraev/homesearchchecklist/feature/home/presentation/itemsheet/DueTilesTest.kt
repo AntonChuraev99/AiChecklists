@@ -19,11 +19,10 @@ class DueTilesTest {
     private fun ms(day: Int, hour: Int, minute: Int = 0) = at(day, hour, minute).toEpochMilliseconds()
 
     @Test
-    fun aTaskWithoutADateIsOfferedFourTimesAndNoneIsChosen() {
+    fun aTaskWithoutADateIsOfferedThreeDaysAndNoneIsChosen() {
         assertEquals(
             listOf(
                 DueTile(DueTileId.TODAY, ms(24, 11, 15), selected = false),
-                DueTile(DueTileId.TONIGHT, ms(24, 18), selected = false),
                 DueTile(DueTileId.TOMORROW, ms(25, 9), selected = false),
                 DueTile(DueTileId.PICK, null, selected = false),
             ),
@@ -31,10 +30,10 @@ class DueTilesTest {
         )
     }
 
-    /** At 17:30 "in an hour" is past the evening tile; at 18:00 the evening itself is gone; at 23:30 today is. */
+    /** At 23:30 "in an hour" is tomorrow, so today is not offered. */
     @Test
     fun aTimeAlreadyGoneIsNotOffered() {
-        assertEquals(listOf(DueTileId.TONIGHT, DueTileId.TOMORROW, DueTileId.PICK), ids(at(24, 17, 30)))
+        assertEquals(listOf(DueTileId.TODAY, DueTileId.TOMORROW, DueTileId.PICK), ids(at(24, 17, 30)))
         assertEquals(listOf(DueTileId.TODAY, DueTileId.TOMORROW, DueTileId.PICK), ids(at(24, 18)))
         assertEquals(listOf(DueTileId.TOMORROW, DueTileId.PICK), ids(at(24, 23, 30)))
     }
@@ -43,7 +42,7 @@ class DueTilesTest {
     fun theTasksOwnDateChoosesItsTileAndShowsItsTime() {
         val now = at(24, 10)
         assertEquals(DueTile(DueTileId.TODAY, ms(24, 17), true), chosen(ms(24, 17), now))
-        assertEquals(DueTile(DueTileId.TONIGHT, ms(24, 18), true), chosen(ms(24, 18), now))
+        assertEquals(DueTile(DueTileId.TODAY, ms(24, 18), true), chosen(ms(24, 18), now))
         assertEquals(DueTile(DueTileId.TODAY, ms(24, 20), true), chosen(ms(24, 20), now))
         assertEquals(DueTile(DueTileId.TOMORROW, ms(25, 14, 30), true), chosen(ms(25, 14, 30), now))
         assertEquals(DueTile(DueTileId.PICK, ms(29, 8), true), chosen(ms(29, 8), now))

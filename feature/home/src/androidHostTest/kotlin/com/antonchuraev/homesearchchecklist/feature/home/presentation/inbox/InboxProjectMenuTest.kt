@@ -6,6 +6,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Check
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistItem
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistNodeType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ChecklistViewMode
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.ReminderRepeatRule
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.EnsureInboxUseCase
@@ -70,6 +72,7 @@ class InboxProjectMenuTest {
     private val opened = mutableListOf<String>()
     private val alarmsOff = mutableListOf<Long>()
     private val messages = mutableListOf<String>()
+    private var undo: InboxIntent? = null
     private lateinit var scope: CoroutineScope
     private lateinit var vm: InboxViewModel
 
@@ -90,6 +93,9 @@ class InboxProjectMenuTest {
             navigator = object : FakeNavigator() {
                 override fun navigateToChecklistDetail(checklistId: Long, focusItemId: String?, clearBackStack: Boolean) {
                     opened += "project $checklistId"
+                }
+                override fun navigateToChecklistReminder(checklistId: Long) {
+                    opened += "reminder $checklistId"
                 }
                 override fun navigateToEditChecklist(checklistId: Long) {
                     opened += "edit $checklistId"
@@ -121,7 +127,7 @@ class InboxProjectMenuTest {
         )
         scope = CoroutineScope(main)
         scope.launch { vm.screenState.collect {} }
-        scope.launch { vm.sideEffect.collect { if (it is InboxSideEffect.ShowMessage) messages += it.text } }
+        scope.launch { vm.sideEffect.collect { if (it is InboxSideEffect.ShowMessage) { messages += it.text; undo = it.undo } } }
     }
 
     @After
@@ -172,6 +178,14 @@ class InboxProjectMenuTest {
         vm.sendIntent(InboxIntent.OnOpenCurrentChecklist)
         assertNull(content().projectMenu)
         assertEquals(listOf("edit $GARDEN", "share $GARDEN", "project $GARDEN"), opened)
+    }
+
+    @Test
+    fun remind_leavesForTheReminderOfTheProjectOfTheSheet() {
+        openOnGardenThenSwipe()
+        act(ProjectMenuAction.Remind)
+        assertNull(content().projectMenu)
+        assertEquals(listOf("reminder $GARDEN"), opened)
     }
 
     @Test
@@ -283,14 +297,47 @@ class InboxProjectMenuTest {
     @Test
     fun deleteCompleted_clearsTheTemplateAndTheFill_andSaysSo() {
         openOnGardenThenSwipe()
-        assertTrue(menuOfGarden().hasCompleted)
+        assertTrue(menuOfGarden().completedCount > 0)
         act(ProjectMenuAction.DeleteCompleted)
         assertEquals(listOf("Weed"), stored().items.map { it.text })
         assertEquals(listOf("Weed"), storedFill().items.map { it.text })
-        assertFalse(menuOfGarden().hasCompleted)
+        assertEquals(0, menuOfGarden().completedCount)
         assertNull(content().projectMenu)
         await("the message about the removed task") { messages.isNotEmpty() }
         assertTrue("Garden" in messages.single(), messages.single())
+    }
+
+    /** A task ticked for its day only comes back, so "Delete completed" neither counts nor offers it. */
+    @Test
+    fun theNumberAtDeleteCompleted_isWhatItWouldDelete() {
+        val daily = ReminderRepeatRule(type = RepeatType.DAILY)
+        fun tickSeries(only: Boolean) = fills.update { all ->
+            all.map { fill ->
+                if (fill.checklistId != GARDEN) return@map fill
+                fill.copy(
+                    items = fill.items.map {
+                        if (it.text == "Weed") it.withRepeatRule(daily, 9 * 60, 1_800_000_000_000L).withChecked(true, 1_799_000_000_000L)
+                        else it.withChecked(!only, null)
+                    },
+                )
+            }
+        }
+        tickSeries(only = false)
+        assertEquals(1, menuOfGarden().completedCount)
+        tickSeries(only = true)
+        assertEquals(0, menuOfGarden().completedCount)
+    }
+
+    @Test
+    fun undoOfDeleteCompleted_putsTheTasksBackWhereTheyStood() {
+        val template = stored()
+        val fill = storedFill()
+        openOnGardenThenSwipe()
+        act(ProjectMenuAction.DeleteCompleted)
+        await("the message with an undo") { undo != null }
+        vm.sendIntent(undo!!)
+        assertEquals(template.items, stored().items)
+        assertEquals(fill.items, storedFill().items)
     }
 
     // ── Fills ─────────────────────────────────────────────────────────────────

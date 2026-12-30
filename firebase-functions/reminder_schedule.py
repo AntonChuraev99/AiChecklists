@@ -36,6 +36,12 @@ At most once, never lost:
     not yet claimed is carried over. Only while its target is still remindable: an item that was
     checked, deleted or set to "no alarm" in that minute is finished, and is not carried.
 
+A checked item with a repeat is done for its day only (a port of ChecklistFillItem.nextRoundAt,
+ItemReminderState.kt): it is reminded about again from its first occurrence on a later local day
+than the one it was ticked on. The phone opens such an item without syncing it, so the doc may
+stay checked for many rounds: `checked` alone says nothing, `completedAt` says which day it means.
+It stays done when it was ticked before REPEAT_RETURNS_SINCE, or without a time.
+
 Recurrence — a port of ReminderRepeatRule.computeNextOccurrence (feature/checklist commonMain,
 ReminderRepeatRule.kt:62-116, findNextWeekday :214). Intended divergences, each pinned by a test:
   1. Wall-clock occurrences in the user's zone: every step moves the LOCAL date and localises it
@@ -60,13 +66,17 @@ RecoverRecurringRemindersUseCase does the same).
 import calendar
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 GRACE = timedelta(minutes=5)
 STALE_AFTER = timedelta(hours=6)
 TOMBSTONE_KEEP = timedelta(days=7)
+# Ticks of repeats from this moment on come back, however long ago they were made. Older ones, and those
+# without a time, stay done: they were made when a tick was for good, and must not ring all at once. The
+# date does not move on purpose. The same moment: REPEAT_RETURNS_SINCE in ItemReminderState.kt (app, web).
+REPEAT_RETURNS_SINCE = datetime(2026, 12, 26, tzinfo=timezone.utc)
 
 SLOT_MAIN = "main"
 SLOT_SNOOZE = "snooze"
@@ -91,6 +101,7 @@ _MS = timedelta(milliseconds=1)
 _GRACE_MS = GRACE // _MS
 _STALE_MS = STALE_AFTER // _MS
 _KEEP_MS = TOMBSTONE_KEEP // _MS
+_REPEAT_RETURNS_SINCE_MS = (REPEAT_RETURNS_SINCE - _EPOCH) // _MS
 _DAY = timedelta(days=1)
 
 # Fields that change on every checklist write without changing what the entry does; a recompute
@@ -420,6 +431,31 @@ def _eligible(item: dict) -> bool:
     return item.get("checked") is not True and item.get("alarmEnabled") is not False
 
 
+def _next_round(target: Target, completed_ms: int | None, zone) -> Target | None:
+    """The target of a CHECKED item: its repeat from the first occurrence on a later local day than
+    the tick, None when it stays done: no repeat, the series is over, or it was ticked before
+    REPEAT_RETURNS_SINCE or without a time (an older app)."""
+    if target.rule is None or completed_ms is None or completed_ms < _REPEAT_RETURNS_SINCE_MS:
+        return None
+    ticked = _local(completed_ms, zone).date()
+    try:
+        day_end = _localize_ms(ticked + _DAY, 0, zone) - 1
+    except OverflowError:
+        return None
+    tod = _valid_minutes(target.tod_raw)
+    if tod is None:
+        tod = _anchor_minutes(target.anchor_ms, zone)
+    found = first_occurrence_after(target.rule, tod, target.anchor_ms, zone, day_end)
+    if found is None:
+        return None
+    next_ms, index = found
+    # However many occurrences were missed, they count as one fire (as on the phone).
+    count = target.count + (1 if index else 0)
+    if index and target.rule.end == END_AFTER and count >= target.rule.max_count:
+        return None
+    return replace(target, oneshot_ms=None, anchor_ms=next_ms, count=count)
+
+
 def carry_eligible_item_ids(doc: dict) -> set:
     """Default-fill item ids whose due-but-unclaimed occurrence may still be carried: the item
     is there, not checked, alarm on. Its reminder may be gone — the phone clears it on firing."""
@@ -427,11 +463,11 @@ def carry_eligible_item_ids(doc: dict) -> set:
             if isinstance(item.get("id"), str) and item["id"] and _eligible(item)}
 
 
-def extract_targets(doc: dict) -> tuple[dict, list]:
+def extract_targets(doc: dict, zone) -> tuple[dict, list]:
     """{item_id or None: Target} for every reminder the doc asks for, plus warnings.
 
-    Item-level: default-fill items with an id, not checked and with alarmEnabled != false
-    (false = "a date, no alarm" — never notify; absent = true).
+    Item-level: default-fill items with an id and with alarmEnabled != false (false = "a date, no
+    alarm" — never notify; absent = true), not checked or coming back on a later day of `zone`.
     """
     warnings = []
     targets = {}
@@ -442,10 +478,12 @@ def extract_targets(doc: dict) -> tuple[dict, list]:
         item_id = item.get("id")
         if not isinstance(item_id, str) or not item_id or item_id in targets:
             continue
-        if not _eligible(item):
+        if item.get("alarmEnabled") is False:
             continue
         text = item.get("text") if isinstance(item.get("text"), str) else ""
         target = _target(item, item_id, text[:MAX_ITEM_TEXT], warnings, "item")
+        if target is not None and item.get("checked") is True:
+            target = _next_round(target, ms_value(item.get("completedAt")), zone)
         if target is None:
             continue
         if len(targets) >= MAX_TARGETS:
@@ -576,7 +614,7 @@ def build_entries(doc: dict, *, google_uid: str, owner_uid: str, cloud_id: str, 
     if zone is None:
         raise ValueError("build_entries needs a valid zone")
     now_ms = to_ms(now)
-    targets, warnings = extract_targets(doc)
+    targets, warnings = extract_targets(doc, zone)
     name = doc.get("name") if isinstance(doc.get("name"), str) else ""
     base = {
         "google_uid": google_uid,
