@@ -14,6 +14,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** What [ItemCheckWriter.setChecked] did. */
 enum class ItemCheckOutcome {
@@ -40,6 +42,9 @@ enum class ItemCheckOutcome {
  * - `item_checked` / `item_unchecked` and `fill_completed` carry the Inbox's param shapes, plus an
  *   optional `surface` (FEATURE_SPEC §12) so the desk stays in the same series.
  *
+ * A write reads the whole fill and puts it back whole, so the writes of every host go one after another, in
+ * the order of the taps: two at once would each keep only their own tick.
+ *
  * Throws on a missing checklist / fill / item or a failed write: the caller logs and tells the user.
  *
  * @param clock injectable for tests; production passes the wall clock.
@@ -56,6 +61,7 @@ class ItemCheckWriter(
      * @param fillId the fill holding the item; `null` = the list's default fill (the Inbox).
      * @param source `AnalyticsParams.SOURCE` of the emitted events.
      * @param surface `surface` param of the emitted events, or null to omit it (the Inbox).
+     * @param atMillis the moment of the tap; null = when the write begins.
      */
     suspend fun setChecked(
         checklistId: Long,
@@ -64,6 +70,19 @@ class ItemCheckWriter(
         checked: Boolean,
         source: String,
         surface: String? = null,
+        atMillis: Long? = null,
+    ): ItemCheckOutcome = writes.withLock {
+        write(checklistId, fillId, itemId, checked, source, surface, atMillis ?: clock())
+    }
+
+    private suspend fun write(
+        checklistId: Long,
+        fillId: Long?,
+        itemId: String,
+        checked: Boolean,
+        source: String,
+        surface: String?,
+        now: Long,
     ): ItemCheckOutcome {
         val checklist = repository.getChecklistById(checklistId)
             ?: error("Checklist $checklistId not found")
@@ -76,7 +95,6 @@ class ItemCheckWriter(
             ?: error("Item $itemId not found in fill ${fill.id}")
         if (target.checked == checked) return ItemCheckOutcome.Unchanged
 
-        val now = clock()
         // A repeating task is done for its day only: deleting it would take its next days away too.
         if (checked && checklist.autoDeleteCompleted && fill.isDefault && !target.returnsAfterTick(now)) {
             reminderScheduler.cancelItemAlarms(checklistId, fill.id, target)
@@ -155,5 +173,8 @@ class ItemCheckWriter(
 
     private companion object {
         const val TAG = "ItemCheckWriter"
+
+        /** Shared by the hosts, each of which has its own writer: the list, the desk, "My day", a notification. */
+        val writes = Mutex()
     }
 }

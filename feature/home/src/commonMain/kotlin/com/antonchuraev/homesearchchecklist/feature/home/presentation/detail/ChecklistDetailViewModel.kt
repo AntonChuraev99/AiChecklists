@@ -1083,6 +1083,16 @@ class ChecklistDetailViewModel(
         }
 
         val updatedFill = state.defaultFill.copy(items = updatedItems)
+        // On screen before the write: the next tick builds on it, and the row does not wait for the database.
+        updateContentState {
+            val snapshot = buildFolderState(it.checklist, updatedFill)
+            it.copy(
+                defaultFill = updatedFill,
+                folders = snapshot.folders,
+                visibleFillItemIds = snapshot.visibleFillItemIds,
+                levelNodes = snapshot.levelNodes,
+            )
+        }
 
         val eventName = if (checked) AnalyticsEvents.Item.CHECKED else AnalyticsEvents.Item.UNCHECKED
         val totalItems = updatedItems.size

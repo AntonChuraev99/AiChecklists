@@ -18,8 +18,11 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -149,6 +152,26 @@ class ItemCheckWriterTest {
         assertEquals(NOW, repo.fills.getValue(11).items.single().completedAt)
     }
 
+    /** The list and the desk each have a writer of their own. */
+    @Test
+    fun twoTicksAtOnce_fromTwoHosts_areBothKept() = runTest {
+        val milk = ChecklistFillItem(text = "milk", checked = false)
+        val bread = ChecklistFillItem(text = "bread", checked = false)
+        repo.seed(Checklist(id = 1, name = "L", items = emptyList()), fill(10, isDefault = true, milk, bread))
+        val gate = CompletableDeferred<Unit>()
+        repo.gate = gate
+        val desk = ItemCheckWriter(repo, scheduler, analytics, NoLog, clock = { NOW })
+
+        launch { writer.setChecked(1, null, milk.id, checked = true, source = "inbox_tab") }
+        launch { desk.setChecked(1, 10, bread.id, checked = true, source = "desk") }
+        runCurrent()
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(listOf(true, true), repo.fills.getValue(10).items.map { it.checked })
+        assertEquals(listOf("50", "100"), analytics.events.mapNotNull { it.second[AnalyticsParams.PROGRESS] })
+    }
+
     @Test
     fun missingItem_throws_soTheCallerTellsTheUser() = runTest {
         repo.seed(Checklist(id = 1, name = "L", items = emptyList()), fill(10, isDefault = true))
@@ -196,6 +219,9 @@ class ItemCheckWriterTest {
         val fills = mutableMapOf<Long, ChecklistFill>()
         var writes = 0
 
+        /** Every write waits for it. */
+        var gate: CompletableDeferred<Unit>? = null
+
         fun seed(c: Checklist, f: ChecklistFill) {
             checklist = c
             fills[f.id] = f
@@ -233,7 +259,7 @@ class ItemCheckWriterTest {
         override suspend fun getFillById(id: Long): ChecklistFill? = fills[id]
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = fills.size
         override suspend fun addFill(fill: ChecklistFill): Long = 0L
-        override suspend fun updateFill(fill: ChecklistFill) { writes++; fills[fill.id] = fill }
+        override suspend fun updateFill(fill: ChecklistFill) { gate?.await(); writes++; fills[fill.id] = fill }
         override suspend fun deleteFill(fill: ChecklistFill) {}
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
         override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> = flowOf(emptyList())

@@ -38,7 +38,6 @@ import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissi
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionResult
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayPrefsRepository
-import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.calendar.CalendarEventLauncher
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Checklist
@@ -110,7 +109,6 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.notificati
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.decideTelegramPromo
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.promoAnalyticsState
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.notifications.telegramPromoBookkeeping
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Job
@@ -125,7 +123,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -138,10 +136,13 @@ import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getPluralString
 import org.jetbrains.compose.resources.getString
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Clock
 import kotlin.time.Instant
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetAction
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.withDefaultFills
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetHostConfig
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetRow
@@ -214,13 +215,22 @@ class InboxViewModel(
     val captureQuestion: CaptureQuestionHolder? = null,
     private val exactAlarmAsk: ExactAlarmAsk? = null,
     private val fullScreenAsk: FullScreenAsk? = null,
+    /** Where the pages are built from the database's rows; empty (tests) = in place. */
+    private val computeContext: CoroutineContext = EmptyCoroutineContext,
 ) : AppViewModel<InboxScreenState, InboxIntent, InboxSideEffect>() {
 
     /**
      * null = no pager yet: either still loading OR the system Inbox row does not exist (see
      * [observePages]). A non-null value ALWAYS starts with the Inbox page, so it is never empty.
+     *
+     * [storedPages] with [pendingTicks] drawn over them; filled only by [showPages].
      */
     private val _pages = MutableStateFlow<List<InboxPage>?>(null)
+
+    /** What the database showed last. */
+    private var storedPages: List<InboxPage>? = null
+    private val pendingTicks = PendingTicks()
+    private val displayed = DisplayedPages()
     private val _selectedPage = MutableStateFlow(0)
     private val _draft = MutableStateFlow(TaskDraft())
 
@@ -470,8 +480,8 @@ class InboxViewModel(
                 hintsRepository.telegramPromoRetired,
                 telegramPromoPrefs.counters,
                 combine(_pages, _selectedPage, displayState) { pages, selected, display ->
-                    val inbox = pages?.firstOrNull()?.takeIf { it.isInbox }
-                    Triple(inbox?.applyDisplayOptions(display.options), selected, inbox != null)
+                    val inbox = pages?.let { displayed.of(it, display.options) }?.firstOrNull()?.takeIf { it.isInbox }
+                    inbox to selected
                 },
                 combine(
                     notificationsBannerFlow,
@@ -482,7 +492,7 @@ class InboxViewModel(
                 ) { banner, dismissed, now, onScreen, offers ->
                     PromoUiInputs(banner != null, dismissed, now, onScreen, offers)
                 },
-            ) { link, retired, counters, (inbox, selected, _), (notificationsVisible, dismissed, now, onScreen, offers) ->
+            ) { link, retired, counters, (inbox, selected), (notificationsVisible, dismissed, now, onScreen, offers) ->
                 val today = epochDayAt(now)
                 val decision = if (inbox == null) {
                     TelegramPromoDecision.Hide // Loading / no Inbox row: the banner has no slot
@@ -643,7 +653,7 @@ class InboxViewModel(
         // grouping only changes where a row is drawn, and the section a row falls into depends on a
         // clock the screen holds steady while the user scrolls (see `rememberSettledNow`).
         combine(_pages, displayState, _loadError, _now) { pages, display, error, now ->
-            ListState(pages?.map { it.applyDisplayOptions(display.options) }, display, error, now)
+            ListState(pages?.let { displayed.of(it, display.options) }, display, error, now)
         },
         _selectedPage,
         // The staged task and the surfaces its due rail has open, paired for the same reason as the
@@ -685,7 +695,7 @@ class InboxViewModel(
                 due = due,
                 sheetForTaskId = itemSheet.taskId,
                 moveNewProjectName = itemSheet.newProjectName,
-                moveTargets = pages.filter { !it.isInbox && it.checklistId != current?.checklistId },
+                moveTargets = displayed.moveTargets(pages, current?.checklistId),
                 itemSheet = itemSheet.toUi(
                     // Across ALL pages: a sync can shift the pager under an open sheet.
                     item = itemSheet.taskId?.let { id -> pages.firstNotNullOfOrNull { page -> page.tasks.firstOrNull { it.fillItemId == id } } }?.item,
@@ -815,11 +825,8 @@ class InboxViewModel(
         }
     }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observePages() {
-        // Explicit nullable element type so both flatMapLatest branches coerce to it: null = "no
-        // Inbox row", a list = the pager's pages with the Inbox at index 0.
-        val pagesFlow: Flow<List<InboxPage>?> = combine(
+        val lists: Flow<List<Checklist>> = combine(
             repository.observeInbox(),
             repository.projects,
         ) { inbox, projects ->
@@ -829,23 +836,20 @@ class InboxViewModel(
             // Inbox (tab label, quick-add target, the source="inbox" analytics param, the
             // move-target filter), so a capture the user believes lands in the Inbox would silently
             // land in their first project. No Inbox row → no Content at all.
-            inbox?.let { listOf(it) + projects }
-        }.flatMapLatest { lists ->
-            if (lists == null) {
-                flowOf<List<InboxPage>?>(null)
-            } else {
-                // Same shape as MainScreenViewModel.checklistsWithProgress: one child flow per
-                // checklist so a single fill edit re-emits only its own page. `lists` always holds
-                // at least the Inbox, so combine() always has a source (an empty combine never
-                // emits at all).
-                combine(
-                    lists.map { checklist ->
-                        repository.getDefaultFillByChecklistId(checklist.id)
-                            .map { fill -> checklist.toPage(fill) }
-                    }
-                ) { pages -> pages.toList() }
-            }
+            inbox?.let { listOf(it) + projects }.orEmpty()
         }
+
+        // Used by one emission at a time.
+        var previous: List<InboxPage>? = null
+        // null = "no Inbox row", a list = the pager's pages with the Inbox at index 0.
+        val pagesFlow: Flow<List<InboxPage>?> = lists
+            .withDefaultFills(repository)
+            .map { (all, fills) ->
+                val pages = if (all.isEmpty()) null else all.map { it.toPage(fills[it.id]) }.reusing(previous)
+                previous = pages
+                pages
+            }
+            .flowOn(computeContext)
 
         pagesJob?.cancel()
         pagesJob = viewModelScope.launch {
@@ -859,9 +863,9 @@ class InboxViewModel(
                 emitMessage(Res.string.main_error_description)
                 setLoadError(Res.string.main_error_description)
             }.collect { pages ->
-                val hadTimedTask = _pages.value.orEmpty().hasTimedTask()
-                _pages.value = pages
-                if (pages.orEmpty().hasTimedTask() != hadTimedTask) launch { notificationsBanner?.refresh() }
+                storedPages = pages
+                pendingTicks.onStored(pages)
+                showPages()
                 // Any successful emission clears the error, whoever fixed it. Without this a failed
                 // ensureInbox followed by the row arriving from a sync on another device would pin
                 // the tab on Error over a problem that no longer exists.
@@ -875,6 +879,14 @@ class InboxViewModel(
                 }
             }
         }
+    }
+
+    /** Puts [storedPages] on screen with the ticks the database does not show yet. */
+    private fun showPages() {
+        val hadTimedTask = _pages.value.orEmpty().hasTimedTask()
+        val pages = storedPages?.let { pendingTicks.over(it).reusing(_pages.value) }
+        _pages.value = pages
+        if (pages.orEmpty().hasTimedTask() != hadTimedTask) viewModelScope.launch { notificationsBanner?.refresh() }
     }
 
     override fun onIntent(intent: InboxIntent) {
@@ -1105,27 +1117,6 @@ class InboxViewModel(
         }
     }
 
-    /**
-     * Projects one page through the display options: hide completed, then reorder.
-     *
-     * A projection only — nothing here writes back. [InboxSort.MANUAL] returns the list untouched
-     * BECAUSE that is already the stored template order; re-sorting by anything else and persisting
-     * it would rewrite the order the detail screen, the widget and MCP all read.
-     *
-     * `sortedBy`/`sortedByDescending` are stable in Kotlin, so ties inside NAME and PRIORITY keep
-     * manual order rather than shuffling between emissions.
-     */
-    private fun InboxPage.applyDisplayOptions(options: InboxDisplayOptions): InboxPage {
-        val visible = if (options.showCompleted) tasks else tasks.filterNot { it.checked }
-        val ordered = when (options.sort) {
-            InboxSort.MANUAL -> visible
-            // Case-insensitive: an A/a split reads as a broken sort, not as a rule.
-            InboxSort.NAME -> visible.sortedBy { it.text.lowercase() }
-            InboxSort.PRIORITY -> visible.sortedByDescending { it.priority }
-        }
-        return copy(tasks = ordered)
-    }
-
     /** The page the pager is settled on, clamped exactly as [screenState] clamps it. */
     private fun currentPage(): InboxPage? {
         val pages = _pages.value ?: return null
@@ -1180,6 +1171,7 @@ class InboxViewModel(
      */
     private fun retryLoad() {
         _loadError.value = null
+        storedPages = null
         _pages.value = null
         bootstrap()
     }
@@ -1358,6 +1350,8 @@ class InboxViewModel(
      *
      * The write itself is [ItemCheckWriter] — shared with the Home desk so the two v2 check surfaces
      * cannot drift (FEATURE_SPEC §11.2 "the same write as Inbox").
+     *
+     * The tick is on screen at once ([pendingTicks]); a failed write takes it back.
      */
     private fun setTaskChecked(taskId: String, checked: Boolean, source: String) {
         val page = _pages.value?.pageOf(taskId)
@@ -1367,6 +1361,10 @@ class InboxViewModel(
             return
         }
 
+        val now = currentTimeMillis()
+        val token = pendingTicks.add(taskId, checked, now)
+        showPages()
+
         viewModelScope.launch {
             runCatching {
                 checkWriter.setChecked(
@@ -1375,12 +1373,19 @@ class InboxViewModel(
                     itemId = taskId,
                     checked = checked,
                     source = source,
+                    atMillis = now,
                 )
+            }.onSuccess {
+                pendingTicks.written(taskId, token, storedPages)
+                showPages()
+                // The database may never show this very value: another device can overwrite it at once.
+                delay(TICK_SETTLE_MILLIS)
+                if (pendingTicks.forget(taskId, token)) showPages()
             }.onFailure { e ->
                 if (e is CancellationException) throw e
                 logger.error(TAG, "check toggle failed for task $taskId: ${e.message}", e)
-                // The checkbox springs back on its own (the flow re-emits the stored value), which
-                // reads as "my tap did nothing" — the write failure needs to say so out loud.
+                // The checkbox goes back to the stored value, which reads as "my tap did nothing": say so out loud.
+                if (pendingTicks.forget(taskId, token)) showPages()
                 emitMessage(Res.string.inbox_task_update_failed)
             }
         }
@@ -1821,6 +1826,9 @@ class InboxViewModel(
          * sitting under "Today" after its time has visibly gone.
          */
         const val CLOCK_TICK_MILLIS = 60_000L
+
+        /** How long a written tick may stay drawn over what the database shows. */
+        const val TICK_SETTLE_MILLIS = 5_000L
 
         /** How long a swipe hides the plan-your-day invitation. 24 hours. */
         const val PLAN_NUDGE_SNOOZE_MILLIS = 24L * 60L * 60L * 1000L

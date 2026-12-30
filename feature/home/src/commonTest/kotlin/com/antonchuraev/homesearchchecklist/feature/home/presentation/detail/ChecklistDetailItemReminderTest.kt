@@ -779,6 +779,18 @@ class ChecklistDetailItemReminderTest {
     }
 
     @Test
+    fun twoTicksBeforeTheDatabaseAnswers_areBothKept() = runTest {
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithOneShotReminder.id, true))
+
+        val done = setOf(itemNoReminder.id, itemWithOneShotReminder.id)
+        assertEquals(done, contentState(vm).defaultFill!!.items.filter { it.checked }.map { it.id }.toSet())
+        assertEquals(done, repository.lastUpdatedFill!!.items.filter { it.checked }.map { it.id }.toSet())
+    }
+
+    @Test
     fun onItemCheckedChange_withoutReminder_doesNotCancelAnything() = runTest {
         val vm = createViewModel()
 

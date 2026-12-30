@@ -103,6 +103,7 @@ val homeFeatureModule = module {
             captureQuestion = get(),
             exactAlarmAsk = get(),
             fullScreenAsk = get(),
+            computeContext = Dispatchers.Default,
         )
     }
     // One per process: onboarding raises the question before Home exists, and the list, the desk and the capture dock

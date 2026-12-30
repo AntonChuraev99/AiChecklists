@@ -42,10 +42,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -75,6 +77,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetUi
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.withDefaultFills
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 
 /**
@@ -261,17 +264,8 @@ class DeskViewModel(
         }
     }
 
-    private val listsFlow: Flow<List<DeskListData>> =checklistRepository.checklists.flatMapLatest { lists ->
-        if (lists.isEmpty()) {
-            flowOf(emptyList())
-        } else {
-            combine(
-                lists.map { checklist ->
-                    checklistRepository.getDefaultFillByChecklistId(checklist.id).map { DeskListData(checklist, it) }
-                },
-            ) { it.toList() }
-        }
-    }
+    private val listsFlow: Flow<List<DeskListData>> = checklistRepository.checklists.withDefaultFills(checklistRepository)
+        .map { (lists, fills) -> lists.map { DeskListData(it, fills[it.id]) } }
 
     /** `null` = the read failed (logged) → Error + Retry; a retry re-subscribes everything. */
     private val dataFlow: Flow<Data?> = _retry.flatMapLatest {
@@ -315,8 +309,29 @@ class DeskViewModel(
      */
     private var lastData: Data? = null
 
+    /**
+     * The Home tab keeps the desk built beside the list, so it hears of every write there. While nobody sees it, the
+     * new data waits: a tick writes twice, and neither must cost a frame of the list's own answer to the tap. Opening
+     * the desk ends the wait. The first data is never held.
+     */
+    private fun Flow<Data?>.heldWhileHidden(): Flow<Data?> = if (!deps.waitsForVisit) this else transformLatest { data ->
+        if (lastData != null && !onScreen.value) withTimeoutOrNull(HIDDEN_DATA_DELAY_MILLIS) { onScreen.first { it } }
+        emit(data)
+    }
+
+    private var viewInput: DeskViewInput? = null
+
+    /** The view of [input], counted again only when the input changed: a sheet, a snackbar or a typed word is not part of it. */
+    private fun viewOf(input: DeskViewInput): DeskView {
+        latestView?.takeIf { input == viewInput }?.let { return it }
+        return buildDeskView(input).also {
+            latestView = it
+            viewInput = input
+        }
+    }
+
     override val screenState: StateFlow<DeskScreenState> = combine(
-        dataFlow.onEach { if (it != null) lastData = it }.onStart { emit(lastData ?: LOADING) },
+        dataFlow.heldWhileHidden().onEach { if (it != null) lastData = it }.onStart { emit(lastData ?: LOADING) },
         _now,
         _density,
         combine(_ui, itemSheetUiFlow, aiStateFlow) { ui, sheetUi, studio -> Triple(ui, sheetUi, studio) },
@@ -344,8 +359,7 @@ class DeskViewModel(
                     editing = ui.editMode != null,
                     aiCompleted = data.aiCompleted,
                 )
-                val view = buildDeskView(input)
-                latestView = view
+                val view = viewOf(input)
                 val sheetList = sheetUi.first?.let { t -> data.lists.firstOrNull { it.checklist.id == t.checklistId }?.checklist }
                 DeskScreenState.Content(
                     todayEpochDay = view.todayEpochDay,
@@ -1451,6 +1465,9 @@ class DeskViewModel(
     private companion object {
         const val TAG = "Desk"
         const val MINUTE_MILLIS = 60_000L
+
+        /** How long new data waits while the desk is built but not on screen. */
+        const val HIDDEN_DATA_DELAY_MILLIS = 400L
         const val ANALYTICS_SOURCE_DESK = "desk"
         const val KEY_EDIT_ENTRY = "desk_edit_entry"
         const val KEY_EDIT_SELECTED = "desk_edit_selected"

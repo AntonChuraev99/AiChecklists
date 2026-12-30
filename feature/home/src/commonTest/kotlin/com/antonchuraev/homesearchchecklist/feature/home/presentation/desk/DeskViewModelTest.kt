@@ -43,7 +43,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -787,6 +790,44 @@ class DeskViewModelTest {
         }
     }
 
+    // ── Beside the list, not on screen ───────────────────────────────────────
+
+    @Test
+    fun aWriteThatOnlyTouchesTheList_subscribesToNoFillAgain() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)))
+        h.repo.seed(inboxWith(ChecklistFillItem(text = "a", checked = false)))
+        advanceUntilIdle()
+        val before = h.repo.fillSubscriptions
+
+        h.repo.updateChecklistTemplate(h.repo.getChecklistById(INBOX_ID)!!.copy(updatedAt = 5L))
+        advanceUntilIdle()
+
+        assertEquals(before, h.repo.fillSubscriptions)
+    }
+
+    @Test
+    fun aHiddenDesk_takesNewDataALittleLater_orAtOnceWhenItIsOpened() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), waitsForVisit = true)
+        h.repo.seed(inboxWith(ChecklistFillItem(text = "a", checked = false).withReminderAt(NOW + 1)))
+        advanceUntilIdle()
+        val states = h.collectStates(this)
+        fun tile() = states.last().let { it as DeskScreenState.Content }.tiles
+        suspend fun write(text: String) = inboxWith(ChecklistFillItem(text = text, checked = false).withReminderAt(NOW + 1)).let { h.repo.updateFill(it.second) }
+        val shown = tile()
+
+        write("b")
+        write("c")
+        runCurrent()
+        assertEquals(shown, tile(), "not in the frame of the tap on the list")
+        advanceTimeBy(1_000)
+        assertTrue("c" in tile().toString())
+
+        write("d")
+        runCurrent()
+        assertFalse("text=d" in tile().toString())
+        onScreen(h) { assertTrue("text=d" in tile().toString(), "an opened desk is up to date") }
+    }
+
     private fun aiDeps(api: DeskAiWidgetApi, available: Boolean) = DeskAiDeps(
         api, DeskAiStudioControllerTest.FakeStore(), DeskAiStudioControllerTest.FakeWallet(), language = { "en" }, available = available,
     )
@@ -836,6 +877,7 @@ class DeskViewModelTest {
         completed: Flow<List<CompletedFillItem>> = flowOf(emptyList()),
         ai: DeskAiDeps? = null,
         prefs: DeskPrefsRepository = FakeDeskPrefs(),
+        waitsForVisit: Boolean = false,
     ): Harness {
         val dao = FakeDeskDao()
         if (tiles.isNotEmpty()) dao.insertTiles(tiles)
@@ -869,6 +911,7 @@ class DeskViewModelTest {
                 savedState = savedState,
                 landing = landing,
                 ai = ai,
+                waitsForVisit = waitsForVisit,
             ),
             resolveInboxTitle = { "Inbox" },
         )
@@ -1031,6 +1074,9 @@ class DeskViewModelTest {
         private val fillsFlow = MutableStateFlow<Map<Long, ChecklistFill>>(emptyMap())
         val fills: Map<Long, ChecklistFill> get() = fillsFlow.value
 
+        /** Observers only: a one-shot read leaves at its first value. */
+        var fillSubscriptions = 0
+
         fun seed(pair: Pair<Checklist, ChecklistFill>) {
             lists.value = lists.value.filterNot { it.id == pair.first.id } + pair.first
             fillsFlow.value = fillsFlow.value + (pair.second.id to pair.second)
@@ -1067,7 +1113,12 @@ class DeskViewModelTest {
         override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> =
             fillsFlow.map { m -> m.values.filter { it.checklistId == checklistId } }
         override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> =
-            fillsFlow.map { m -> m.values.firstOrNull { it.checklistId == checklistId && it.isDefault } }
+            flow {
+                val first = fillsFlow.first()
+                emit(first)
+                fillSubscriptions++
+                emitAll(fillsFlow)
+            }.distinctUntilChanged().map { m -> m.values.firstOrNull { it.checklistId == checklistId && it.isDefault } }
         override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
         override suspend fun getFillById(id: Long): ChecklistFill? = fills[id]
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 1

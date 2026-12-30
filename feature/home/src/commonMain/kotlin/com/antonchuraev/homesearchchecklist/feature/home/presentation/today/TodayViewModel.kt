@@ -36,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.tit
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionHolder
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.withDefaultFills
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.usecase.GetUserLimitsUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.DraftDueController
@@ -834,20 +835,10 @@ class TodayViewModel(
             }
         }
 
-    @OptIn(ExperimentalCoroutinesApi::class)
     private fun observeUndated(): Flow<List<UndatedTask>> =
         combine(repository.observeInbox(), repository.projects) { inbox, projects ->
             listOfNotNull(inbox) + projects
-        }.flatMapLatest { lists ->
-            // An empty combine never emits.
-            if (lists.isEmpty()) {
-                flowOf(emptyList())
-            } else {
-                combine(
-                    lists.map { list -> repository.getDefaultFillByChecklistId(list.id).map { fill -> list to fill } },
-                ) { undatedTasks(it.toList()) }
-            }
-        }
+        }.withDefaultFills(repository).map { (lists, fills) -> undatedTasks(lists.map { it to fills[it.id] }) }
 
     // ─── Capture day ─────────────────────────────────────────────────────────
 
