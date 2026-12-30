@@ -1,6 +1,6 @@
 # Night polish: a lighter, friendlier Gisti
 
-**Статус:** In Progress
+**Статус:** Done
 
 ## Task
 
@@ -320,6 +320,7 @@ If three rounds in a row repeat the same finding, the idea of the screen is wron
 - **Dec 30, the release build on a phone.** All sections, the chat, the desk, a project and a launcher widget (add, tick, open the app) work, no crashes. Frames were smooth on most screens, but there is no measurement from before the changes to compare with. The baseline profile is still the one of November 4.
 - **Found there and fixed** (`733e1de0`): an unticked task stayed struck through until its screen was left. `textDecoration = null` means "not set", so the reused text paint kept the line; every such row now passes `TextDecoration.None`.
 - **Written down, not fixed:** a list whose deletion failed in the cloud comes back ([backlog](../backlog/2026-12-30-failed-cloud-delete-brings-list-back.md)); a tick on a widget waits for the next edit to sync ([backlog](../backlog/2026-12-30-widget-tick-waits-for-the-next-edit-to-sync.md)).
+- **Released on 2026-12-30:** merged as #109, the fix above as #110; 1.29.0 (98) went to Google Play as a staged rollout, 1.28.0 stays for the rest. Still open: watch Crashlytics, raise the rollout with the owner's yes.
 
 ## Machine
 

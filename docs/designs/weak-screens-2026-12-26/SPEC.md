@@ -2,7 +2,7 @@
 
 Date: 2026-12-26. Status: design ready, nothing is in the code yet. Not seen by the owner.
 Based on the [audit](../lighter-screens-2026-12-25/AUDIT-REST.md) and the principles of
-[lighter screens](../lighter-screens-2026-12-25/SPEC.md). Progress: [night polish](../../active/night-polish-2026-12-26.md).
+[lighter screens](../lighter-screens-2026-12-25/SPEC.md). Progress: [night polish](../../archive/night-polish-2026-12-26.md).
 
 Android, Compose Multiplatform. The surface is a working tool, so familiar patterns win over novelty.
 Out of scope: Premium, the paywall, subscription status, onboarding, the React web app.
