@@ -435,7 +435,7 @@ private fun ReviewItemRow(
                 text = row.title,
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (row.included) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                textDecoration = if (row.included) null else TextDecoration.LineThrough,
+                textDecoration = if (row.included) TextDecoration.None else TextDecoration.LineThrough,
             )
             if (row.alreadyThere && projectName != null) {
                 Text(

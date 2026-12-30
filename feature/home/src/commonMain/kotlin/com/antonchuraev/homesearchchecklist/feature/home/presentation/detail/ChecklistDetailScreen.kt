@@ -3066,7 +3066,7 @@ internal fun ChecklistItemCard(
                         val itemText = rememberLinkifiedText(raw = item.text, linkColor = MaterialTheme.colorScheme.primary)
                         val itemColor =
                             if (item.checked) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-                        val itemDecoration = if (item.checked) TextDecoration.LineThrough else null
+                        val itemDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None
                         if (grouped && item.priority > 0) {
                             // Read-only star right after the last word (no clickable — rule ui-card-patterns).
                             WordCutText(

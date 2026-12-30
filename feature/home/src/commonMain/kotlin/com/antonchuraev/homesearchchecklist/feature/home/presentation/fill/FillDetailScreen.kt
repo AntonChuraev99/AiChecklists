@@ -355,7 +355,7 @@ private fun FillItemCard(
                         } else {
                             MaterialTheme.colorScheme.onSurface
                         },
-                        textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                        textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None,
                         modifier = Modifier.weight(1f)
                     )
                 }
