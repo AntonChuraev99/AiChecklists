@@ -230,6 +230,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.DueLabel
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.displayName
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.dueLabelSpec
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.label
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
+import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.PendingRepeatConfig
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderDateTimePicker
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheet
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderSheetCallbacks
@@ -4187,7 +4189,7 @@ private fun DetailCaptureDock(
     sheetOpen: Boolean,
     voice: CaptureVoice?,
 ) {
-    val onAdd = { if (state.pendingItemInput.isNotBlank()) onIntent(ChecklistDetailIntent.OnAddItemWithParse) }
+    val onAdd = { if (state.pendingItemInput.isNotBlank()) onIntent(ChecklistDetailIntent.OnAddItemFromPlate) }
     // A typed val, not `if` inline in the argument: a lambda produced by an expression branch is
     // not reliably typed @Composable, and KSP fails on it ("No fir element for KtParameter").
     val attachmentsSlot: (@Composable () -> Unit)? =
@@ -4214,7 +4216,7 @@ private fun DetailCaptureDock(
         // so a stale or shifted parse never tints the wrong words.
         highlightRange = TaskDraft(
             text = state.pendingItemInput,
-            parsedToken = state.parsedToken,
+            parsedToken = state.actingToken(),
         ).smartAddHighlightRange(),
         attachments = attachmentsSlot,
         inputSuspended = sheetOpen,
@@ -4238,13 +4240,15 @@ private fun DetailCaptureChips(
     },
 ) {
     val repeat = state.itemCreateRepeat
+    val typed = state.actingToken()
     CaptureWhenChips(
         draft = TaskDraft(
             text = state.pendingItemInput,
-            parsedToken = state.parsedToken.takeIf { repeat == null },
+            parsedToken = typed?.takeIf { repeat == null && it.repeatRule == null },
             reminderPreset = state.itemCreateReminderPreset,
             reminderAt = state.itemCreateReminderAt,
-            repeat = repeat,
+            // A repeat of the words is named as a repeat: its first date alone would hide that it comes back.
+            repeat = repeat ?: typed?.asRepeatConfig(),
         ),
         onPreset = { onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(it)) },
         onOpen = {
@@ -4263,6 +4267,27 @@ private fun DetailCaptureChips(
             else -> null
         },
         nowMillis = currentTimeMillis(),
+    )
+}
+
+/**
+ * The words of the date that Send from the plate will act on. A typed repeat is not set without an hour,
+ * and gives way to a date or a repeat picked by hand.
+ */
+private fun ChecklistDetailState.Content.actingToken(): ParsedDateToken? = parsedToken?.takeIf {
+    it.repeatRule == null ||
+        (it.timeOfDayMinutes != null && itemCreateReminderAt == null && itemCreateRepeat == null)
+}
+
+private fun ParsedDateToken.asRepeatConfig(): PendingRepeatConfig? {
+    val rule = repeatRule ?: return null
+    val minutes = timeOfDayMinutes ?: return null
+    return PendingRepeatConfig(
+        type = rule.type,
+        interval = rule.interval,
+        weekDays = rule.weekDays.orEmpty(),
+        timeHour = minutes / 60,
+        timeMinute = minutes % 60,
     )
 }
 

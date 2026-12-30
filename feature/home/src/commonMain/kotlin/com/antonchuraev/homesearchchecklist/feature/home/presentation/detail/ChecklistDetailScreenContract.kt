@@ -321,6 +321,14 @@ sealed interface ChecklistDetailIntent : Intent {
      */
     data object OnAddItemWithParse : ChecklistDetailIntent
 
+    /**
+     * [OnAddItemWithParse] sent by the capture plate of the new layout. Its line answers "when" once, so a
+     * date and a repeat replace each other whatever they came from: a date or a repeat picked by hand
+     * drops a repeat read from the words, and those words stay in the title. The classic dock sends
+     * [OnAddItemWithParse] and keeps both.
+     */
+    data object OnAddItemFromPlate : ChecklistDetailIntent
+
     // ── Folders (nested checklists) ──
     /** Drill into folder [folderId] (pushes a new ChecklistDetail entry scoped to it). */
     data class OnOpenFolder(val folderId: String) : ChecklistDetailIntent

@@ -193,18 +193,18 @@ private fun homeDateForms(day: LocalDate): List<String> {
     val today = day.toEpochDays().toLong()
     val short = deskShortDate(day, today)
     return listOf(
-        homeFullDate(day),
+        homeFullDate(day, today = day),
         deskHeaderDate(today, today),
         short,
     )
 }
 
-/** "Wednesday, Dec 23" / "Среда, 23 дек." */
+/** "Wednesday, Dec 23" / "Среда, 23 дек."; with the year when [day] is not in the one of [today]. */
 @Composable
-internal fun homeFullDate(day: LocalDate): String = stringResource(
+internal fun homeFullDate(day: LocalDate, today: LocalDate): String = stringResource(
     Res.string.desk_header_date,
     stringResource(weekdayRes(day.dayOfWeek)),
-    deskShortDate(day, day.toEpochDays().toLong()),
+    deskShortDate(day, today.toEpochDays().toLong()),
 )
 
 /**

@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -129,6 +130,28 @@ class DetailCaptureDockTest {
         assertEquals(ChecklistDetailIntent.OnItemCreateRepeatRemoved, sent.first())
         assertEquals(1, sent.count { it is ChecklistDetailIntent.OnItemCreateReminderSet && it.at != null })
         assertEquals(2, sent.size)
+    }
+
+    /** The pill names what Send will save: the repeat of the words with its hour, not its first date. */
+    @Test
+    fun aRepeatOfTheWordsStandsInThePillAsARepeat() {
+        showTyped("Water plants every day at 9")
+        rule.onNodeWithTag("capture_tomorrow").assertDoesNotExist()
+        rule.onNodeWithTag("capture_today").assertDoesNotExist()
+        rule.onNodeWithTag("capture_calendar").assertTextContains("day 09:00", substring = true)
+        rule.onNodeWithTag("capture_calendar_clear").assertDoesNotExist()
+    }
+
+    /** A repeat without an hour is not saved, so the pill has no answer. */
+    @Test
+    fun aRepeatOfTheWordsWithoutAnHourLeavesThePillEmpty() {
+        showTyped("Water plants every day")
+        rule.onNodeWithTag("capture_tomorrow").assertTextEquals("Tomorrow")
+    }
+
+    private fun showTyped(words: String) {
+        val token = SmartDateParserImpl(NoOpAppLogger).parse(words, System.currentTimeMillis(), TimeZone.currentSystemDefault())
+        show { copy(pendingItemInput = words, parsedToken = token) }
     }
 
     @Test

@@ -418,7 +418,8 @@ private fun TodaySuccessContent(
     ) {
         // ---- Date header ----
         item(key = "date_header") {
-            TodayDateHeader(dateLabel = homeFullDate(LocalDate.fromEpochDays(state.epochDay)))
+            val day = LocalDate.fromEpochDays(state.epochDay)
+            TodayDateHeader(dateLabel = homeFullDate(day, today = day))
         }
 
         // ---- "Past due" section ----

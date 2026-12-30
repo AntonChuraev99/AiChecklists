@@ -517,6 +517,80 @@ class ChecklistDetailSmartAddTest {
         assertEquals(picked, repository.lastUpdatedFill?.items?.last()?.reminderAt)
     }
 
+    // ── The plate of the new layout: a date and a repeat replace each other ──
+
+    /** Real parser: the person picks a date by hand, the words name a repeat. */
+    @Test
+    fun plate_dateByHandThenRepeatInWords_armsOnlyTheDate() = runTest {
+        val typed = "Пить воду каждый день в 9:00"
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreatePresetSelected(ItemCreateReminderPreset.TOMORROW_MORNING))
+        val picked = contentState(vm).itemCreateReminderAt
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        assertArmedOnlyTheDate(picked, typed)
+    }
+
+    @Test
+    fun plate_repeatInWordsThenDateByHand_armsOnlyTheDate() = runTest {
+        val typed = "Пить воду каждый день в 9:00"
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateReminderSet(9_999_999_999_000L))
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        assertArmedOnlyTheDate(9_999_999_999_000L, typed)
+    }
+
+    /** A repeat picked by hand takes the place of the typed one, whose words stay. */
+    @Test
+    fun plate_repeatByHandOverRepeatInWords_keepsTheWords() = runTest {
+        val typed = "Water plants every week at 9"
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatRequested)
+        vm.onIntent(ChecklistDetailIntent.OnItemCreateRepeatSaved)
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged(typed))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertEquals(typed, item.text)
+        assertEquals(RepeatType.DAILY, item.repeatRule?.type)
+        assertEquals(1, scheduler.scheduledItemRepeats.size)
+        assertEquals(emptyList(), scheduler.scheduledItemReminders.toList())
+    }
+
+    /** Nothing picked by hand: the words act. */
+    @Test
+    fun plate_repeatInWordsAlone_armsTheRepeat() = runTest {
+        val vm = createViewModel(SmartDateParserImpl(NoOpAppLogger))
+        vm.onIntent(ChecklistDetailIntent.OnDockItemCreateOpened())
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged("Пить воду каждый день в 9:00"))
+        advanceTimeBy(201)
+        vm.onIntent(ChecklistDetailIntent.OnAddItemFromPlate)
+
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertEquals("Пить воду", item.text)
+        assertEquals(1, scheduler.scheduledItemRepeats.size)
+        assertEquals(emptyList(), scheduler.scheduledItemReminders.toList())
+    }
+
+    private fun assertArmedOnlyTheDate(picked: Long?, typed: String) {
+        assertNotNull(picked)
+        assertEquals(listOf(picked), scheduler.scheduledItemReminders.map { it.triggerAtMillis })
+        assertEquals(0, scheduler.scheduledItemRepeats.size, "one reminder on the task, not two")
+        val item = repository.lastUpdatedFill?.items?.last() ?: error("fill must be updated")
+        assertNull(item.repeatRule)
+        assertEquals(picked, item.reminderAt)
+        assertEquals(typed, item.text, "the words of the dropped repeat stay")
+    }
+
     // ── Item-create dock mode: chip overrides on the create path ──────────────
 
     /** The calendar opens the sheet on Once, whatever tab it was left on; the repeat of the draft is not touched. */

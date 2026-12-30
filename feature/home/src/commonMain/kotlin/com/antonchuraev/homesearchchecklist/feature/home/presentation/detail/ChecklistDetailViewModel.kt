@@ -515,7 +515,8 @@ class ChecklistDetailViewModel(
             is ChecklistDetailIntent.OnItemCheckedChange -> updateItemChecked(intent.itemId, intent.checked)
             is ChecklistDetailIntent.OnAddNoteClick -> openNoteDialog(intent.itemId)
             is ChecklistDetailIntent.OnItemInputChanged -> handleItemInputChanged(intent.text)
-            ChecklistDetailIntent.OnAddItemWithParse -> addItemWithParse()
+            ChecklistDetailIntent.OnAddItemWithParse -> addItemWithParse(oneWhen = false)
+            ChecklistDetailIntent.OnAddItemFromPlate -> addItemWithParse(oneWhen = true)
             is ChecklistDetailIntent.OnOpenFolder -> navigator.navigateToFolder(checklistId, intent.folderId)
             ChecklistDetailIntent.OnCreateFolder -> createFolder()
 
@@ -1422,8 +1423,10 @@ class ChecklistDetailViewModel(
      * If parsedToken is null — plain add (same as the former OnAddItem behaviour).
      *
      * Applies a double-fire guard to prevent duplicate items from rapid taps.
+     *
+     * @param oneWhen the line it was sent from answers "when" once, see [ChecklistDetailIntent.OnAddItemFromPlate].
      */
-    private fun addItemWithParse() {
+    private fun addItemWithParse(oneWhen: Boolean) {
         if (isAddingItem) return
         isAddingItem = true
 
@@ -1460,15 +1463,19 @@ class ChecklistDetailViewModel(
                     return
                 }
             }
-            // A repeat without a time is not set below, so its words are all that is left of it.
-            itemText = if (token.repeatRule != null && token.timeOfDayMinutes == null) {
+            // A date or a repeat picked by hand takes the place of the typed repeat.
+            val repeatDropped = oneWhen && token.repeatRule != null &&
+                (state.itemCreateReminderAt != null || state.itemCreateRepeat != null)
+            // A repeat that is dropped, or has no time and so is not set below, leaves its words as all
+            // that is left of it.
+            itemText = if (repeatDropped || (token.repeatRule != null && token.timeOfDayMinutes == null)) {
                 rawText.trim()
             } else {
                 titleWithoutDate(rawText, token, smartDateParser)
             }
-            reminderAt = token.reminderAt
-            repeatRule = token.repeatRule
-            repeatTimeOfDayMinutes = token.timeOfDayMinutes
+            reminderAt = token.reminderAt.takeUnless { repeatDropped }
+            repeatRule = token.repeatRule.takeUnless { repeatDropped }
+            repeatTimeOfDayMinutes = token.timeOfDayMinutes.takeUnless { repeatDropped }
         } else {
             val trimmed = rawText.trim()
             if (trimmed.isEmpty()) { isAddingItem = false; return }

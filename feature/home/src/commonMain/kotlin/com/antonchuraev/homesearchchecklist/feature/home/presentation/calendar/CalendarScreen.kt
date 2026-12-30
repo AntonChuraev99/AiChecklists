@@ -936,12 +936,12 @@ private fun CalendarContent(
     // so manual scrolling past this point is preserved on tab switch / config
     // change (we don't snap back to today every time CalendarContent recomposes).
     var didInitialScroll by rememberSaveable { mutableStateOf(false) }
+    val todayDate = Instant.fromEpochMilliseconds(currentTimeMillis())
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .date
     LaunchedEffect(headerIndexMap, didInitialScroll) {
         if (didInitialScroll) return@LaunchedEffect
         if (headerIndexMap.isEmpty()) return@LaunchedEffect
-        val todayDate = Instant.fromEpochMilliseconds(currentTimeMillis())
-            .toLocalDateTime(TimeZone.currentSystemDefault())
-            .date
         val todayEpochDay = todayDate.toEpochDays().toLong()
         val index = headerIndexMap[todayEpochDay] ?: return@LaunchedEffect
         listState.scrollToItem(index)
@@ -1028,6 +1028,7 @@ private fun CalendarContent(
             agenda = state.agenda,
             listState = listState,
             highlightedEpochDay = tappedEpochDay,
+            today = todayDate,
             onReminderClick = { info -> onIntent(CalendarIntent.OnReminderClick(info)) },
             contentBottomPadding = contentBottomPadding,
             dockReservePx = dockReservePx,
@@ -1044,6 +1045,7 @@ private fun AgendaListContent(
     agenda: List<AgendaItem>,
     listState: LazyListState,
     highlightedEpochDay: Long?,
+    today: LocalDate,
     onReminderClick: (TodayReminderInfo) -> Unit,
     modifier: Modifier = Modifier,
     contentBottomPadding: Dp = 0.dp,
@@ -1070,6 +1072,7 @@ private fun AgendaListContent(
                     stickyHeader(key = "header:${agendaItem.epochDay}") {
                         CalendarDateHeader(
                             header = agendaItem,
+                            today = today,
                             isHighlighted = agendaItem.epochDay == highlightedEpochDay,
                         )
                     }
@@ -1126,6 +1129,7 @@ internal fun agendaSection(agenda: List<AgendaItem>, index: Int): AgendaSection 
 @Composable
 private fun CalendarDateHeader(
     header: AgendaItem.DateHeader,
+    today: LocalDate,
     isHighlighted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -1166,7 +1170,7 @@ private fun CalendarDateHeader(
             text = if (header.isPastDue) {
                 stringResource(Res.string.today_section_past_due)
             } else {
-                homeFullDate(LocalDate.fromEpochDays(header.epochDay))
+                homeFullDate(LocalDate.fromEpochDays(header.epochDay), today)
             },
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
