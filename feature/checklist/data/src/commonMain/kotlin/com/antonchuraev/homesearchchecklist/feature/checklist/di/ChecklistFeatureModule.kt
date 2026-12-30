@@ -86,6 +86,7 @@ val checklistFeatureModule = module {
         SyncRepositoryImpl(
             checklistDao = db.checklistDao(),
             fillDao = db.checklistFillDao(),
+            transactionRunner = RoomChecklistTransactionRunner(db),
             firestoreDataSource = get<FirestoreSyncDataSource>(),
             authRepository = get<GoogleAuthRepository>(),
             initialUploadGate = get<InitialUploadGate>(),

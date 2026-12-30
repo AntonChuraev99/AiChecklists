@@ -46,6 +46,7 @@ class SyncRepositoryImplTest {
         SyncRepositoryImpl(
             checklistDao = dao,
             fillDao = fillDao,
+            transactionRunner = { it() },
             firestoreDataSource = firestore,
             authRepository = auth,
             initialUploadGate = gate,
