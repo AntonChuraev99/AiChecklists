@@ -21,6 +21,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import com.antonchuraev.homesearchchecklist.desingsystem.components.credits.OutOfCreditsBannerState
 import com.antonchuraev.homesearchchecklist.desingsystem.theme.AppTheme
 import com.antonchuraev.homesearchchecklist.feature.aichat.api.domain.model.ChatChoice
@@ -237,6 +238,20 @@ class ChatLookTest {
     @Test fun startCard_keyboard_font13() = startCard(busy, 1.3f, "ru-rRU-w360dp-h500dp")
     @Test fun startCard_keyboard_font15() = startCard(busy, 1.5f, "ru-rRU-w360dp-h500dp")
     @Test fun startCard_keyboard_font20() = startCard(busy, 2f, "ru-rRU-w360dp-h500dp")
+
+    /** Above the keyboard the card runs past the composer: it scrolls to its end, the last row whole. */
+    @Test fun startCard_keyboard_scrolled_font10() = keyboardScrolledToEnd(1f)
+    @Test fun startCard_keyboard_scrolled_font13() = keyboardScrolledToEnd(1.3f)
+
+    private fun keyboardScrolledToEnd(fontScale: Float) {
+        setUp("ru-rRU-w360dp-h500dp", ru, fontScale)
+        rule.setContent { AppTheme(darkTheme = false) { ChatScreen(state = busy, onIntent = {}, onNavigateToPaywall = {}) } }
+        rule.onNodeWithTag("chat_start_plan").performTouchInput { swipeUp(startY = bottom, endY = -2_000f) }
+        rule.waitForIdle()
+        val last = rule.onNodeWithTag("chat_start_remind").assertIsDisplayed().fetchSemanticsNode()
+        assertEquals(last.size.height.toFloat(), last.boundsInRoot.height, 0.5f)
+        rule.onRoot().captureRoboImage()
+    }
 
     /** The page over the Inbox: all five asks, and "New list" alone with an empty wallet. */
     @Test fun startHost_allAsks_font13() = shootHost(fontScale = 1.3f, canAskAi = true)
