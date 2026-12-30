@@ -64,12 +64,7 @@ iOS: open `iosApp/iosApp.xcodeproj` in Xcode. Emulators: `Pixel_9`, `Medium_Phon
 
 **Web checks:** a change to `web/` or `shared/src/jsMain` runs `npm --prefix web run typecheck`, `npm --prefix web test` and `:shared:jsTest`; a UI change also gets screenshots (`npm --prefix web run test:visual`). Port 9090 is fixed on purpose: OPFS storage is per-origin, and `localhost:9090` is the dev origin allowed in `firebase-functions/cors.py`.
 
-### `adb uninstall` — acceptable now that data is Google-synced
-
-Google-account sync (Firestore) makes a reinstall recoverable: for a **signed-in** user, checklists/fills/reminders restore from the cloud by `google_uid`. So `adb uninstall` for a clean slate is fine on a dev device you're signed into. This supersedes the old absolute ban (after the 2026-05-24 Room-wipe incident, before sync covered the data).
-
-- ⚠️ Sync restores by **Google identity only**. An anonymous (not-signed-in) install keys data to a device-registration id that changes on reinstall — its local-only data does NOT come back. On a device holding real *anonymous* data, confirm sign-in first (or accept the loss).
-- `adb install -r <apk>` still preserves data with no caveats — the default for `/install-device`.
+`adb uninstall` of the app is allowed on any device, without asking (owner rule, 2026-12-30).
 
 ### Device interaction — never drive the UI yourself unless explicitly asked
 
