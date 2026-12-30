@@ -27,7 +27,9 @@ Lag on tab switch, Inbox pager switch, checklist scroll. A composition trace (te
 
 ## Почему именно так
 
-`beyondViewportPageCount = 1` rejected: it composes three task lists on every Inbox open.
+A bare `beyondViewportPageCount = 1` stays rejected: it composes three task lists on every Inbox open.
+
+**Reconsidered 2026-12-30.** With 0 the target page was composed inside the slide that the tap starts, and a far tab composed the pages between as well; the owner saw it as lag. The pager's own prefetch starts only with a scroll (источник: foundation 1.13.0 sources, `PagerState`), so it cannot help a tap. Now the count is 1, but a neighbour's slot is an empty box until `PagesAhead` fills it: one page at a time, once nothing moves and nobody touches the pages. The first frame still builds one page, at most three stay built, a far tab slides in from the next slot. A page out of sight is out of the semantics, its lifecycle stops at CREATED, and it ignores the minute clock. Guard: `InboxPagesReadyTest`. Effect on a device: (не проверено).
 
 Under host load gfxinfo jank % is noise: identical builds gave 0.69 % and 24.95 % on scroll (источник: `ab.log`, `before1` vs `before2`). Compare trace counts on alternating installs (before → after → before → after; источник: trace_processor q9/q10, session scratchpad — `trace_processor` is the Perfetto CLI, not in this repo):
 
@@ -44,4 +46,5 @@ Tab frames with own CPU > 16 ms stayed 14–15 (источник: q10 `own_gt_16
 - `composeApp/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/App.kt`
 - `core/designsystem/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/desingsystem/components/AppPageChipRow.kt`
 - `feature/home/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/feature/home/presentation/inbox/InboxScreen.kt`
+- `feature/home/src/commonMain/kotlin/com/antonchuraev/homesearchchecklist/feature/home/presentation/components/PagesAhead.kt`
 - Task log: `docs/archive/perf-tabs-pager-scroll-2026-12-11.md` (переезжает из `docs/active/` в этой задаче)

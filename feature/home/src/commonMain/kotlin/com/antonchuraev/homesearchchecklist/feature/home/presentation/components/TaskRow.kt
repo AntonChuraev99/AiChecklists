@@ -157,8 +157,9 @@ internal fun TaskRow(
     // recomposes for anything else — a check, a pager page change — does not redo the date math.
     // A time-zone change is picked up on the next tick of `nowMillis`.
     // A done task keeps its date for an untick, but is no longer due, so it carries no label.
-    val due = remember(item.checked, item.reminderAt, item.repeatRule, item.repeatTimeOfDayMinutes, item.repeatNextAt, nowMillis) {
-        if (item.checked) null else item.dueLabelSpec(nowMillis = nowMillis)
+    // A grouped row says its date in words of its own ([taskWhen]).
+    val due = remember(grouped, item.checked, item.reminderAt, item.repeatRule, item.repeatTimeOfDayMinutes, item.repeatNextAt, nowMillis) {
+        if (grouped || item.checked) null else item.dueLabelSpec(nowMillis = nowMillis)
     }
     // priorityIndicator, not star: the bar is the ONLY channel carrying priority on this row (the
     // 16dp trailing star is gone), so it has to clear the 3:1 non-text contrast bar by itself.
@@ -185,10 +186,12 @@ internal fun TaskRow(
     // without depending on an exact float compare.
     val singleLine = compact && LocalDensity.current.fontScale <= CompactSingleLineFontScaleLimit
 
+    // Drawn by a grouped row and spoken by every one.
+    val words = whenLabel ?: item.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, compact = singleLine)
     // What the details zone says: the words lie under it.
     val spoken = rowSpeech(
         title = item.text,
-        due = whenLabel ?: item.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, compact = singleLine),
+        due = words,
         important = item.priority > 0,
         attachments = item.attachments.size,
     )
@@ -254,7 +257,7 @@ internal fun TaskRow(
                 if (grouped) {
                     val attachments = item.attachments.size
                     GroupedRowText(
-                        due = whenLabel ?: item.taskWhen(nowMillis, nearest = nearest, lateWord = lateWord, compact = singleLine),
+                        due = words,
                         anchor = anchor,
                         extras = if (source == GistiSourceKind.Manual && attachments == 0) {
                             null

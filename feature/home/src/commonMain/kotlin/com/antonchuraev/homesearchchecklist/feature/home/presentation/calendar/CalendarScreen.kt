@@ -123,6 +123,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.ui.format.checklis
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.AddTaskRow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.STACK_FONT_SCALE
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberPagesAhead
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureGistiSheet
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureProjectLead
@@ -136,6 +137,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.sma
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.HomeCreditsChip
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.deskDateRange
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.homeFullDate
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.rememberSettledNow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionGap
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionPlace
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.CaptureQuestionSlot
@@ -324,6 +326,7 @@ fun CalendarScreen(
     var forTomorrow by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+    val pagesAhead = rememberPagesAhead(pagerState)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val currentOnMyDayOpened by rememberUpdatedState(onMyDayOpened)
     // Spent, not counted: the pager comes back with its saved page when the tab does.
@@ -560,11 +563,15 @@ fun CalendarScreen(
                 CalendarTabs(
                     v2 = myDay != null,
                     selected = pagerState.currentPage,
-                    onSelect = { page -> scope.launch { pagerState.animateScrollToPage(page) } },
+                    onSelect = { page -> scope.launch { pagesAhead.open(page) } },
                     creditsSource = creditsSource,
                 )
+                pagesAhead.BuildAhead(pageCount = 2) { it }
+                val clock by rememberUpdatedState(nowMillis)
                 HorizontalPager(
                     state = pagerState,
+                    // A slot for the other page; [PagesAhead] fills it once the screen is quiet, not in its first frame.
+                    beyondViewportPageCount = 1,
                     // Tap-outside-to-dismiss for the capture dock. Without it BACK is the ONLY way out
                     // — and on the former wasm web app `PlatformBackHandler` was an empty actual, so web users were left
                     // with a raised keyboard, no FABs and no exit but a tab switch.
@@ -603,8 +610,9 @@ fun CalendarScreen(
                             } else {
                                 Modifier
                             }
-                        ),
-                ) { page ->
+                        )
+                        .then(pagesAhead.watchTouches),
+                ) { page -> pagesAhead.Page(page, page) {
                     when (page) {
                         0 -> if (myDay is MyDayState.Content) MyDayBody(
                             content = myDay,
@@ -646,7 +654,7 @@ fun CalendarScreen(
                         1 -> if (v2) CalendarWeekPage(
                             state = week,
                             today = today,
-                            nowMillis = nowMillis,
+                            nowMillis = rememberSettledNow({ clock }) { !pagesAhead.isResting(page) },
                             selected = selectedDay,
                             firstDay = firstDay,
                             onSelect = selectDay,
@@ -670,7 +678,7 @@ fun CalendarScreen(
                             onAddTaskClick = if (captureRowVisible) onAddTaskRowClick else null,
                         )
                     }
-                }
+                } }
 
                 // The add-task row, PINNED under the pager rather than appended to a list — the one place
                 // this tab differs from the Inbox, and deliberately.

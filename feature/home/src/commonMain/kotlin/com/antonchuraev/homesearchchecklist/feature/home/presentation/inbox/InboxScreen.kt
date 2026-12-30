@@ -40,7 +40,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -70,6 +69,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -133,6 +133,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.components
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.InboxSourcesLink
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ListSkeleton
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.PagesAhead
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectEmptyStart
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.ProjectStartActions
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.STACK_FONT_SCALE
@@ -144,6 +145,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.q
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.question.rememberSettledQuestion
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.RowContainer
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.TaskRow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.rememberPagesAhead
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.components.reporting
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureChips
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.CaptureGistiSheet
@@ -169,7 +171,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemSheetProject
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.splitNextTask
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -892,6 +894,7 @@ private fun InboxContent(
         initialPage = initialPage,
         pageCount = { pages.size },
     )
+    val pagesAhead = rememberPagesAhead(pagerState)
 
     // Pager indices are POSITIONAL, and a new checklist is inserted at position 0
     // (ChecklistRepositoryImpl.addChecklist increments every other position), so it lands at pages[1]
@@ -905,8 +908,8 @@ private fun InboxContent(
 
     // Swipes are the source of truth for the selected page; this mirrors them back into the
     // ViewModel so quick-add and the move-target list follow the finger, and outward to the shell so
-    // the page survives a pushed route. Tab taps go the other way (animateScrollToPage), and land
-    // here on settle — one direction each, so no feedback loop.
+    // the page survives a pushed route. Tab taps go the other way (PagesAhead.open), and land
+    // here at once with the page they lead to — one direction each, so no feedback loop.
     // Deliberately NOT keyed on `pages`: re-running it on every list edit would re-report an index
     // the user never moved to.
     //
@@ -918,8 +921,8 @@ private fun InboxContent(
     val latestPages by rememberUpdatedState(pages)
     val latestOnIntent by rememberUpdatedState(onIntent)
     val latestOnAnchorChanged by rememberUpdatedState(onAnchorChecklistChanged)
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
+    LaunchedEffect(pagesAhead) {
+        snapshotFlow { pagesAhead.current }.collect { page ->
             latestOnAnchorChanged(latestPages.getOrNull(page)?.checklistId)
             latestOnIntent(InboxIntent.OnPageSelected(page))
         }
@@ -932,7 +935,7 @@ private fun InboxContent(
     // Page 0 is the Inbox by construction — InboxViewModel builds `pages` with it first.
     LaunchedEffect(homeSignal) {
         if (homeSignal == 0) return@LaunchedEffect
-        pagerState.animateScrollToPage(0)
+        pagesAhead.open(0)
     }
 
     // The other half of the anchor: when the SET of pages changes, follow the anchored checklist to
@@ -990,9 +993,9 @@ private fun InboxContent(
                 }
             }
             InboxPageTabRow(
-                pagerState = pagerState,
+                pagesAhead = pagesAhead,
                 tabs = tabs,
-                onSelect = { index -> scope.launch { pagerState.animateScrollToPage(index) } },
+                onSelect = { index -> scope.launch { pagesAhead.open(index) } },
                 onLongSelect = { index ->
                     pages.getOrNull(index)?.let { onIntent(InboxIntent.OnProjectLookClick(it.checklistId)) }
                 },
@@ -1057,22 +1060,28 @@ private fun InboxContent(
             // Same reason as the header fields above: the page lambda captures the values it reads,
             // not `content`, so a page change (a new Content with equal fields) leaves it unchanged.
             val groupByDate = content.displayOptions.groupByDate
-            val nowMillis = content.nowMillis
-            val sheetOpen = content.sheetForTaskId != null
+            // Two that every page reads and none is rebuilt for: behind a state, not as values.
+            val clock by rememberUpdatedState(content.nowMillis)
+            val sheetOpen by rememberUpdatedState(content.sheetForTaskId != null)
             val planNudgeSuppressed = content.planNudgeDismissed
-            // beyondViewportPageCount stays at its default 0 on purpose: the pager already prefetches
-            // the neighbour in the scroll direction once a swipe starts, while 1 would compose THREE
-            // full task lists on every entry into the tab — the frame the tab switch already pays for.
+            val pageKey = { index: Int -> pages.getOrNull(index)?.checklistId ?: index }
+            // The hidden Home page builds nothing ahead; what it has built stays.
+            WhilePageShown { pagesAhead.BuildAhead(pages.size, pageKey) }
+            // beyondViewportPageCount = 1 gives the neighbours a slot, NOT a list: a bare 1 would compose three
+            // full task lists in the frame that opens the tab. [PagesAhead] fills the slots one by one once the
+            // screen is quiet. With 0 the page was built inside the slide the tap starts, 100-200 ms of the main
+            // thread (docs/solutions/compose-tab-switch-pager-recomposition-2026-12-11.md).
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(pagesAhead.watchTouches),
+                beyondViewportPageCount = 1,
                 // Stable page identity. Without a key the pager identifies its pages by INDEX, so an
                 // insert at position 0 keeps the user's index while the CONTENT under it becomes a
                 // different project. getOrNull guards the frame where pageCount has already shrunk
                 // but this lambda is still asked about the old index (a Long id and an Int index can
                 // never collide as keys — Long.equals(Int) is false).
-                key = { index -> pages.getOrNull(index)?.checklistId ?: index },
-            ) { pageIndex ->
+                key = pageKey,
+            ) { pageIndex -> pagesAhead.Page(pageIndex, pageKey(pageIndex)) {
                 val page = pages.getOrNull(pageIndex)
                 when {
                     page == null -> Box(modifier = Modifier.fillMaxSize())
@@ -1080,11 +1089,12 @@ private fun InboxContent(
                         page = page,
                         compact = layout == InboxLayout.COMPACT,
                         groupByDate = groupByDate,
-                        nowMillis = nowMillis,
+                        clock = { clock },
+                        resting = { pagesAhead.isResting(pageIndex) },
                         // The other half of the "do not move a row out from under the finger"
                         // rule: a sheet is open over the list, so the row it describes must not be
                         // re-filed while the user is reading it.
-                        sheetOpen = sheetOpen,
+                        sheetOpen = { sheetOpen },
                         contentBottomPadding = contentBottomPadding,
                         dockReservePx = dockReservePx,
                         showAiSourceRow = showAiSourceRow,
@@ -1097,7 +1107,7 @@ private fun InboxContent(
                         projectStart = projectStart,
                     )
                 }
-            }
+            } }
         }
 
         // Hidden page (the desk is shown): "Add task" is the desk's then.
@@ -1117,13 +1127,13 @@ private fun InboxContent(
 private val InboxPage.showsEmptyStart: Boolean get() = tasks.isEmpty()
 
 /**
- * The tab row bound to [pagerState]. Its own composable so that `currentPage` — which flips
+ * The tab row bound to the pager. Its own composable so that [PagesAhead.current] — which flips
  * mid-swipe — is read in THIS restart scope only: a page change recomposes the tab row, not the
  * whole [InboxContent] around it.
  */
 @Composable
 private fun InboxPageTabRow(
-    pagerState: PagerState,
+    pagesAhead: PagesAhead,
     tabs: List<PageTab>,
     onSelect: (Int) -> Unit,
     onLongSelect: (Int) -> Unit,
@@ -1132,7 +1142,7 @@ private fun InboxPageTabRow(
 ) {
     AppPageTabRow(
         pages = tabs,
-        selectedIndex = pagerState.currentPage,
+        selectedIndex = pagesAhead.current,
         onSelect = onSelect,
         onLongSelect = onLongSelect,
         trailing = menu,
@@ -1154,6 +1164,9 @@ private val InboxTabRowModifier: Modifier = Modifier
  * and inlined it sat eight levels deep, where the horizontal inset below could not be read against
  * the list it applies to.
  *
+ * @param clock the ViewModel's minute clock, read outside composition: a tick must not rebuild the page.
+ * @param resting this page is the open one and does not move. The new time waits for it: a page out of sight
+ *   is left alone, and one just opened is not regrouped inside its slide.
  * @param showAiSourceRow whether the trailing "any content -> checklist" block is composed. Decided
  *   by [InboxScreen] and never here — the capture dock hosts the same four pills, and both on screen
  *   at once is eight identical pills under two headings. The empty page's first row follows it too.
@@ -1168,8 +1181,9 @@ private fun InboxPageList(
     page: InboxPage,
     compact: Boolean,
     groupByDate: Boolean,
-    nowMillis: Long,
-    sheetOpen: Boolean,
+    clock: () -> Long,
+    resting: () -> Boolean,
+    sheetOpen: () -> Boolean,
     contentBottomPadding: Dp,
     dockReservePx: () -> Int,
     showAiSourceRow: Boolean,
@@ -1207,7 +1221,7 @@ private fun InboxPageList(
     // The due chips read this same settled value rather than the live one on purpose: a chip that
     // says "Overdue" under a heading that still says "Today" is a worse defect than a chip that is
     // up to one scroll-gesture stale.
-    val settledNow = rememberSettledNow(nowMillis) { listState.isScrollInProgress || sheetOpen }
+    val settledNow = rememberSettledNow(clock) { listState.isScrollInProgress || sheetOpen() || !resting() }
 
     // The nearest task of today stays in its place in the list and is marked there, by the same settled clock.
     val nearestId = remember(page.tasks, settledNow) { splitNextTask(page.tasks, settledNow).next?.fillItemId }
@@ -1358,6 +1372,8 @@ private fun InboxPageList(
                     contentType = { _, _ -> "task_row" },
                 ) { index, task ->
                     val position = groupPositionOf(index, groupSize)
+                    // The answers, not what they come from: a row must not change with another row's.
+                    val nearest = task.fillItemId == nearestId
                     // The card is painted per item: the rows stay separate lazy items, so `animateItem`,
                     // swipe and reorder keep working. The inset wrapper sits OUTSIDE the segment — it
                     // is the section's outer margin.
@@ -1381,16 +1397,16 @@ private fun InboxPageList(
                                         InboxIntent.OnTaskCheckedChanged(
                                             task.fillItemId,
                                             checked,
-                                            fromNextCard = task.fillItemId == nearestId,
+                                            fromNextCard = nearest,
                                         ),
                                     )
                                 },
                                 onDetailsClick = {
                                     onIntent(InboxIntent.OnTaskDetailsClick(task.fillItemId))
                                 },
-                                nowMillis = settledNow,
+                                nowMillis = task.clockOf(settledNow),
                                 container = RowContainer.Grouped,
-                                nearest = task.fillItemId == nearestId,
+                                nearest = nearest,
                                 lateWord = section.header != InboxSectionKind.OVERDUE,
                             )
                         }
@@ -1425,7 +1441,7 @@ private fun InboxPageList(
                                 compact = compact,
                                 onCheckedChange = { onIntent(InboxIntent.OnTaskCheckedChanged(task.fillItemId, it)) },
                                 onDetailsClick = { onIntent(InboxIntent.OnTaskDetailsClick(task.fillItemId)) },
-                                nowMillis = settledNow,
+                                nowMillis = task.clockOf(settledNow),
                                 container = RowContainer.Grouped,
                             )
                         }
@@ -1497,15 +1513,25 @@ internal const val InboxContentTag = "inbox_content"
  */
 @Composable
 internal fun rememberSettledNow(nowMillis: Long, busy: () -> Boolean): Long {
-    var settled by remember { mutableStateOf(nowMillis) }
+    val now by rememberUpdatedState(nowMillis)
+    return rememberSettledNow({ now }, busy)
+}
+
+/** The same over a clock that is not read in composition: only a new settled value recomposes the caller. */
+@Composable
+internal fun rememberSettledNow(clock: () -> Long, busy: () -> Boolean): Long {
+    var settled by remember { mutableStateOf(Snapshot.withoutReadObservation { clock() }) }
+    val currentClock by rememberUpdatedState(clock)
     val currentBusy by rememberUpdatedState(busy)
 
-    LaunchedEffect(nowMillis) {
-        snapshotFlow { currentBusy() }.first { !it }
-        settled = nowMillis
+    LaunchedEffect(Unit) {
+        snapshotFlow { if (currentBusy()) null else currentClock() }.filterNotNull().collect { settled = it }
     }
     return settled
 }
+
+/** The clock for this row, or none: a row that says no date must not be redrawn every minute. */
+private fun InboxTask.clockOf(now: Long): Long = if (checked || isUndated()) 0L else now
 
 /**
  * Task ids that changed section since the previous grouping — the rows that just travelled.
