@@ -57,6 +57,7 @@ project: gisti-ai-checklists
 | [reminder-list-key-collisions-followups](2026-11-19-reminder-list-key-collisions-followups.md) | Три находки ревью vc92 того же класса, что FATAL дубля ключа: `interval = 0`, дубли `itemId`, ключ Calendar без `fillId` | medium |
 | [failed-cloud-delete-brings-list-back](2026-12-30-failed-cloud-delete-brings-list-back.md) | Список, удалённый при сбое сети, возвращается при следующей загрузке из облака | high |
 | [widget-tick-waits-for-the-next-edit-to-sync](2026-12-30-widget-tick-waits-for-the-next-edit-to-sync.md) | Галочка с виджета не уходит в облако, пока в том же списке не изменится что-то ещё | medium |
+| [some-writes-of-a-list-skip-the-shared-queue](2026-12-30-some-writes-of-a-list-skip-the-shared-queue.md) | Две записи одного списка в один миг: одна из правок может потеряться, нужен атомарный `editFill` | medium |
 | [typed-repeat-skips-free-limit](2026-12-30-typed-repeat-skips-free-limit.md) | Повтор, набранный словами в проекте, ставится в обход лимита Free, а на «Входящих» не ставится вовсе | medium |
 | [telegram-mcp-free-checklist-limit](2026-11-20-telegram-mcp-free-checklist-limit.md) | Бот и MCP создают чек-листы сверх Free-лимита в 5 штук — лимит живёт в клиентском Remote Config, воркеры его не читают | medium |
 | [telegram-bot-reminders](2026-08-03-telegram-bot-reminders.md) | Напоминания сообщением от ТГ-бота (ориентир Toki). Упирается в отсутствие СЕРВЕРНОГО планировщика: сейчас напоминания на AlarmManager устройства | medium |

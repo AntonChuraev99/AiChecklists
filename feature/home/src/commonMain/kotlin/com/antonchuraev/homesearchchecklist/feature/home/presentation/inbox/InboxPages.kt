@@ -2,8 +2,8 @@ package com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox
 
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxDisplayOptions
 import com.antonchuraev.homesearchchecklist.core.datastore.api.InboxSort
-import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.afterTick
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.isDoneForGood
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.OptimisticTicks
 
 // The pager's pages between the database and the screen. A page, a row or a list that did not change
 // keeps its instance on every step: Compose skips what is the same object.
@@ -27,70 +27,24 @@ internal fun List<InboxPage>.reusing(previous: List<InboxPage>?): List<InboxPage
 
 private fun List<InboxPage>.sameAs(other: List<InboxPage>): Boolean = size == other.size && indices.all { this[it] === other[it] }
 
-/**
- * Ticks the user made that the database has not shown yet, drawn over its pages.
- *
- * A tick stands until its write ended AND the database emitted the same value: an emission that was on
- * its way when the user tapped still carries the old one. Not thread-safe, main thread only.
- */
-internal class PendingTicks {
+/** These pages with the ticks the database has not shown yet; keyed by the task's id. */
+internal fun OptimisticTicks.over(stored: List<InboxPage>): List<InboxPage> = if (keys.isEmpty()) stored else stored.map(::over)
 
-    private class Tick(val token: Long, val checked: Boolean, val atMillis: Long, val replacesAnother: Boolean) {
-        var written = false
+private fun OptimisticTicks.over(page: InboxPage): InboxPage {
+    var doneForGood = 0
+    val tasks = page.tasks.map { task ->
+        val item = over(task.fillItemId, task.item)
+        if (item === task.item) return@map task
+        doneForGood += (if (item.isDoneForGood()) 1 else 0) - (if (task.item.isDoneForGood()) 1 else 0)
+        InboxTask(item)
     }
-
-    private val ticks = LinkedHashMap<String, Tick>()
-    private var lastToken = 0L
-
-    /** @return the token [written] and [forget] take: only the latest tick of a task answers to them. */
-    fun add(taskId: String, checked: Boolean, atMillis: Long): Long {
-        val token = ++lastToken
-        ticks[taskId] = Tick(token, checked, atMillis, replacesAnother = taskId in ticks)
-        return token
-    }
-
-    /** The write of [token] ended; [stored] are the pages the database showed last. */
-    fun written(taskId: String, token: Long, stored: List<InboxPage>?) {
-        val tick = ticks[taskId]?.takeIf { it.token == token } ?: return
-        tick.written = true
-        // After an earlier tick of the same task the value alone proves nothing: "off" may be from before both.
-        if (!tick.replacesAnother && stored?.showsAlready(taskId, tick.checked) == true) ticks.remove(taskId)
-    }
-
-    /** The write of [token] failed, or the database never showed it. @return false = a later tick stands. */
-    fun forget(taskId: String, token: Long): Boolean {
-        if (ticks[taskId]?.token != token) return false
-        ticks.remove(taskId)
-        return true
-    }
-
-    /** The database emitted [stored]: what it shows by itself needs no drawing over. */
-    fun onStored(stored: List<InboxPage>?) {
-        if (stored == null) return
-        ticks.entries.removeAll { (taskId, tick) -> tick.written && stored.showsAlready(taskId, tick.checked) }
-    }
-
-    fun over(stored: List<InboxPage>): List<InboxPage> = if (ticks.isEmpty()) stored else stored.map(::over)
-
-    private fun over(page: InboxPage): InboxPage {
-        if (page.tasks.none { it.isTicked() }) return page
-        var doneForGood = 0
-        val tasks = page.tasks.map { task ->
-            if (!task.isTicked()) return@map task
-            val tick = ticks.getValue(task.fillItemId)
-            val item = task.item.afterTick(tick.checked, tick.atMillis)
-            doneForGood += (if (item.isDoneForGood()) 1 else 0) - (if (task.item.isDoneForGood()) 1 else 0)
-            InboxTask(item)
-        }
-        return page.copy(tasks = tasks, menu = page.menu.copy(completedCount = page.menu.completedCount + doneForGood))
-    }
-
-    private fun InboxTask.isTicked(): Boolean = ticks[fillItemId]?.let { it.checked != checked } == true
-
-    /** Gone counts too: an auto-deleted task. */
-    private fun List<InboxPage>.showsAlready(taskId: String, checked: Boolean): Boolean =
-        firstNotNullOfOrNull { page -> page.tasks.firstOrNull { it.fillItemId == taskId } }.let { it == null || it.checked == checked }
+    if (tasks.indices.all { tasks[it] === page.tasks[it] }) return page
+    return page.copy(tasks = tasks, menu = page.menu.copy(completedCount = page.menu.completedCount + doneForGood))
 }
+
+/** Gone counts too: an auto-deleted task. */
+internal fun List<InboxPage>.showsAlready(taskId: String, checked: Boolean): Boolean =
+    firstNotNullOfOrNull { page -> page.tasks.firstOrNull { it.fillItemId == taskId } }.let { it == null || it.checked == checked }
 
 /**
  * The pages as the list shows them, counted once per change of the pages or the options, whoever asks.

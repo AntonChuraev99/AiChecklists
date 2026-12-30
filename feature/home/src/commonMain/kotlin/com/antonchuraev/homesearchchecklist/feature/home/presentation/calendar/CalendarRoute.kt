@@ -37,6 +37,8 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.Even
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayIntent
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodaySideEffect
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayScreenState
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.MyDayState
 import com.antonchuraev.homesearchchecklist.feature.paywall.presentation.components.CreditsChipSource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -123,12 +125,17 @@ fun CalendarRoute(
     todayViewModel: TodayViewModel = koinViewModel(),
     calendarViewModel: CalendarViewModel = koinViewModel(),
 ) {
-    val todayState by todayViewModel.screenState.collectAsStateWithLifecycle()
-    val calendarState by calendarViewModel.screenState.collectAsStateWithLifecycle()
     val draft by todayViewModel.draft.collectAsStateWithLifecycle()
     val due by todayViewModel.due.collectAsStateWithLifecycle()
     // The v2 shell's page only: the classic Calendar keeps its Today agenda and starts no clock.
     val myDay = if (captureEnabled) todayViewModel.myDay.collectAsStateWithLifecycle().value else null
+    // The classic pages. The v2 shell draws the Today agenda only in place of a "My day" that failed.
+    val todayState = if (myDay == null || myDay == MyDayState.Failed) {
+        todayViewModel.screenState.collectAsStateWithLifecycle().value
+    } else {
+        TodayScreenState.Loading
+    }
+    val calendarState = if (captureEnabled) CalendarState.Loading else calendarViewModel.screenState.collectAsStateWithLifecycle().value
     val week = if (captureEnabled) calendarViewModel.week.collectAsStateWithLifecycle().value else CalendarWeekState.Loading
     val captureTargets = if (captureEnabled) todayViewModel.captureTargets.collectAsStateWithLifecycle().value else emptyList()
     val captureTargetId by todayViewModel.captureTargetId.collectAsStateWithLifecycle()

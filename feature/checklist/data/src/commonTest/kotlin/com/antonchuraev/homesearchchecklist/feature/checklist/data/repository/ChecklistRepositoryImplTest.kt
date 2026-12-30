@@ -23,6 +23,8 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.SyncStatus
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -278,6 +280,26 @@ class ChecklistRepositoryImplTest {
             attachmentCloudStorage.deletedPaths.isEmpty(),
             "a never-uploaded attachment (null storagePath) must not trigger a cloud delete",
         )
+    }
+
+    /** The caller holds the queue every write of a fill waits in, and Storage retries for minutes without a network. */
+    @Test
+    fun removeAttachment_doesNotWaitForTheCloud() = runTest {
+        checklistDao.checklists.add(Checklist(id = 1L, name = "Trip", items = emptyList()).toEntityRow())
+        val attachment = sampleAttachment("att_5", storagePath = "users/uid-1/attachments/10/item-1/att_5.jpg")
+        val fillItem = ChecklistFillItem(text = "Pack", checked = false).withAttachmentAdded(attachment)
+        fillDao.fills.add(defaultFillRow(id = 10L, checklistId = 1L, items = listOf(fillItem)))
+        val network = CompletableDeferred<Unit>()
+        attachmentCloudStorage.network = network
+
+        val returned = withTimeoutOrNull(1_000) {
+            newRepo().removeAttachment(fillId = 10L, itemId = fillItem.id, attachmentId = attachment.id)
+        }
+        network.complete(Unit)
+
+        assertNotNull(returned, "a slow cloud must not hold the write")
+        assertTrue(fillDao.fills.single { it.id == 10L }.items.single().attachments.isEmpty())
+        assertEquals(listOf(attachment.storagePath), attachmentCloudStorage.deletedPaths)
     }
 
     // ─── Tests: reorderItems persists atomically + monotonically ─────────────
@@ -1087,11 +1109,13 @@ class ChecklistRepositoryImplTest {
     /** Records the storagePaths passed to delete() so tests can assert cloud cleanup fired. */
     private class RecordingAttachmentCloudStorage : AttachmentCloudStoragePort {
         val deletedPaths = mutableListOf<String>()
+        var network: CompletableDeferred<Unit>? = null
 
         override suspend fun upload(localPath: String, storagePath: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun download(storagePath: String, localPath: String): AppResult<Unit> = AppResult.Success(Unit)
         override suspend fun delete(storagePath: String): AppResult<Unit> {
             deletedPaths.add(storagePath)
+            network?.await()
             return AppResult.Success(Unit)
         }
     }

@@ -75,7 +75,11 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.FillWrites
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.OptimisticTicks
 import com.antonchuraev.homesearchchecklist.core.common.api.ActivationCoordinator
 import com.antonchuraev.homesearchchecklist.core.common.api.NotificationPermissionSource
 import com.antonchuraev.homesearchchecklist.core.common.api.notificationPermissionRequested
@@ -190,6 +194,15 @@ class ChecklistDetailViewModel(
     /** The shared write of a task's date and its alarm. */
     private val reminderWriter = ItemReminderWriter(reminderCoordinator, analyticsTracker)
 
+    /** The default fill as the database showed it last, without [ticks]. */
+    private var storedFill: ChecklistFill? = null
+
+    /** Ticks the database has not shown yet, by item id: a late old emission must not take them off. */
+    private val ticks: OptimisticTicks = OptimisticTicks(
+        isStored = { id, checked -> storedFill?.items?.let { items -> items.firstOrNull { it.id == id }?.checked ?: checked } == checked },
+        redraw = ::drawTicks,
+    )
+
     /** The settings sheet's writes, shared with the project pages of the Inbox tab. */
     private val menuWriter = ProjectMenuWriter(repository, reminderCoordinator, analyticsTracker)
 
@@ -270,7 +283,9 @@ class ChecklistDetailViewModel(
                     }
                 }
 
-                updateOrCreateContentState(checklist, defaultFill, additionalFills.size)
+                storedFill = defaultFill
+                ticks.onStored()
+                updateOrCreateContentState(checklist, defaultFill.ticked(), additionalFills.size)
             }
         }
 
@@ -281,6 +296,56 @@ class ChecklistDetailViewModel(
             }
         }
     }
+
+    private fun ChecklistFill.ticked(): ChecklistFill = if (ticks.keys.isEmpty()) this else copy(items = items.map { ticks.over(it.id, it) })
+
+    /** Puts the ticks on screen; a row whose tick is gone goes back to the stored one. */
+    private fun drawTicks(): Unit = updateContentState { state ->
+        val fill = state.defaultFill ?: return@updateContentState state
+        val stored = storedFill?.items?.associateBy { it.id }.orEmpty()
+        val drawn = fill.copy(
+            items = fill.items.map { item ->
+                if (ticks.shownAs(item.id) != null) ticks.over(item.id, item)
+                else stored[item.id]?.takeIf { it.checked != item.checked } ?: item
+            },
+        )
+        val snapshot = buildFolderState(state.checklist, drawn)
+        state.copy(
+            defaultFill = drawn,
+            folders = snapshot.folders,
+            visibleFillItemIds = snapshot.visibleFillItemIds,
+            levelNodes = snapshot.levelNodes,
+        )
+    }
+
+    // Every write of the fill has its turn in [FillWrites]: another screen or a notification may write it too.
+
+    /**
+     * Changes what is stored now, not what the screen holds. Begun, it ends: leaving the screen right after the tap
+     * must not lose it.
+     */
+    private suspend fun editFill(change: (ChecklistFill) -> ChecklistFill) = withContext(NonCancellable) {
+        FillWrites.inTurn { repository.updateFill(change(readFill())) }
+    }
+
+    /**
+     * [editFill], then the template: both or none. A task deleted from the fill only comes back with the next save
+     * of the edit screen.
+     */
+    private suspend fun editFillAndTemplate(template: Checklist, change: (ChecklistFill) -> ChecklistFill) =
+        withContext(NonCancellable) {
+            editFill(change)
+            repository.updateChecklistTemplate(template)
+        }
+
+    /** The stored fill; the screen's own one if the list was deleted meanwhile. */
+    private suspend fun readFill(): ChecklistFill =
+        repository.getDefaultFillByChecklistId(checklistId).first()
+            ?: (_screenState.value as? ChecklistDetailState.Content)?.defaultFill
+            ?: error("no default fill of list $checklistId")
+
+    /** Puts [fill], made from the screen's own state, back whole. */
+    private suspend fun saveFill(fill: ChecklistFill) = FillWrites.inTurn { repository.updateFill(fill) }
 
     private fun updateOrCreateContentState(
         checklist: Checklist,
@@ -1064,8 +1129,7 @@ class ChecklistDetailViewModel(
 
             viewModelScope.launch {
                 reminderCoordinator.disarmItemIfActive(checklistId, state.defaultFill.id, itemToDelete)
-                repository.updateFill(updatedFill)
-                repository.updateChecklistTemplate(updatedChecklist)
+                editFillAndTemplate(updatedChecklist) { fill -> fill.copy(items = fill.items.filterNot { it.id == itemId }) }
                 analyticsTracker.event(AnalyticsEvents.Item.AUTO_DELETED, mapOf(
                     AnalyticsParams.CHECKLIST_ID to checklistId.toString()
                 ))
@@ -1080,18 +1144,6 @@ class ChecklistDetailViewModel(
             } else {
                 item
             }
-        }
-
-        val updatedFill = state.defaultFill.copy(items = updatedItems)
-        // On screen before the write: the next tick builds on it, and the row does not wait for the database.
-        updateContentState {
-            val snapshot = buildFolderState(it.checklist, updatedFill)
-            it.copy(
-                defaultFill = updatedFill,
-                folders = snapshot.folders,
-                visibleFillItemIds = snapshot.visibleFillItemIds,
-                levelNodes = snapshot.levelNodes,
-            )
         }
 
         val eventName = if (checked) AnalyticsEvents.Item.CHECKED else AnalyticsEvents.Item.UNCHECKED
@@ -1109,8 +1161,24 @@ class ChecklistDetailViewModel(
             ))
         }
 
-        viewModelScope.launch {
-            repository.updateFill(updatedFill)
+        // On screen before the write: the row does not wait for the database.
+        ticks.set(
+            scope = viewModelScope,
+            key = itemId,
+            checked = checked,
+            atMillis = now,
+            onFailure = { e ->
+                logger.error(TAG, "check toggle failed for item $itemId: ${e.message}", e)
+                updateContentState { it.copy(snackbarMessage = SNACKBAR_ITEM_UPDATE_FAILED) }
+            },
+        ) {
+            // The name on screen goes with the tick: it may have been changed a moment ago.
+            val name = (_screenState.value as? ChecklistDetailState.Content)?.defaultFill?.items?.firstOrNull { it.id == itemId }?.text
+            editFill { stored ->
+                stored.ticked().let { fill ->
+                    fill.copy(items = fill.items.map { if (it.id == itemId && name != null && it.text != name) it.withText(name) else it })
+                }
+            }
         }
     }
 
@@ -1119,18 +1187,13 @@ class ChecklistDetailViewModel(
         if (state !is ChecklistDetailState.Content || state.defaultFill == null) return
         val itemId = state.noteDialogItemId ?: return
 
-        val updatedItems = state.defaultFill.items.map { item ->
-            if (item.id == itemId) {
-                item.withNote(state.editingNote.takeIf { it.isNotBlank() })
-            } else {
-                item
-            }
-        }
-
-        val updatedFill = state.defaultFill.copy(items = updatedItems)
+        val note = state.editingNote.takeIf { it.isNotBlank() }
+        fun ChecklistFill.noted() = copy(items = items.map { if (it.id == itemId) it.withNote(note) else it })
+        // In the state too: the next write made from it must carry the note.
+        updateContentState { it.copy(defaultFill = it.defaultFill?.noted()) }
 
         viewModelScope.launch {
-            repository.updateFill(updatedFill)
+            editFill { it.noted() }
             updateContentState { it.copy(noteDialogItemId = null, editingNote = "") }
         }
     }
@@ -1584,8 +1647,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
+            editFillAndTemplate(updatedChecklist) { stored -> stored.copy(items = stored.items + newFillItem) }
 
             // Schedule alarms for the new item if a reminder was parsed OR set via a chip.
             reminderCoordinator.armItem(
@@ -1771,7 +1833,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            repository.updateFill(updatedFill)
+            saveFill(updatedFill)
             repository.updateChecklistTemplate(updatedChecklist)
             analyticsTracker.event(
                 AnalyticsEvents.Folder.RENAMED,
@@ -2009,7 +2071,7 @@ class ChecklistDetailViewModel(
                 for (leaf in fillItemsToCancel) {
                     reminderCoordinator.disarmItem(checklistId, fill.id, leaf.id)
                 }
-                repository.updateFill(updatedFill)
+                saveFill(updatedFill)
                 repository.updateChecklistTemplate(updatedChecklist)
             }.onFailure { e ->
                 logger.error(
@@ -2080,7 +2142,7 @@ class ChecklistDetailViewModel(
                 )
                 val updatedFill = fill.copy(items = fill.items + newRow)
                 updateContentState { it.copy(defaultFill = updatedFill) }
-                repository.updateFill(updatedFill)
+                saveFill(updatedFill)
                 newRow.id
             }
 
@@ -2093,7 +2155,7 @@ class ChecklistDetailViewModel(
 
     private fun addItemToDay(weekday: Int, text: String) {
         val state = _screenState.value as? ChecklistDetailState.Content ?: return
-        val fill = state.defaultFill ?: return
+        if (state.defaultFill == null) return
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
 
@@ -2106,13 +2168,11 @@ class ChecklistDetailViewModel(
             weekday = weekday,
             templateItemId = newChecklistItem.id,
         )
-        val updatedFill = fill.copy(items = fill.items + newFillItem)
         val updatedChecklist = state.checklist.copy(items = state.checklist.items + newChecklistItem)
         updateContentState { it.copy(checklist = updatedChecklist) }
 
         viewModelScope.launch {
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
+            editFillAndTemplate(updatedChecklist) { stored -> stored.copy(items = stored.items + newFillItem) }
             analyticsTracker.event(AnalyticsEvents.Item.WEEKLY_ADDED, mapOf(
                 AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
                 "weekday" to weekday.toString()
@@ -2153,7 +2213,7 @@ class ChecklistDetailViewModel(
         updateContentState { it.copy(checklist = updatedChecklist, moveToDayItemId = null) }
 
         viewModelScope.launch {
-            repository.updateFill(updatedFill)
+            saveFill(updatedFill)
             repository.updateChecklistTemplate(updatedChecklist)
             analyticsTracker.event(AnalyticsEvents.Item.WEEKLY_MOVED, mapOf(
                 AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
@@ -2823,7 +2883,7 @@ class ChecklistDetailViewModel(
             // first of which dirtied the parent checklist with the OLD items before the second)
             // let a triggered push upload the stale half and stamp it newer, whose real-time
             // listener echo then clobbered this just-made local order on the next merge.
-            repository.reorderItems(updatedFill, updatedChecklist)
+            FillWrites.inTurn { repository.reorderItems(updatedFill, updatedChecklist) }
         }
     }
 
@@ -2878,8 +2938,7 @@ class ChecklistDetailViewModel(
         viewModelScope.launch {
             // Cancel any per-item alarms before persisting deletion
             reminderCoordinator.disarmItemIfActive(checklistId, fill.id, item)
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
+            editFillAndTemplate(updatedChecklist) { stored -> stored.copy(items = stored.items.filterNot { it.id == itemId }) }
             analyticsTracker.event(AnalyticsEvents.Item.DELETED, mapOf(
                 AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
                 "method" to "swipe",
@@ -2940,7 +2999,7 @@ class ChecklistDetailViewModel(
         }
 
         viewModelScope.launch {
-            repository.updateFill(restoredFill)
+            saveFill(restoredFill)
             repository.updateChecklistTemplate(restoredChecklist)
             analyticsTracker.event(AnalyticsEvents.Item.UNDO_DELETE, mapOf(
                 AnalyticsParams.CHECKLIST_ID to checklistId.toString()
@@ -2986,8 +3045,7 @@ class ChecklistDetailViewModel(
 
         viewModelScope.launch {
             reminderCoordinator.disarmItemIfActive(checklistId, fill.id, item)
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
+            editFillAndTemplate(updatedChecklist) { stored -> stored.copy(items = stored.items.filterNot { it.id == itemId }) }
             analyticsTracker.event(AnalyticsEvents.Item.DELETED, mapOf(
                 AnalyticsParams.CHECKLIST_ID to checklistId.toString(),
                 "method" to "sheet",
@@ -3066,14 +3124,15 @@ class ChecklistDetailViewModel(
 
     /**
      * Runs [block] on the stored row of [itemId]; a failure is logged and told, never swallowed.
-     * [what] names the caller in the log only.
+     * [what] names the caller in the log only. [block] has its turn in [FillWrites], so it must not wait for the user.
      */
     private fun withItem(what: String, itemId: String, block: suspend (ChecklistFill, ChecklistFillItem) -> Unit) {
         viewModelScope.launch {
             try {
-                val fill = (_screenState.value as? ChecklistDetailState.Content)?.defaultFill
-                val item = fill?.items?.firstOrNull { it.id == itemId } ?: error("task $itemId is not in the list")
-                block(fill, item)
+                FillWrites.inTurn {
+                    val fill = readFill()
+                    block(fill, fill.items.firstOrNull { it.id == itemId } ?: error("task $itemId is not in the list"))
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -3202,11 +3261,10 @@ class ChecklistDetailViewModel(
 
     private fun removeItemReminder(itemId: String) {
         viewModelScope.launch {
-            val state = _screenState.value as? ChecklistDetailState.Content ?: return@launch
-            val fill = state.defaultFill ?: return@launch
+            if ((_screenState.value as? ChecklistDetailState.Content)?.defaultFill == null) return@launch
 
             // Defensive: cancels both regardless of which was active, then writes cleared fields
-            reminderCoordinator.removeItemReminder(checklistId, fill, itemId)
+            FillWrites.inTurn { reminderCoordinator.removeItemReminder(checklistId, readFill(), itemId) }
 
             updateContentState {
                 it.copy(
@@ -3240,7 +3298,7 @@ class ChecklistDetailViewModel(
         val fill = state.defaultFill ?: return
 
         viewModelScope.launch {
-            val result = repository.togglePriority(fill.id, itemId)
+            val result = FillWrites.inTurn { repository.togglePriority(fill.id, itemId) }
             result.onFailure { e ->
                 analyticsTracker.event(
                     "item_priority_toggle_error",
@@ -3319,8 +3377,9 @@ class ChecklistDetailViewModel(
 
         // Persist
         viewModelScope.launch {
-            repository.updateFill(updatedFill)
-            repository.updateChecklistTemplate(updatedChecklist)
+            editFillAndTemplate(updatedChecklist) { stored ->
+                stored.copy(items = stored.items.map { if (it.id == itemId) it.withText(newText) else it })
+            }
             analyticsTracker.event(
                 "item_text_edited",
                 mapOf("checklist_id" to checklistId.toString())
@@ -3423,7 +3482,7 @@ class ChecklistDetailViewModel(
                 width = w,
                 height = h,
             )
-            repository.addAttachment(fillId, intent.itemId, attachment)
+            FillWrites.inTurn { repository.addAttachment(fillId, intent.itemId, attachment) }
             // review-rules:allow-observed-event — `attachment_added` is NOT in CsatManager's
             // observed set, so it cannot shift CSAT survey eligibility. Verified 2026-07-26.
             analyticsTracker.event(
@@ -3515,19 +3574,17 @@ class ChecklistDetailViewModel(
             return AttachResult.TOO_LARGE
         }
         val (w, h) = attachmentStorage.probeImage(storedPath, mimeType)
-        repository.addAttachment(
-            fillId, itemId,
-            Attachment(
-                id = attachmentId,
-                path = storedPath,
-                fileName = fileName,
-                mimeType = mimeType,
-                sizeBytes = sizeBytes,
-                createdAt = currentTimeMillis(),
-                width = w,
-                height = h,
-            ),
+        val attachment = Attachment(
+            id = attachmentId,
+            path = storedPath,
+            fileName = fileName,
+            mimeType = mimeType,
+            sizeBytes = sizeBytes,
+            createdAt = currentTimeMillis(),
+            width = w,
+            height = h,
         )
+        FillWrites.inTurn { repository.addAttachment(fillId, itemId, attachment) }
         // review-rules:allow-observed-event — see the sibling emit above; same event name,
         // not observed by CsatManager. Verified 2026-07-26.
         analyticsTracker.event(
@@ -3568,7 +3625,7 @@ class ChecklistDetailViewModel(
             if (wasLastAttachment) {
                 updateContentState { it.copy(attachmentViewerState = null) }
             }
-            repository.removeAttachment(fillId, itemId, attachmentId)
+            FillWrites.inTurn { repository.removeAttachment(fillId, itemId, attachmentId) }
             // Repository handles file deletion and DB persistence; Flow update follows.
             updateContentState { it.copy(snackbarMessage = SNACKBAR_ATTACHMENT_DELETED) }
         }

@@ -14,8 +14,6 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.C
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.applyItemCheck
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.cancelItemAlarms
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** What [ItemCheckWriter.setChecked] did. */
 enum class ItemCheckOutcome {
@@ -42,8 +40,7 @@ enum class ItemCheckOutcome {
  * - `item_checked` / `item_unchecked` and `fill_completed` carry the Inbox's param shapes, plus an
  *   optional `surface` (FEATURE_SPEC §12) so the desk stays in the same series.
  *
- * A write reads the whole fill and puts it back whole, so the writes of every host go one after another, in
- * the order of the taps: two at once would each keep only their own tick.
+ * A write reads the whole fill and puts it back whole, so it goes through [FillWrites], in the order of the taps.
  *
  * Throws on a missing checklist / fill / item or a failed write: the caller logs and tells the user.
  *
@@ -71,7 +68,7 @@ class ItemCheckWriter(
         source: String,
         surface: String? = null,
         atMillis: Long? = null,
-    ): ItemCheckOutcome = writes.withLock {
+    ): ItemCheckOutcome = FillWrites.inTurn {
         write(checklistId, fillId, itemId, checked, source, surface, atMillis ?: clock())
     }
 
@@ -173,8 +170,5 @@ class ItemCheckWriter(
 
     private companion object {
         const val TAG = "ItemCheckWriter"
-
-        /** Shared by the hosts, each of which has its own writer: the list, the desk, "My day", a notification. */
-        val writes = Mutex()
     }
 }

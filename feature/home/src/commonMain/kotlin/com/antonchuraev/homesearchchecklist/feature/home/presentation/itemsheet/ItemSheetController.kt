@@ -324,7 +324,8 @@ internal class ItemSheetController(
     /**
      * Runs [block] against the stored row behind the open sheet, inside ONE coroutine. Every failure
      * reports: no sheet / no row are logged, and anything the user would read as "my tap did nothing"
-     * also emits the update-failed message. [action] names the caller in the log line only.
+     * also emits the update-failed message. [action] names the caller in the log line only. [block] has its
+     * turn in [FillWrites], so it must not wait for the user.
      */
     private fun withOpenItem(action: String, block: suspend (Target) -> Unit) {
         val taskId = _state.value.taskId
@@ -341,12 +342,14 @@ internal class ItemSheetController(
 
         scope.launch {
             runCatching {
-                val checklist = repository.getChecklistById(row.checklistId)
-                    ?: error("Checklist ${row.checklistId} not found")
-                val fill = loadFill(row)
-                val item = fill.items.firstOrNull { it.id == taskId }
-                    ?: error("Task $taskId not found in fill ${fill.id}")
-                block(Target(row.checklistId, checklist, fill, item))
+                FillWrites.inTurn {
+                    val checklist = repository.getChecklistById(row.checklistId)
+                        ?: error("Checklist ${row.checklistId} not found")
+                    val fill = loadFill(row)
+                    val item = fill.items.firstOrNull { it.id == taskId }
+                        ?: error("Task $taskId not found in fill ${fill.id}")
+                    block(Target(row.checklistId, checklist, fill, item))
+                }
             }.onFailure { e ->
                 if (e is CancellationException) throw e
                 logger.error(tag, "$action failed for task $taskId: ${e.message}", e)
@@ -373,23 +376,25 @@ internal class ItemSheetController(
         removing += taskId
         scope.launch {
             runCatching {
-                val checklist = repository.getChecklistById(row.checklistId)
-                    ?: error("Checklist ${row.checklistId} not found")
-                val fill = loadFill(row)
-                val target = fill.items.firstOrNull { it.id == taskId }
-                    ?: error("Task $taskId not found in fill ${fill.id}")
+                FillWrites.inTurn {
+                    val checklist = repository.getChecklistById(row.checklistId)
+                        ?: error("Checklist ${row.checklistId} not found")
+                    val fill = loadFill(row)
+                    val target = fill.items.firstOrNull { it.id == taskId }
+                        ?: error("Task $taskId not found in fill ${fill.id}")
 
-                reminderCoordinator.disarmItemIfActive(row.checklistId, fill.id, target)
-                repository.updateFill(fill.copy(items = fill.items.filterNot { it.id == taskId }))
-                // Only the DEFAULT fill mirrors the template. An extra fill is a session of its own
-                // (FillDetailViewModel writes fill-only): removing its row from the template would
-                // drop the item from every future fill.
-                if (fill.isDefault) {
-                    val removedTemplateId = target.templateItemId
-                        ?: checklist.items.firstOrNull { !it.isFolder && it.text == target.text }?.id
-                    repository.updateChecklistTemplate(
-                        checklist.copy(items = checklist.items.filterNot { it.id == removedTemplateId })
-                    )
+                    reminderCoordinator.disarmItemIfActive(row.checklistId, fill.id, target)
+                    repository.updateFill(fill.copy(items = fill.items.filterNot { it.id == taskId }))
+                    // Only the DEFAULT fill mirrors the template. An extra fill is a session of its own
+                    // (FillDetailViewModel writes fill-only): removing its row from the template would
+                    // drop the item from every future fill.
+                    if (fill.isDefault) {
+                        val removedTemplateId = target.templateItemId
+                            ?: checklist.items.firstOrNull { !it.isFolder && it.text == target.text }?.id
+                        repository.updateChecklistTemplate(
+                            checklist.copy(items = checklist.items.filterNot { it.id == removedTemplateId })
+                        )
+                    }
                 }
             }.onSuccess {
                 close()
@@ -945,20 +950,17 @@ internal class ItemSheetController(
                 }
 
                 val (width, height) = attachmentStorage.probeImage(storedPath, action.mimeType)
-                repository.addAttachment(
-                    fill.id,
-                    action.taskId,
-                    Attachment(
-                        id = attachmentId,
-                        path = storedPath,
-                        fileName = action.fileName,
-                        mimeType = action.mimeType,
-                        sizeBytes = sizeBytes,
-                        createdAt = currentTimeMillis(),
-                        width = width,
-                        height = height,
-                    ),
+                val attachment = Attachment(
+                    id = attachmentId,
+                    path = storedPath,
+                    fileName = action.fileName,
+                    mimeType = action.mimeType,
+                    sizeBytes = sizeBytes,
+                    createdAt = currentTimeMillis(),
+                    width = width,
+                    height = height,
                 )
+                FillWrites.inTurn { repository.addAttachment(fill.id, action.taskId, attachment) }
                 // review-rules:allow-observed-event — `attachment_added` is NOT in CsatManager's
                 // observed set, so it cannot shift CSAT survey eligibility.
                 analytics.event(

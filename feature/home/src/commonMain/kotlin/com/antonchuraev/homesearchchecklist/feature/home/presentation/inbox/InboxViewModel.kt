@@ -77,6 +77,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.Che
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.exactalarm.ExactAlarmAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.fullscreen.FullScreenAsk
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.OptimisticTicks
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverMove
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverTarget
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
@@ -229,7 +230,7 @@ class InboxViewModel(
 
     /** What the database showed last. */
     private var storedPages: List<InboxPage>? = null
-    private val pendingTicks = PendingTicks()
+    private val pendingTicks = OptimisticTicks(isStored = { id, checked -> storedPages?.showsAlready(id, checked) == true }, redraw = ::showPages)
     private val displayed = DisplayedPages()
     private val _selectedPage = MutableStateFlow(0)
     private val _draft = MutableStateFlow(TaskDraft())
@@ -864,7 +865,7 @@ class InboxViewModel(
                 setLoadError(Res.string.main_error_description)
             }.collect { pages ->
                 storedPages = pages
-                pendingTicks.onStored(pages)
+                if (pages != null) pendingTicks.onStored()
                 showPages()
                 // Any successful emission clears the error, whoever fixed it. Without this a failed
                 // ensureInbox followed by the row arriving from a sync on another device would pin
@@ -1362,32 +1363,25 @@ class InboxViewModel(
         }
 
         val now = currentTimeMillis()
-        val token = pendingTicks.add(taskId, checked, now)
-        showPages()
-
-        viewModelScope.launch {
-            runCatching {
-                checkWriter.setChecked(
-                    checklistId = page.checklistId,
-                    fillId = null,
-                    itemId = taskId,
-                    checked = checked,
-                    source = source,
-                    atMillis = now,
-                )
-            }.onSuccess {
-                pendingTicks.written(taskId, token, storedPages)
-                showPages()
-                // The database may never show this very value: another device can overwrite it at once.
-                delay(TICK_SETTLE_MILLIS)
-                if (pendingTicks.forget(taskId, token)) showPages()
-            }.onFailure { e ->
-                if (e is CancellationException) throw e
+        pendingTicks.set(
+            scope = viewModelScope,
+            key = taskId,
+            checked = checked,
+            atMillis = now,
+            onFailure = { e ->
                 logger.error(TAG, "check toggle failed for task $taskId: ${e.message}", e)
                 // The checkbox goes back to the stored value, which reads as "my tap did nothing": say so out loud.
-                if (pendingTicks.forget(taskId, token)) showPages()
                 emitMessage(Res.string.inbox_task_update_failed)
-            }
+            },
+        ) {
+            checkWriter.setChecked(
+                checklistId = page.checklistId,
+                fillId = null,
+                itemId = taskId,
+                checked = checked,
+                source = source,
+                atMillis = now,
+            )
         }
     }
 
@@ -1826,9 +1820,6 @@ class InboxViewModel(
          * sitting under "Today" after its time has visibly gone.
          */
         const val CLOCK_TICK_MILLIS = 60_000L
-
-        /** How long a written tick may stay drawn over what the database shows. */
-        const val TICK_SETTLE_MILLIS = 5_000L
 
         /** How long a swipe hides the plan-your-day invitation. 24 hours. */
         const val PLAN_NUDGE_SNOOZE_MILLIS = 24L * 60L * 60L * 1000L

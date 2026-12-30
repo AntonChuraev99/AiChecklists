@@ -7,6 +7,8 @@ import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.core.navigation.api.AppNavigator
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.DayTicks
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.tickKey
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import androidx.lifecycle.viewModelScope
@@ -59,6 +63,8 @@ class CalendarViewModel(
      * "now" to a deterministic timestamp (avoids test brittleness from live clocks).
      */
     internal val clock: () -> Long = { currentTimeMillis() },
+    /** The ticks of this tab, made by `TodayViewModel`; the default is for hand-built test VMs. */
+    private val dayTicks: DayTicks = DayTicks(),
 ) : AppViewModel<CalendarState, CalendarIntent, Nothing>() {
 
     /** The local day: the next one comes at midnight, or when a screen is shown again after it. */
@@ -95,12 +101,40 @@ class CalendarViewModel(
         val extra = shownWeek.map { week -> week?.let { extraRange(window, it) } }
             .distinctUntilChanged()
             .flatMapLatest { range -> if (range == null) flowOf(emptyList()) else observe(range) }
-        combine(observe(window), extra) { base, more ->
-            CalendarWeekState.Content(calendarDays(base + more, date, TimeZone.currentSystemDefault())) as CalendarWeekState
+        val stored = combine(observe(window), extra) { base, more -> base + more }.onEach { infos ->
+            storedInfos = infos
+            dayTicks.ticks.onStored()
+        }
+        dayTicks.readBy(stored, isStoredInWeek).onCompletion { storedInfos = emptyList() }.combine(dayTicks.changes) { infos, _ ->
+            CalendarWeekState.Content(calendarDays(infos.withTicks(), date, TimeZone.currentSystemDefault())) as CalendarWeekState
         }
     }.catch { e ->
         logger.error(TAG, "calendar week failed to load: ${e.message}", e)
         emit(CalendarWeekState.Failed)
+    }
+
+    private var storedInfos: List<TodayReminderInfo> = emptyList()
+
+    /** A task the page has no entry of has nothing to wait for. */
+    private val isStoredInWeek: (String, Boolean) -> Boolean = { key, checked ->
+        val entries = storedInfos.filter { it is TodayReminderInfo.ItemLevel && tickKey(it.fillId, it.itemId) == key }
+        entries.isEmpty() || entries.any { it.isDone } == checked
+    }
+
+    /** Ticks the database has not shown yet. A repeating task is done on the ticked day only. */
+    private fun List<TodayReminderInfo>.withTicks(): List<TodayReminderInfo> {
+        val ticks = dayTicks.ticks
+        if (ticks.keys.isEmpty()) return this
+        return map { info ->
+            if (info !is TodayReminderInfo.ItemLevel) return@map info
+            val key = tickKey(info.fillId, info.itemId)
+            val done = when (ticks.shownAs(key)) {
+                null -> info.isDone
+                true -> info.isDone || info.reminderAt == dayTicks.dueAt[key]
+                false -> false
+            }
+            if (done == info.isDone) info else info.copy(isDone = done)
+        }
     }
 
     private fun observe(range: DayRange): Flow<List<TodayReminderInfo>> {

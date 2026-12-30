@@ -546,6 +546,67 @@ class DeskViewModelTest {
         assertEquals(1, h.analytics.events.count { it.first == AnalyticsEvents.Item.CHECKED }, "one tick, one event")
     }
 
+    // ── A tick is on the desk before the database has it ─────────────────────
+
+    /** "Trip" shows a fill of its own, so its done rows come from the stream of done tasks. */
+    @Test
+    fun aTick_isOnTheDeskBeforeTheWriteEnds_andAFailedOneGoesBack() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(checklistTile(1, PACKING_ID, "Square"), checklistTile(2, PACKING_ID, "Square").copy(fillId = TRIP_FILL_ID, position = 1)))
+        val trip = packingWithTripFill(h)
+        val own = h.repo.fills.getValue(PACKING_FILL_ID).items.single()
+        advanceUntilIdle()
+        val messages = mutableListOf<DeskSideEffect>()
+        backgroundScope.launch { h.vm.sideEffect.collect { messages += it } }
+        fun done(tile: Long) = (((h.vm.screenState.value as DeskScreenState.Content).tiles.getValue(tile) as DeskTileContent.Ready).data as DeskTileData.Progress).done
+        runCurrent()
+        assertEquals(listOf(0, 0), listOf(done(1), done(2)))
+
+        val gate = CompletableDeferred<Unit>()
+        h.repo.gate = gate
+        try {
+            h.vm.sendIntent(DeskIntent.ToggleItem(PACKING_ID, PACKING_FILL_ID, own.id, checked = true, surface = DeskItemSurface.Checklist))
+            h.vm.sendIntent(DeskIntent.ToggleItem(PACKING_ID, TRIP_FILL_ID, trip.id, checked = true, surface = DeskItemSurface.Checklist))
+            runCurrent()
+            assertEquals(false, h.repo.fills.getValue(PACKING_FILL_ID).items.single().checked, "the write is still running")
+            assertEquals(listOf(1, 1), listOf(done(1), done(2)))
+
+            h.repo.failure = IllegalStateException("disk full")
+            gate.complete(Unit)
+            runCurrent()
+            assertEquals(listOf(0, 0), listOf(done(1), done(2)))
+            assertEquals(List(2) { DeskSideEffect.ShowMessage(DeskMessage.ItemUpdateFailed) as DeskSideEffect }, messages.toList())
+        } finally {
+            // A write left waiting would hold the shared queue for the next test.
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+    }
+
+    @Test
+    fun aTickInTheItemSheet_isThereAtOnce() = runTest(dispatcher) {
+        val h = harness(this, tiles = listOf(tile(1, "Today", "Large", 0)), seed = inboxWith(ChecklistFillItem(text = "a", checked = false)))
+        val item = h.repo.fills.getValue(INBOX_FILL_ID).items.single()
+        h.vm.sendIntent(DeskIntent.OpenItem(DeskItemSheetTarget(INBOX_ID, INBOX_FILL_ID, item.id)))
+        runCurrent()
+        fun shown() = (h.vm.screenState.value as DeskScreenState.Content).itemSheetUi?.item?.checked
+        assertEquals(false, shown())
+
+        val gate = CompletableDeferred<Unit>()
+        h.repo.gate = gate
+        try {
+            h.vm.sendIntent(DeskIntent.ToggleItem(INBOX_ID, INBOX_FILL_ID, item.id, checked = true, surface = DeskItemSurface.Sheet))
+            runCurrent()
+            assertEquals(true, shown())
+            gate.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(true, shown())
+        } finally {
+            // A write left waiting would hold the shared queue for the next test.
+            gate.complete(Unit)
+            advanceUntilIdle()
+        }
+    }
+
     /** "Packing": template [Passport], default fill + an extra fill "Trip May", both linked to it. */
     private fun packingWithTripFill(h: Harness): ChecklistFillItem {
         val template = ChecklistItem(text = "Passport")
@@ -989,6 +1050,9 @@ class DeskViewModelTest {
         openDesk(FakeDeskPrefs(autoAdded = emptySet()), seed = four) { h -> assertFalse(aiEntryHeld(h)) }
     }
 
+    private fun checklistTile(id: Long, checklistId: Long, size: String) =
+        tile(id, "Progress", size, 0).copy(bindingType = "checklist", checklistId = checklistId)
+
     private fun exampleTile(id: Long) = DeskTileEntity(
         id = id, tileKey = "t$id", kind = "Checklist", size = "Square", position = 0,
         bindingType = "example", templateId = "weekly-grocery-list", createdAt = 1,
@@ -1074,6 +1138,10 @@ class DeskViewModelTest {
         private val fillsFlow = MutableStateFlow<Map<Long, ChecklistFill>>(emptyMap())
         val fills: Map<Long, ChecklistFill> get() = fillsFlow.value
 
+        /** Every write waits for it. */
+        var gate: CompletableDeferred<Unit>? = null
+        var failure: Exception? = null
+
         /** Observers only: a one-shot read leaves at its first value. */
         var fillSubscriptions = 0
 
@@ -1123,7 +1191,11 @@ class DeskViewModelTest {
         override suspend fun getFillById(id: Long): ChecklistFill? = fills[id]
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 1
         override suspend fun addFill(fill: ChecklistFill): Long = 0L
-        override suspend fun updateFill(fill: ChecklistFill) { fillsFlow.value = fillsFlow.value + (fill.id to fill) }
+        override suspend fun updateFill(fill: ChecklistFill) {
+            gate?.await()
+            failure?.let { throw it }
+            fillsFlow.value = fillsFlow.value + (fill.id to fill)
+        }
         override suspend fun deleteFill(fill: ChecklistFill) {}
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
         override fun observeRemindersInRange(fromMs: Long, toMs: Long): Flow<List<TodayReminderInfo>> = flowOf(emptyList())

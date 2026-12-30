@@ -36,6 +36,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.fills.Fill
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.HomeHintViewModel
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.hints.StoredHomeHintFacts
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.InboxViewModel
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.DayTicks
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.inbox.asSource
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.usecase.CarryOverUseCase
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.projects.ProjectsViewModel
@@ -71,6 +72,7 @@ private fun HomeHintRecord.isFirstDay(): Boolean = group == null ||
 
 val homeFeatureModule = module {
     single<DeskAiWidgetApi> { DeskAiWidgetApiImpl(transport = get(), logger = get()) }
+    single { DayTicks() }
     viewModelOf(::MainScreenViewModel)
     // Explicit, not viewModelOf: that one would ask Koin for the clock too.
     viewModel {
@@ -78,6 +80,7 @@ val homeFeatureModule = module {
             get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(), get(),
             get(), get(), get(), get(), get(), get(),
             fullScreenAsk = get(),
+            dayTicks = get(),
         )
     }
     // v2 Inbox tab. Constructor-injected only (no runtime parameters), so viewModelOf resolves every
@@ -235,7 +238,7 @@ val homeFeatureModule = module {
             onHome = snapshotFlow { navigator.backStack.lastOrNull() is AppNavRoute.Inbox },
         )
     }
-    viewModel { CalendarViewModel(get(), get(), get()) }
+    viewModel { CalendarViewModel(get(), get(), get(), dayTicks = get()) }
     viewModel { (checklistId: Long, currentFolderId: String?) ->
         // Last get() = the app-wide CoroutineScope (core:common:impl) — confirmFolderDelete needs a
         // scope that outlives this entry, because it pops itself before the delete is persisted.

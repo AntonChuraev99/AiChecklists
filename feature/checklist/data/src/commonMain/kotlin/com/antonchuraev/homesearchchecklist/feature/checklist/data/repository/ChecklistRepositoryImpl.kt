@@ -39,7 +39,10 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.norma
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.ChecklistRepository
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -49,6 +52,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class ChecklistRepositoryImpl(
@@ -60,6 +64,9 @@ class ChecklistRepositoryImpl(
     private val logger: AppLogger,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ChecklistRepository {
+
+    /** For what the caller must not wait for: without a network Storage retries for minutes. */
+    private val cloudCleanupScope = CoroutineScope(SupervisorJob() + dispatcher)
 
     // Converters instantiated once; reused by the crash-tolerant checklists mapping below.
     private val itemConverters = ChecklistItemConverters()
@@ -606,10 +613,11 @@ class ChecklistRepositoryImpl(
         // fails) is safer than file orphan (silently consumes user storage forever).
         val targetItem = fillEntity.items.firstOrNull { it.id == itemId }
         val targetAttachment = targetItem?.attachments?.firstOrNull { it.id == attachmentId }
-        // Cloud object first (orphan there leaks Storage quota), then the local cache.
+        // Cloud object first (orphan there leaks Storage quota), then the local cache. Not waited for: the
+        // caller holds the queue that every other write of a fill waits in.
         val storagePath = targetAttachment?.storagePath
         if (storagePath != null) {
-            deleteCloudObject(storagePath)
+            cloudCleanupScope.launch(start = CoroutineStart.UNDISPATCHED) { deleteCloudObject(storagePath) }
         }
         val attachmentPath = targetAttachment?.path
         if (attachmentPath != null) {

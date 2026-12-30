@@ -65,6 +65,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -85,7 +87,9 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.computePresetReminderAt
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.create.defaultDayScreenPreset
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckOutcome
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.DayTicks
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.tickKey
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.keepWithinToday
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.nexttask.oneHourLater
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.canAddReminder
@@ -237,6 +241,8 @@ class TodayViewModel(
     /** "When should I remind you?" about the task just captured: the question the Inbox and the desk show too. */
     val captureQuestion: CaptureQuestionHolder? = null,
     private val fullScreenAsk: FullScreenAsk? = null,
+    // Shared with the week beside this page; the default is for hand-built test VMs.
+    private val dayTicks: DayTicks = DayTicks(),
     /** "Now"; tests move it. */
     private val clock: () -> Long = { currentTimeMillis() },
 ) : AppViewModel<TodayScreenState, TodayIntent, TodaySideEffect>() {
@@ -810,17 +816,24 @@ class TodayViewModel(
      * what stands here. Tomorrow and the undated tasks are read only once nothing of it all is left.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    private fun observeDay(range: Pair<Long, Long>): Flow<MyDayState.Content> =
-        combine(
+    private fun observeDay(range: Pair<Long, Long>): Flow<MyDayState.Content> {
+        val stored = combine(
             carryOver?.observeOverdue(Instant.fromEpochMilliseconds(range.first)) ?: flowOf(emptyList()),
             repository.observeRemindersInRange(range.first, range.second),
-        ) { overdue, ofToday -> (overdue + ofToday).map { it.toMyDayTask() } }.flatMapLatest { today ->
+        ) { overdue, ofToday -> (overdue + ofToday).map { it.toMyDayTask() } }.onEach { tasks ->
+            storedOpen = tasks.mapTo(HashSet()) { it.tickKey }
+            dayTicks.ticks.onStored()
+        }
+        val shown = dayTicks.readBy(stored, isStoredOnMyDay).onCompletion { storedOpen = null }
+            .combine(dayTicks.changes) { tasks, _ -> tasks.withTicks() }
+            .distinctUntilChanged()
+        return shown.flatMapLatest { today ->
             if (today.isNotEmpty()) {
                 flowOf(MyDayState.Content(nowMillis = range.first, today = today))
             } else {
                 val (tomorrowStart, tomorrowEnd) = computeTodayRange(range.second + 1)
                 combine(
-                    completedItems?.observeItemsCompletedSince(range.first)?.map { it.size } ?: flowOf(0),
+                    observeDoneCount(range.first),
                     repository.observeRemindersInRange(tomorrowStart, tomorrowEnd),
                     observeUndated(),
                 ) { done, tomorrow, undated ->
@@ -834,6 +847,55 @@ class TodayViewModel(
                 }
             }
         }
+    }
+
+    // ─── Ticks the database has not shown yet ────────────────────────────────
+
+    /** The open tasks of My day as last read; null = the page is not being read. */
+    private var storedOpen: Set<String>? = null
+
+    /** The done ones, read only on an empty day. */
+    private var storedDone: Set<String>? = null
+
+    /** Rows a tick took off the page, for the undo. */
+    private val tickedRows = HashMap<String, List<MyDayTask>>()
+    private val autoDeleted = HashSet<String>()
+
+    private val MyDayTask.tickKey: String get() = tickKey(fillId, itemId)
+
+    private val isStoredOnMyDay: (String, Boolean) -> Boolean = { key, checked ->
+        val open = storedOpen
+        when {
+            open == null -> true
+            checked -> key !in open && (storedDone?.contains(key) != false || key in autoDeleted)
+            else -> key in open || key !in tickedRows
+        }
+    }
+
+    private fun List<MyDayTask>.withTicks(): List<MyDayTask> {
+        val ticks = dayTicks.ticks
+        if (ticks.keys.isEmpty()) return this
+        val rows = groupBy { it.tickKey }
+        val (ticked, unticked) = ticks.keys.partition { ticks.shownAs(it) == true }
+        ticked.forEach { key -> rows[key]?.let { tickedRows[key] = it } }
+        return filterNot { it.tickKey in ticked } + unticked.filterNot { it in rows }.flatMap { tickedRows[it].orEmpty() }
+    }
+
+    private fun observeDoneCount(sinceMillis: Long): Flow<Int> {
+        val done = completedItems?.observeItemsCompletedSince(sinceMillis) ?: return flowOf(0)
+        return done.map { items -> items.mapTo(HashSet()) { tickKey(it.fillId, it.item.id) } }
+            .onEach {
+                storedDone = it
+                dayTicks.ticks.onStored()
+            }
+            .onCompletion { storedDone = null }
+            .combine(dayTicks.changes) { stored, _ ->
+                val ticks = dayTicks.ticks
+                stored.count { ticks.shownAs(it) != false } +
+                    ticks.keys.count { ticks.shownAs(it) == true && it !in stored && it !in autoDeleted }
+            }
+            .distinctUntilChanged()
+    }
 
     private fun observeUndated(): Flow<List<UndatedTask>> =
         combine(repository.observeInbox(), repository.projects) { inbox, projects ->
@@ -913,15 +975,8 @@ class TodayViewModel(
 
     // ─── My day actions ───────────────────────────────────────────────────────
 
-    /** The Inbox's own tick write. The row leaves the page, so the message carries the way back. */
-    private fun markDone(task: MyDayTask, source: String) = onMyDayTask("mark done", task.itemId) { itemId ->
-        val outcome = checkWriter.setChecked(
-            checklistId = task.checklistId,
-            fillId = task.fillId,
-            itemId = itemId,
-            checked = true,
-            source = source,
-        )
+    /** The Inbox's own tick write. The row leaves the page at once, so the message carries the way back. */
+    private fun markDone(task: MyDayTask, source: String) = tick("mark done", task, done = true, source) { outcome ->
         when (outcome) {
             ItemCheckOutcome.Written -> emitSideEffect(
                 TodaySideEffect.ShowUndoDone(
@@ -933,18 +988,45 @@ class TodayViewModel(
             // Deleted by the list's own setting: there is no row to bring back.
             ItemCheckOutcome.AutoDeleted -> showMessage(Res.string.my_day_marked_done)
             // The second half of a double tap; the first one has already answered.
-            ItemCheckOutcome.Unchanged -> logger.debug(TAG, "mark done: item $itemId already done")
+            ItemCheckOutcome.Unchanged -> logger.debug(TAG, "mark done: item ${task.itemId} already done")
         }
     }
 
-    private fun undoDone(task: MyDayTask, source: String = SOURCE_MY_DAY_UNDO) = onMyDayTask("undo done", task.itemId) { itemId ->
-        checkWriter.setChecked(
-            checklistId = task.checklistId,
-            fillId = task.fillId,
-            itemId = itemId,
-            checked = false,
-            source = source,
-        )
+    private fun undoDone(task: MyDayTask, source: String = SOURCE_MY_DAY_UNDO) {
+        // Only the undo brings a row back to My day; a task unticked on the calendar may be of any day.
+        if (source != SOURCE_MY_DAY_UNDO) tickedRows.remove(task.tickKey)
+        tick("undo done", task, done = false, source) {}
+    }
+
+    private fun tick(what: String, task: MyDayTask, done: Boolean, source: String, onWritten: suspend (ItemCheckOutcome) -> Unit) {
+        val itemId = task.itemId ?: return onMyDayTask(what, null) {}
+        val key = task.tickKey
+        if (dayTicks.ticks.isWriting(key, done)) {
+            logger.debug(TAG, "$what: item $itemId is being written")
+            return
+        }
+        val now = clock()
+        dayTicks.dueAt[key] = task.dueAt
+        dayTicks.ticks.set(
+            scope = viewModelScope,
+            key = key,
+            checked = done,
+            atMillis = now,
+            onFailure = { e ->
+                logger.error(TAG, "$what failed: ${e.message}", e)
+                showMessage(Res.string.inbox_task_update_failed)
+            },
+            onWritten = onWritten,
+        ) {
+            checkWriter.setChecked(
+                checklistId = task.checklistId,
+                fillId = task.fillId,
+                itemId = itemId,
+                checked = done,
+                source = source,
+                atMillis = now,
+            ).also { if (it == ItemCheckOutcome.AutoDeleted) autoDeleted += key }
+        }
     }
 
     private fun moveOneHourLater(task: MyDayTask) = onMyDayTask("move later", task.itemId) { itemId ->

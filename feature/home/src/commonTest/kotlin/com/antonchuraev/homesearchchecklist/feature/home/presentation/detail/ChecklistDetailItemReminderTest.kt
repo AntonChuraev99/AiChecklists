@@ -44,6 +44,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.itemsheet.ItemCheckWriter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -143,6 +152,8 @@ class ChecklistDetailItemReminderTest {
 
     @AfterTest
     fun tearDown() {
+        // A write left waiting would hold the shared queue for the next test.
+        repository.gate?.complete(Unit)
         Dispatchers.resetMain()
     }
 
@@ -791,6 +802,113 @@ class ChecklistDetailItemReminderTest {
     }
 
     @Test
+    fun aLateOldEmission_doesNotTakeASecondTickOff() = runTest {
+        repository.stores = true
+        repository.emits = false
+        val vm = createViewModel()
+        fun shown() = contentState(vm).defaultFill!!.items.filter { it.checked }.map { it.text }.toSet()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+        val afterTheFirst = repository.lastUpdatedFill!!
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithOneShotReminder.id, true))
+        repository.defaultFillFlow.value = afterTheFirst
+        assertEquals(setOf("Task A", "Task B"), shown())
+
+        repository.defaultFillFlow.value = repository.lastUpdatedFill
+        assertEquals(setOf("Task A", "Task B"), shown())
+        // The database owns the rows again: an untick made elsewhere shows.
+        repository.defaultFillFlow.value = afterTheFirst
+        assertEquals(setOf("Task A"), shown())
+    }
+
+    @Test
+    fun aFailedTick_goesBack_andSaysSo() = runTest {
+        repository.failure = IllegalStateException("disk full")
+        val vm = createViewModel()
+
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+
+        assertEquals(emptyList(), contentState(vm).defaultFill!!.items.filter { it.checked })
+        assertEquals("item_update_failed", contentState(vm).snackbarMessage)
+    }
+
+    /** Whatever is written while another write runs keeps what that one wrote. */
+    @Test
+    fun aNoteARenameAndTicksAtOnce_areAllKept() = runTest {
+        repository.stores = true
+        val vm = createViewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.gate = gate
+
+        vm.onIntent(ChecklistDetailIntent.OnAddNoteClick(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnNoteChanged("two litres"))
+        vm.onIntent(ChecklistDetailIntent.OnSaveNote)
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemNoReminder.id, true))
+        vm.onIntent(ChecklistDetailIntent.OnStartItemTextEdit(itemWithOneShotReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnItemTextDraftChange("Renamed"))
+        vm.onIntent(ChecklistDetailIntent.OnConfirmItemTextEdit)
+        vm.onIntent(ChecklistDetailIntent.OnItemCheckedChange(itemWithRepeatReminder.id, true))
+        gate.complete(Unit)
+
+        val (a, b, c) = repository.lastUpdatedFill!!.items.sortedBy { it.id != itemNoReminder.id }.let { all ->
+            listOf(itemNoReminder, itemWithOneShotReminder, itemWithRepeatReminder).map { i -> all.single { it.id == i.id } }
+        }
+        assertEquals("two litres" to true, a.note to a.checked)
+        assertEquals("Renamed", b.text)
+        assertTrue(c.checked)
+    }
+
+    /** A notification, the desk: another screen writes the same list while this one is open. */
+    @Test
+    fun aNote_keepsATickMadeOutsideThisScreen() = runTest {
+        repository.stores = true
+        repository.emits = false
+        val vm = createViewModel()
+        ItemCheckWriter(repository, scheduler, FakeAnalyticsTracker(), NoOpAppLogger)
+            .setChecked(1L, null, itemWithOneShotReminder.id, checked = true, source = "notification")
+
+        vm.onIntent(ChecklistDetailIntent.OnAddNoteClick(itemNoReminder.id))
+        vm.onIntent(ChecklistDetailIntent.OnNoteChanged("two litres"))
+        vm.onIntent(ChecklistDetailIntent.OnSaveNote)
+
+        val items = repository.lastUpdatedFill!!.items
+        assertTrue(items.single { it.id == itemWithOneShotReminder.id }.checked)
+        assertEquals("two litres", items.single { it.id == itemNoReminder.id }.note)
+    }
+
+    @Test
+    fun anAddedTask_keepsATickMadeOutsideThisScreen() = runTest {
+        repository.stores = true
+        repository.emits = false
+        val vm = createViewModel()
+        ItemCheckWriter(repository, scheduler, FakeAnalyticsTracker(), NoOpAppLogger)
+            .setChecked(1L, null, itemWithOneShotReminder.id, checked = true, source = "notification")
+
+        vm.onIntent(ChecklistDetailIntent.OnItemInputChanged("Task D"))
+        vm.onIntent(ChecklistDetailIntent.OnAddItemWithParse)
+
+        val items = repository.lastUpdatedFill!!.items
+        assertTrue(items.single { it.id == itemWithOneShotReminder.id }.checked)
+        assertEquals("Task D", items.last().text)
+    }
+
+    /** Gone from the fill but left in the template, a task comes back with the next save of the edit screen. */
+    @Test
+    fun aDeleteInterruptedByLeavingTheScreen_reachesTheTemplateToo() = runTest {
+        repository.stores = true
+        val vm = createViewModel()
+        val gate = CompletableDeferred<Unit>()
+        repository.gate = gate
+
+        vm.onIntent(ChecklistDetailIntent.OnDeleteItemFromSheet(itemNoReminder.id))
+        vm.viewModelScope.cancel()
+        gate.complete(Unit)
+
+        assertTrue(repository.lastUpdatedFill!!.items.none { it.id == itemNoReminder.id })
+        assertEquals(listOf("Task B", "Task C"), repository.lastTemplate?.items?.map { it.text })
+    }
+
+    @Test
     fun onItemCheckedChange_withoutReminder_doesNotCancelAnything() = runTest {
         val vm = createViewModel()
 
@@ -1197,14 +1315,27 @@ class ChecklistDetailItemReminderTest {
 
     private class FakeChecklistRepository : ChecklistRepository {
         var storedChecklist: Checklist? = null
+        var lastTemplate: Checklist? = null
         val defaultFillFlow = MutableStateFlow<ChecklistFill?>(null)
         var lastUpdatedFill: ChecklistFill? = null
+
+        /** A read sees the last write; with [emits] the observers hear of it too. */
+        var stores = false
+        var emits = true
+
+        /** Every write waits for it. */
+        var gate: CompletableDeferred<Unit>? = null
+        var failure: Exception? = null
         var activeRemindersCount: Int = 0
 
         override val checklists: Flow<List<Checklist>> = flowOf(emptyList())
         override suspend fun addChecklist(checklist: Checklist): Long = 1L
         override suspend fun updateChecklist(checklist: Checklist) {}
-        override suspend fun updateChecklistTemplate(checklist: Checklist) {}
+        override suspend fun updateChecklistTemplate(checklist: Checklist) {
+            // Room does not start a write for a cancelled caller.
+            currentCoroutineContext().ensureActive()
+            lastTemplate = checklist
+        }
         override suspend fun deleteChecklist(checklist: Checklist) {}
         override suspend fun getChecklistById(id: Long): Checklist? = storedChecklist
         override fun observeChecklistById(id: Long): Flow<Checklist?> = flowOf(storedChecklist)
@@ -1216,12 +1347,22 @@ class ChecklistDetailItemReminderTest {
         override suspend fun getActiveReminders(): List<ChecklistReminderInfo> = emptyList()
         override suspend fun getDefaultFillOneShot(checklistId: Long): ChecklistFill? = defaultFillFlow.value
         override fun getFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
-        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> = defaultFillFlow
+        override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> =
+            if (!stores) defaultFillFlow else flow {
+                // Like Room: a new reader sees what is stored, an observer hears of it later.
+                emit(lastUpdatedFill ?: defaultFillFlow.value)
+                emitAll(defaultFillFlow.drop(1))
+            }
         override fun getAdditionalFillsByChecklistId(checklistId: Long): Flow<List<ChecklistFill>> = flowOf(emptyList())
         override suspend fun getFillById(id: Long): ChecklistFill? = null
         override suspend fun getFillCountByChecklistId(checklistId: Long): Int = 0
         override suspend fun addFill(fill: ChecklistFill): Long = 1L
-        override suspend fun updateFill(fill: ChecklistFill) { lastUpdatedFill = fill }
+        override suspend fun updateFill(fill: ChecklistFill) {
+            gate?.await()
+            failure?.let { throw it }
+            lastUpdatedFill = fill
+            if (stores && emits) defaultFillFlow.value = fill
+        }
         override suspend fun deleteFill(fill: ChecklistFill) {}
         override suspend fun reorderItems(fill: ChecklistFill, checklist: Checklist) {}
         override suspend fun reorderChecklists(orderedIds: List<Long>) {}

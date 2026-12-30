@@ -12,13 +12,21 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.repository.
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.scheduler.ChecklistReminderScheduler
 import com.antonchuraev.homesearchchecklist.feature.checklist.ui.reminder.ReminderTab
 import com.antonchuraev.homesearchchecklist.feature.paywall.domain.model.UserLimits
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import java.lang.reflect.Proxy
 import kotlin.test.assertEquals
 
 /** The sheet of the Inbox and the desk; the list screen has its own (`ChecklistDetailItemReminderTest`). */
+@OptIn(ExperimentalCoroutinesApi::class)
 class ItemSheetReminderTest {
 
     private val task = ChecklistFillItem(text = "Pay the rent", checked = false)
@@ -31,21 +39,27 @@ class ItemSheetReminderTest {
     private var exactAsks = 0
     private val attachmentLimits = mutableListOf<Int>()
 
+    private val repository = fake<ChecklistRepository> { name, args ->
+        when (name) {
+            "getChecklistById" -> Checklist(id = 1L, name = "Home", items = emptyList())
+            "getFillById" -> fill
+            "countActiveReminders" -> activeReminders
+            "countActiveRepeatSchedules" -> repeatingLists
+            "updateFill" -> { fill = args[0] as ChecklistFill; Unit }
+            "updateChecklistTemplate" -> Unit
+            else -> error("ChecklistRepository.$name")
+        }
+    }
+    private val scheduler = fake<ChecklistReminderScheduler> { name, _ -> if (name == "hasNotificationPermission") permitted else Unit }
+    private val analytics = fake<AnalyticsTracker> { _, _ -> Unit }
+    private val logger = fake<AppLogger> { _, _ -> Unit }
+
     private val sheet = ItemSheetController(
         scope = CoroutineScope(Dispatchers.Unconfined),
-        repository = fake<ChecklistRepository> { name, args ->
-            when (name) {
-                "getChecklistById" -> Checklist(id = 1L, name = "Home", items = emptyList())
-                "getFillById" -> fill
-                "countActiveReminders" -> activeReminders
-                "countActiveRepeatSchedules" -> repeatingLists
-                "updateFill" -> { fill = args[0] as ChecklistFill; Unit }
-                else -> error("ChecklistRepository.$name")
-            }
-        },
-        reminderScheduler = fake<ChecklistReminderScheduler> { name, _ -> if (name == "hasNotificationPermission") permitted else Unit },
-        analytics = fake<AnalyticsTracker> { _, _ -> Unit },
-        logger = fake<AppLogger> { _, _ -> Unit },
+        repository = repository,
+        reminderScheduler = scheduler,
+        analytics = analytics,
+        logger = logger,
         attachmentStorage = fake<AttachmentStoragePort> { name, _ -> error(name) },
         calendarEventLauncher = fake<CalendarEventLauncher> { name, _ -> error(name) },
         config = ItemSheetHostConfig(tag = "Test", analyticsSource = "test", permissionSource = "test", deletedEvent = null),
@@ -178,6 +192,58 @@ class ItemSheetReminderTest {
             sheet.onAction(ItemSheetAction.AddImageAttachment)
             assertEquals(listOf(limit), attachmentLimits)
         }
+    }
+
+    /** The sheet and a list tick the same fill: whoever comes second must read what the first one wrote. */
+    private fun whileATickIsWritten(action: () -> Unit) = runTest(UnconfinedTestDispatcher()) {
+        val milk = ChecklistFillItem(text = "Milk", checked = false)
+        fill = fill.copy(items = listOf(task, milk))
+        val gate = CompletableDeferred<Unit>()
+        val slow = object : ChecklistRepository by repository {
+            override fun getDefaultFillByChecklistId(checklistId: Long): Flow<ChecklistFill?> = flowOf(fill)
+            override suspend fun updateFill(fill: ChecklistFill) {
+                gate.await()
+                repository.updateFill(fill)
+            }
+        }
+        launch { ItemCheckWriter(slow, scheduler, analytics, logger).setChecked(1L, null, milk.id, checked = true, source = "inbox") }
+        sheet.open(task.id)
+        action()
+        gate.complete(Unit)
+        assertEquals(true, fill.items.single { it.id == milk.id }.checked, "the tick is lost")
+    }
+
+    @Test
+    fun aNoteSavedDuringATickKeepsBoth() {
+        whileATickIsWritten {
+            sheet.onAction(ItemSheetAction.NoteClick)
+            sheet.onAction(ItemSheetAction.NoteDraftChanged("by Friday"))
+            sheet.onAction(ItemSheetAction.NoteSave)
+        }
+        assertEquals("by Friday", fill.items.first().note)
+    }
+
+    @Test
+    fun aRenameDuringATickKeepsBoth() {
+        whileATickIsWritten {
+            sheet.onAction(ItemSheetAction.TextEditStart)
+            sheet.onAction(ItemSheetAction.TextDraftChanged("Pay it"))
+            sheet.onAction(ItemSheetAction.TextEditConfirm)
+        }
+        assertEquals("Pay it", fill.items.first().text)
+    }
+
+    @Test
+    fun aDeletionDuringATickKeepsBoth() {
+        whileATickIsWritten { sheet.onAction(ItemSheetAction.Delete) }
+        assertEquals(listOf("Milk"), fill.items.map { it.text })
+    }
+
+    @Test
+    fun aDateSetDuringATickKeepsBoth() {
+        val at = System.currentTimeMillis() + 3_600_000L
+        whileATickIsWritten { sheet.onAction(ItemSheetAction.ReminderPresetSelected(at)) }
+        assertEquals(at, fill.items.first().reminderAt)
     }
 
     private fun freeLimits(maxReminders: Int) = UserLimits(
