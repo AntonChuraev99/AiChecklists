@@ -10,10 +10,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Frame timing of the post-startup journey (project chip, list fling, task sheet, chat dock,
- * tab switches): no AOT vs the shipped Baseline Profile. The app is started — and an empty Inbox
- * seeded with one task — in setupBlock, so neither startup nor the one-off seed is part of the
- * measured frames, and every iteration of both modes measures the same journey.
+ * Frame timing of the whole post-startup journey (see openActionsJourney): no AOT vs the shipped
+ * Baseline Profile. The app is started and the data seeded in setupBlock, so neither is part of the
+ * measured frames. For tab switching and ticking alone see [InteractionsBenchmark].
  *
  * Run on an emulator or on a device whose data is Google-synced: the connected run UNINSTALLS the
  * target app at the end, and anonymous local data does not come back. With several devices
@@ -39,11 +38,12 @@ class OpenActionsBenchmark {
         compilationMode = compilationMode,
         iterations = ITERATIONS,
         setupBlock = {
+            killProcess()
             startToInbox()
-            seedInboxIfEmpty()
+            seedData()
         },
     ) {
-        openActionsJourney(seedInbox = false)
+        openActionsJourney()
     }
 
     private companion object {

@@ -30,6 +30,17 @@ class BaselineProfileGenerator {
         startToInbox()
     }
 
+    /** First run on a clean install: the onboarding, which most new people's first minute is. */
+    @Test
+    fun onboarding() = rule.collect(
+        packageName = targetAppId(),
+        includeInStartupProfile = false,
+    ) {
+        killProcess()
+        device.executeShellCommand("pm clear $packageName")
+        onboardingJourney()
+    }
+
     /** Post-startup interactions — Baseline Profile only, kept out of the Startup Profile. */
     @Test
     fun openActions() = rule.collect(
@@ -37,6 +48,7 @@ class BaselineProfileGenerator {
         includeInStartupProfile = false,
     ) {
         startToInbox()
+        seedData()
         openActionsJourney()
     }
 }
