@@ -1,6 +1,7 @@
 package com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser
 
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ChipDisplay
+import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.DayKey
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.parser.model.ParsedDateToken
 import kotlinx.datetime.TimeZone
 import kotlin.time.Clock
@@ -40,6 +41,8 @@ fun titleWithoutDate(
     val day = line.dayPhrase(token.startIndex, token.endIndex) ?: return whole
     val dayWord = token.originalSubstring
     val timePhrase = when {
+        // "Today evening" once the evening has begun: no hour was taken from the word, it is still part of the date.
+        time == null && (token.display as? ChipDisplay.RelativeDay)?.dayKey == DayKey.TODAY -> line.partOfDayAfter(day)
         time == null || parse(dayWord)?.timeOfDayMinutes == time -> null
         else -> clockTimes(line).firstOrNull { range ->
             parse("$dayWord ${line.substring(range)}")?.timeOfDayMinutes == time && line.isTimeAt(range, day)

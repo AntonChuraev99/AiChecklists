@@ -158,7 +158,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         if (dates.isNotEmpty()) return null
 
         // Priority 5: Time-of-day word only
-        tryParseTimeOfDayWord(normalized, lowerRu, lowerEn, nowLocal, timeZone)?.let { return it }
+        tryParseTimeOfDayWord(normalized, lowerRu, lowerEn, nowLocal, timeZone, nowInstant)?.let { return it }
 
         // Priority 6: Relative offset
         tryParseRelativeOffset(normalized, lowerRu, lowerEn, now)?.let { return it }
@@ -437,8 +437,13 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
             val lower = if (entry.isRu) lowerRu else lowerEn
             for (phrase in entry.phrases.sortedByDescending { it.length }) {
                 val range = findPhraseRange(lower, phrase) ?: continue
-                val timeMinutes = extractTimeMinutes(original, lower, entry.isRu)
                 val baseDateOffset = entry.key.daysOffset()
+                val hour = extractStatedHour(lower, entry.isRu)
+                val partOfDay = if (hour == null) extractPartOfDayTime(lower, entry.isRu) else null
+                // "Today evening" typed at night: the day was said, so it beats the hour the word stands for.
+                val partOfTodayBegun =
+                    baseDateOffset == 0 && partOfDay != null && partOfDay <= nowLocal.hour * 60 + nowLocal.minute
+                val timeMinutes = if (partOfTodayBegun) null else hour ?: partOfDay
                 val reminderMillis = when {
                     baseDateOffset != 0 -> {
                         val targetDate = nowLocal.date.plus(baseDateOffset, DateTimeUnit.DAY)
@@ -527,6 +532,7 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
         lowerEn: String,
         nowLocal: LocalDateTime,
         timeZone: TimeZone,
+        nowInstant: Instant,
     ): ParsedDateToken? {
         data class TodEntry(val words: Set<String>, val minutes: Int, val isRu: Boolean)
 
@@ -545,6 +551,24 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
             val lower = if (entry.isRu) lowerRu else lowerEn
             for (word in entry.words.sortedByDescending { it.length }) {
                 val range = findPhraseRange(lower, word) ?: continue
+                // "This evening" names today as much as "today evening" does.
+                val thisToday = if (entry.isRu) "этим" else "this"
+                val before = lower.substring(0, range.first).trimEnd()
+                if (entry.minutes <= nowLocal.hour * 60 + nowLocal.minute &&
+                    (before == thisToday || before.endsWith(" $thisToday")) &&
+                    extractStatedHour(lower, entry.isRu) == null
+                ) {
+                    val start = before.length - thisToday.length
+                    return ParsedDateToken(
+                        originalSubstring = original.substring(start, range.last + 1),
+                        startIndex = start,
+                        endIndex = range.last + 1,
+                        display = ChipDisplay.RelativeDay(DayKey.TODAY, null),
+                        reminderAt = laterToday(nowInstant, timeZone),
+                        repeatRule = null,
+                        timeOfDayMinutes = null,
+                    )
+                }
                 val reminderMillis = resolveTimeToday(nowLocal, timeZone, entry.minutes)
                 return ParsedDateToken(
                     originalSubstring = original.substring(range),
@@ -692,7 +716,11 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
      *
      * Handles: "HH:MM", "Xam"/"Xpm", "в X", "X утра/вечера", time-of-day words.
      */
-    private fun extractTimeMinutes(original: String, lower: String, isRu: Boolean): Int? {
+    private fun extractTimeMinutes(original: String, lower: String, isRu: Boolean): Int? =
+        extractStatedHour(lower, isRu) ?: extractPartOfDayTime(lower, isRu)
+
+    /** The hour said in digits, with or without a part-of-day word beside it. */
+    private fun extractStatedHour(lower: String, isRu: Boolean): Int? {
         // "HH:MM"
         CLOCK_REGEX.find(lower)?.let { m ->
             val h = m.groupValues[1].toIntOrNull() ?: return@let
@@ -765,7 +793,11 @@ class SmartDateParserImpl(private val logger: AppLogger) : SmartDateParser {
             }
         }
 
-        // Bare time-of-day words (no explicit hour)
+        return null
+    }
+
+    /** The hour a bare part-of-day word stands for. */
+    private fun extractPartOfDayTime(lower: String, isRu: Boolean): Int? {
         if (isRu) {
             if (RuDateLexicon.morningWords.any { containsWordBoundary(lower, it) }) return RuDateLexicon.morningTime
             if (RuDateLexicon.eveningWords.any { containsWordBoundary(lower, it) }) return RuDateLexicon.eveningTime
