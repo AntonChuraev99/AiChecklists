@@ -51,6 +51,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -63,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.antonchuraev.homesearchchecklist.core.common.api.currentTimeMillis
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppButton
@@ -304,9 +306,7 @@ private fun ExampleResult(
 /** Not a control: a picture of the row the task would have in its list. */
 @Composable
 private fun TaskLine(row: ExampleRow, nowMillis: Long, tall: Boolean = false, newest: Boolean = false) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    TaskLineLayout(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = AppDimens.SpacingXs)
@@ -320,7 +320,7 @@ private fun TaskLine(row: ExampleRow, nowMillis: Long, tall: Boolean = false, ne
             text = stringResource(row.textRes),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f).padding(vertical = AppDimens.SpacingXs),
+            modifier = Modifier.padding(vertical = AppDimens.SpacingXs),
         )
         val form = resolveDueLabel(reminderAt = row.dueAt, repeatRule = null, nowMillis = nowMillis)?.form
         val time = if (row.hasTime) form?.label() else form?.dayPart()
@@ -333,6 +333,42 @@ private fun TaskLine(row: ExampleRow, nowMillis: Long, tall: Boolean = false, ne
                     modifier = Modifier.size(16.dp),
                 )
                 Text(text = time, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            }
+        }
+    }
+}
+
+/**
+ * Checkbox, title and, optionally, the date. The date stands at the end of the row while the title's widest
+ * word fits beside it; otherwise it goes under the title, so no word is ever broken. Measured, not decided by
+ * the font scale: it depends on the window, the language and the date itself.
+ */
+@Composable
+private fun TaskLineLayout(modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = modifier) { measurables, constraints ->
+        val gap = 10.dp.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val check = measurables[0].measure(loose)
+        val start = check.width + gap
+        val room = (constraints.maxWidth - start).coerceAtLeast(0)
+        val due = measurables.getOrNull(2)?.measure(loose.copy(maxWidth = room))
+        val beside = (room - (due?.let { it.width + gap } ?: 0)).coerceAtLeast(0)
+        val below = due != null && measurables[1].minIntrinsicWidth(Constraints.Infinity) > beside
+        val titleWidth = if (below) room else beside
+        val title = measurables[1].measure(loose.copy(minWidth = titleWidth, maxWidth = titleWidth))
+        val dueBelow = if (below && due != null) due.height + AppDimens.SpacingXs.roundToPx() else 0
+        val block = maxOf(check.height, title.height + dueBelow, if (below) 0 else due?.height ?: 0)
+        val height = block.coerceAtLeast(constraints.minHeight)
+        fun centred(size: Int, space: Int) = Alignment.CenterVertically.align(size, space)
+        layout(constraints.maxWidth, height) {
+            val top = centred(title.height + dueBelow, height)
+            title.placeRelative(start, top)
+            if (below) {
+                check.placeRelative(0, top + centred(check.height, title.height))
+                due?.placeRelative(start, top + title.height)
+            } else {
+                check.placeRelative(0, centred(check.height, height))
+                due?.let { it.placeRelative(constraints.maxWidth - it.width, centred(it.height, height)) }
             }
         }
     }
