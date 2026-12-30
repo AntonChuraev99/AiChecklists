@@ -2693,6 +2693,8 @@ internal fun RecurringNudgeCard(
         onDismiss = onDismiss,
         dismissLabel = stringResource(Res.string.recurring_nudge_dismiss),
         modifier = modifier,
+        // The secondary button's grey label read as a disabled one; this action is always available.
+        actionColor = MaterialTheme.colorScheme.primary,
     )
 }
 
