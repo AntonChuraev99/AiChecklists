@@ -23,6 +23,7 @@ import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.Repea
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.RepeatType
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.SyncStatus
 import com.antonchuraev.homesearchchecklist.feature.checklist.domain.model.TodayReminderInfo
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -883,6 +884,8 @@ class ChecklistRepositoryImplTest {
         attachmentCloudStorage = attachmentCloudStorage,
         transactionRunner = transactionRunner,
         logger = logger,
+        // The mapping off the collector's thread is on real threads by default, which runTest's clock cannot wait for.
+        dispatcher = Dispatchers.Unconfined,
     )
 
     private fun sampleAttachment(id: String, storagePath: String? = null) = Attachment(
