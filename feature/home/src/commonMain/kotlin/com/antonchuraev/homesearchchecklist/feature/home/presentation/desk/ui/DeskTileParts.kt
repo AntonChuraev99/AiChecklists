@@ -503,7 +503,7 @@ internal fun DeskTaskRow(
                         style = deskText(14.5.sp),
                         maxLines = titleMaxLines,
                         color = if (checked) soft else ink,
-                        textDecoration = if (checked) TextDecoration.LineThrough else null,
+                        textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     if (important && !checked) {

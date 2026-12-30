@@ -390,7 +390,8 @@ private fun TaskTitle(
         style = AppTextStyles.taskTitle.let { base ->
             base.copy(
                 fontWeight = if (strong) FontWeight.SemiBold else base.fontWeight,
-                textDecoration = if (item.checked) TextDecoration.LineThrough else null,
+                // None, not null: a reused text paint ignores null and keeps the old line.
+                textDecoration = if (item.checked) TextDecoration.LineThrough else TextDecoration.None,
             )
         },
         color = if (item.checked) {

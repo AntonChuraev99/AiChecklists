@@ -126,7 +126,7 @@ internal fun DayTaskRow(
                     style = AppTextStyles.taskTitle.let {
                         it.copy(
                             fontWeight = if (due?.tone == DueTone.Next) FontWeight.SemiBold else it.fontWeight,
-                            textDecoration = if (done) TextDecoration.LineThrough else null,
+                            textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None,
                         )
                     },
                     color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
