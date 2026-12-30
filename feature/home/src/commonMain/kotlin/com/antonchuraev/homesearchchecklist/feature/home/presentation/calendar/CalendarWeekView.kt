@@ -282,6 +282,7 @@ private fun WeekPager(
                 weekDays(weekOfPage(index, firstDay)).forEach { day ->
                     DayCell(
                         day = day,
+                        today = today,
                         entries = days?.byDay?.get(day).orEmpty(),
                         isToday = day == today,
                         isSelected = day == selected,
@@ -314,6 +315,7 @@ private fun WeekArrow(icon: ImageVector, description: String, enabled: Boolean, 
 @Composable
 private fun DayCell(
     day: LocalDate,
+    today: LocalDate,
     entries: List<TodayReminderInfo>,
     isToday: Boolean,
     isSelected: Boolean,
@@ -323,7 +325,7 @@ private fun DayCell(
     val scheme = MaterialTheme.colorScheme
     val description = listOfNotNull(
         stringResource(Res.string.today_section_today).takeIf { isToday },
-        deskHeaderDate(day.toEpochDays()),
+        deskHeaderDate(day.toEpochDays(), today.toEpochDays()),
         if (entries.isEmpty()) null else pluralStringResource(Res.plurals.calendar_day_tasks, entries.size, entries.size),
     ).joinToString(", ")
     Column(
@@ -433,7 +435,7 @@ private fun DayList(
         }
         item(key = "day") {
             AppSectionHeader(
-                label = if (selected == today) stringResource(Res.string.today_section_today) else deskHeaderDate(selected.toEpochDays()),
+                label = if (selected == today) stringResource(Res.string.today_section_today) else deskHeaderDate(selected.toEpochDays(), today.toEpochDays()),
                 topPadding = if (plan.overdue.isEmpty()) AppDimens.SpacingMd else Dp.Unspecified,
                 modifier = EntryInset,
             )

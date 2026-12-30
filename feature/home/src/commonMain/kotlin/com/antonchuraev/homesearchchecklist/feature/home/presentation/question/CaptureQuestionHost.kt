@@ -4,6 +4,7 @@ import aichecklists.core.designsystem.generated.resources.Res
 import aichecklists.core.designsystem.generated.resources.activation_sheet_reminder_failed
 import aichecklists.core.designsystem.generated.resources.chat_dispatch_already_done
 import aichecklists.core.designsystem.generated.resources.due_date
+import aichecklists.core.designsystem.generated.resources.due_date_year
 import aichecklists.core.designsystem.generated.resources.night_summary_failed
 import aichecklists.core.designsystem.generated.resources.plan_question_on
 import aichecklists.core.designsystem.generated.resources.question_confirmed
@@ -29,12 +30,15 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.antonchuraev.homesearchchecklist.desingsystem.components.AppTimeDialog
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.monthAbbrRes
+import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.ui.yearToShow
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.detail.rememberNotificationPermissionController
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.today.TodayViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.getString
 import kotlin.time.Clock
 import kotlin.time.Instant
@@ -138,27 +142,31 @@ internal fun CaptureQuestionHost(
 /** "today at 19:00", for the middle of a sentence. */
 private suspend fun spokenWhen(at: Long): String {
     val time = TodayViewModel.formatTime(at)
-    return when (val day = dayOf(at)) {
+    val now = Clock.System.now().toEpochMilliseconds()
+    return when (val day = reminderDay(at, now)) {
         ReminderDay.Today -> getString(Res.string.reminder_when_today, time)
         ReminderDay.Tomorrow -> getString(Res.string.reminder_when_tomorrow, time)
-        is ReminderDay.On -> getString(Res.string.reminder_when_date, day.text(), time)
+        is ReminderDay.On -> getString(Res.string.reminder_when_date, day.text(now), time)
     }
 }
 
 /** "19:00", "tomorrow 9:00", "Jan 5, 9:00". */
 private suspend fun shortWhen(at: Long): String {
     val time = TodayViewModel.formatTime(at)
-    return when (val day = dayOf(at)) {
+    val now = Clock.System.now().toEpochMilliseconds()
+    return when (val day = reminderDay(at, now)) {
         ReminderDay.Today -> time
         ReminderDay.Tomorrow -> getString(Res.string.remind_strip_tomorrow, time)
-        is ReminderDay.On -> getString(Res.string.remind_strip_date, day.text(), time)
+        is ReminderDay.On -> getString(Res.string.remind_strip_date, day.text(now), time)
     }
 }
 
-private fun dayOf(at: Long): ReminderDay = reminderDay(at, Clock.System.now().toEpochMilliseconds())
-
-private suspend fun ReminderDay.On.text(): String =
-    getString(Res.string.due_date, getString(monthAbbrRes(date.month.number)), date.day.toString())
+private suspend fun ReminderDay.On.text(now: Long): String {
+    val day = getString(Res.string.due_date, getString(monthAbbrRes(date.month.number)), date.day.toString())
+    val today = Instant.fromEpochMilliseconds(now).toLocalDateTime(TimeZone.currentSystemDefault()).date
+    val year = yearToShow(date, today)
+    return if (year == null) day else getString(Res.string.due_date_year, day, year.toString())
+}
 
 /** Between a task saved with its own time and the Android dialog. */
 private const val OWN_TIME_PAUSE_MILLIS = 400L

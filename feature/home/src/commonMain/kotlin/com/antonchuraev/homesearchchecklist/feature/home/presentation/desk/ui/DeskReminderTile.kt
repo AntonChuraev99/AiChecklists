@@ -51,6 +51,7 @@ import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskR
 import com.antonchuraev.homesearchchecklist.feature.home.presentation.desk.DeskTileSize
 import kotlin.time.Instant
 import kotlinx.coroutines.delay
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
 
@@ -99,9 +100,12 @@ private fun When(reminder: DeskReminder, env: DeskTileEnv, modifier: Modifier = 
     val text = deskReminderWhen(reminder.dueAtMillis, env.now(), env.timeZone)
     val rule = reminder.repeatRule?.shortLabel()
     val dueDay = epochDayOfMillis(reminder.dueAtMillis, env.timeZone)
-    val date = if (dueDay > env.rememberToday() + 1) deskHeaderDate(dueDay) else text
+    val today = env.rememberToday()
+    val date = if (dueDay > today + 1) deskHeaderDate(dueDay, today) else text
     val full = if (rule != null) stringResource(Res.string.desk_row_meta, date, rule) else null
-    DeskFirstFitText(listOfNotNull(full, date, text).distinct(), deskText(13.5.sp), Colors.soft, modifier)
+    // A date of another year that does not fit keeps its year and gives up the day, never the other way round.
+    val brief = if (dueDay > today + 1) deskMonthYear(LocalDate.fromEpochDays(dueDay.toInt()), today) else null
+    DeskFirstFitText(listOfNotNull(full, date, text, brief).distinct(), deskText(13.5.sp), Colors.soft, modifier)
 }
 
 /**
