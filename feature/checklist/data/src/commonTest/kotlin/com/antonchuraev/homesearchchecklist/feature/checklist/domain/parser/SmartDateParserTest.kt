@@ -759,6 +759,48 @@ class SmartDateParserTest {
         assertEquals(localMillis(2026, 5, 14, 19), dueAt("this evening at 7pm", 21, 0))
     }
 
+    private fun assertTitles(hour: Int, titles: Map<String, String>) {
+        val at = localMillis(2026, 5, 13, hour)
+        titles.forEach { (typed, title) ->
+            val staged = assertNotNull(parser.parse(typed, at, timeZone), typed)
+            val named = titleWithoutDate(typed, staged, parser, Instant.fromEpochMilliseconds(at), timeZone)
+            assertEquals(title, named, "$typed at $hour:00")
+        }
+    }
+
+    /** A part of the day apart from "today" is read as a clock time apart from it is, before and after it begins. */
+    @Test
+    fun partOfDayBeforeOrApartFromToday_leavesTheTitle() {
+        listOf(13, 21).forEach { hour ->
+            assertTitles(
+                hour,
+                mapOf(
+                    "позвонить маме вечером сегодня" to "позвонить маме",
+                    "Вечером сегодня позвонить маме" to "Позвонить маме",
+                    "call mum evening today" to "call mum",
+                    "сегодня позвонить маме вечером" to "позвонить маме",
+                    "today call mum in the evening" to "call mum",
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun partOfDayThatNamesTheTask_staysInTheTitle() {
+        listOf(13, 21).forEach { hour ->
+            assertTitles(
+                hour,
+                mapOf(
+                    "вечерний чай сегодня" to "вечерний чай",
+                    "today review the morning" to "review the morning",
+                    "today plan my morning" to "plan my morning",
+                    "plan my morning today" to "plan my morning",
+                ),
+            )
+        }
+        assertTitles(21, mapOf("позвонить маме вечером" to "позвонить маме вечером"))
+    }
+
     @Test
     fun todayEvening_leavesNoDateWordsInTheTitle() {
         val at = localMillis(2026, 5, 13, 21)

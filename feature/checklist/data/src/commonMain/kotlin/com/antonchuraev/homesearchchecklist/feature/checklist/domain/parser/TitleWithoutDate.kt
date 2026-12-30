@@ -40,13 +40,13 @@ fun titleWithoutDate(
 
     val day = line.dayPhrase(token.startIndex, token.endIndex) ?: return whole
     val dayWord = token.originalSubstring
+    // Once a part of today has begun no hour is taken from its word, yet the word is still part of the date.
+    val today = (token.display as? ChipDisplay.RelativeDay)?.dayKey == DayKey.TODAY
     val timePhrase = when {
-        // "Today evening" once the evening has begun: no hour was taken from the word, it is still part of the date.
-        time == null && (token.display as? ChipDisplay.RelativeDay)?.dayKey == DayKey.TODAY -> line.partOfDayAfter(day)
-        time == null || parse(dayWord)?.timeOfDayMinutes == time -> null
+        if (time == null) !today else parse(dayWord)?.timeOfDayMinutes == time -> null
         else -> clockTimes(line).firstOrNull { range ->
             parse("$dayWord ${line.substring(range)}")?.timeOfDayMinutes == time && line.isTimeAt(range, day)
-        } ?: line.partOfDayAfter(day)?.takeIf { parse("$dayWord ${line.substring(it)}")?.timeOfDayMinutes == time }
+        } ?: line.partsOfDay(day).firstOrNull { parse("$dayWord ${line.substring(it)}")?.timeOfDayMinutes == time }
     }
     // "tomorrow at 9" is one phrase, in either order: what counts is the word after all of it.
     val start = timePhrase?.takeIf { it.last == day.first - 2 }?.first ?: day.first
@@ -102,13 +102,29 @@ private fun clockTimes(line: String): List<IntRange> = ClockTime.findAll(line)
 private fun String.isTimeAt(range: IntRange, day: IntRange): Boolean {
     val said = substring(range)
     val certain = ':' in said || Certain.containsMatchIn(said)
-    val nextToDay = range.first == day.last + 2 || day.first == range.last + 2
-    return nextToDay || closesAt(range.last) || (certain && goesOnAfter(range.last))
+    return range.isNextTo(day) || closesAt(range.last) || (certain && goesOnAfter(range.last))
 }
 
-/** "tomorrow morning", "завтра в обед". "Завтра обед с Ирой" is about the lunch. */
-private fun String.partOfDayAfter(day: IntRange): IntRange? =
-    PartOfDay.find(substring(day.last + 1))?.let { match -> day.last + 2..day.last + 1 + match.range.last }
+private fun IntRange.isNextTo(day: IntRange): Boolean = first == day.last + 2 || day.first == last + 2
+
+/**
+ * "tomorrow morning", "завтра в обед", "вечером сегодня". "Завтра обед с Ирой" is about the lunch. Away from the day
+ * "вечером" or "in the evening" is read as a clock time is; a bare "evening" there is a thing: "plan the evening".
+ */
+private fun String.partsOfDay(day: IntRange): List<IntRange> = PartOfDay.findAll(this)
+    .filter { match ->
+        val range = match.range
+        val before = substring(0, range.first).trimEnd().substringAfterLast(' ').lowercase()
+        val bare = match.value.lowercase() in BarePartsOfDay
+        when {
+            range.first <= day.last && day.first <= range.last -> false
+            before in KeepsDate || (bare && before in Possessives) -> false
+            range.isNextTo(day) -> true
+            else -> !bare && (closesAt(range.last) || goesOnAfter(range.last))
+        }
+    }
+    .map { it.range }
+    .toList()
 
 /** Null when nothing is left to call the task by. */
 private fun String.without(ranges: List<IntRange>): String? {
@@ -136,9 +152,12 @@ private val ClockTime = Regex(
 )
 private val Certain = Regex("(?:am|pm|утра|вечера|ночи|morning|evening|часов|часа|час)$", RegexOption.IGNORE_CASE)
 private val PartOfDay = Regex(
-    "^ (?:утром|вечером|ночью|дн[её]м|в обед|morning|afternoon|evening|night|at noon|at lunch|in the (?:morning|afternoon|evening))(?!\\p{L})",
+    "(?<!\\p{L})(?:утром|вечером|ночью|дн[её]м|в обед|at noon|at lunch|in the (?:morning|afternoon|evening)|" +
+        "morning|afternoon|evening|night)(?!\\p{L})",
     RegexOption.IGNORE_CASE,
 )
+private val BarePartsOfDay = setOf("morning", "afternoon", "evening", "night")
+private val Possessives = setOf("a", "an", "my", "our", "your", "his", "her", "their")
 private val DayPrepositions = setOf("в", "во", "на", "к", "ко", "on", "for", "by", "this")
 private val OpeningPrepositions = setOf("в", "во", "on")
 
